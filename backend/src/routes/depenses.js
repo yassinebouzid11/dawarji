@@ -1,0 +1,17 @@
+const express = require('express');
+const { getDepenses, getDepenseById, createDepense, updateDepense, deleteDepense } = require('../controllers/depenseController');
+const { authenticate, authorize } = require('../middlewares/auth');
+const { validate } = require('../middlewares/validation');
+const { depenseSchema } = require('../utils/validationSchemas');
+
+const router = express.Router();
+
+router.use(authenticate);
+
+router.get('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getDepenses);
+router.get('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getDepenseById);
+router.post('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), validate(depenseSchema), createDepense);
+router.put('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), updateDepense);
+router.delete('/:id', authorize('SUPER_ADMIN', 'ADMIN'), deleteDepense);
+
+module.exports = router;

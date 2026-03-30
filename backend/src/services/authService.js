@@ -1,0 +1,42 @@
+const prisma = require('../config/database');
+const { hashPassword, comparePassword, generateToken } = require('../utils/auth');
+
+const register = async (userData) => {
+  const { email, password, name, role } = userData;
+
+  const existingUser = await prisma.user.findUnique({ where: { email } });
+  if (existingUser) {
+    throw new Error('User already exists');
+  }
+
+  const hashedPassword = await hashPassword(password);
+
+  const user = await prisma.user.create({
+    data: {
+      email,
+      password: hashedPassword,
+      name,
+      role: role || 'TRANSPORTEUR',
+    },
+  });
+
+  const token = generateToken(user);
+  return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token };
+};
+
+const login = async (email, password) => {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    throw new Error('Invalid credentials');
+  }
+
+  const isPasswordValid = await comparePassword(password, user.password);
+  if (!isPasswordValid) {
+    throw new Error('Invalid credentials');
+  }
+
+  const token = generateToken(user);
+  return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token };
+};
+
+module.exports = { register, login };

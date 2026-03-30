@@ -1,0 +1,115 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  REPARTITEUR
+  TRANSPORTEUR
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(TRANSPORTEUR)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  commandes   Commande[] // as transporteur
+  ventes      Vente[]
+  depenses    Depense[]
+
+  @@map("users")
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String?  @unique
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  commandes Commande[]
+
+  @@map("clients")
+}
+
+model Commande {
+  id            Int      @id @default(autoincrement())
+  clientId      Int
+  transporteurId Int
+  date          DateTime @default(now())
+  status        String   @default("pending") // pending, in_progress, completed, cancelled
+  totalAmount   Float?   @default(0)
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  transporteur User      @relation(fields: [transporteurId], references: [id])
+  ventes       Vente[]
+  depenses     Depense[]
+
+  @@map("commandes")
+}
+
+model Vente {
+  id            Int      @id @default(autoincrement())
+  commandeId    Int
+  transporteurId Int
+  amount        Float
+  date          DateTime @default(now())
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  commande     Commande @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  transporteur User     @relation(fields: [transporteurId], references: [id])
+
+  @@map("ventes")
+}
+
+model Depense {
+  id            Int      @id @default(autoincrement())
+  commandeId    Int?
+  transporteurId Int
+  amount        Float
+  date          DateTime @default(now())
+  description   String?
+  category      String?  // fuel, maintenance, etc.
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  commande     Commande? @relation(fields: [commandeId], references: [id], onDelete: SetNull)
+  transporteur User      @relation(fields: [transporteurId], references: [id])
+
+  @@map("depenses")
+}
+
+model Stock {
+  id          Int      @id @default(autoincrement())
+  productName String
+  quantity    Int      @default(0)
+  unitPrice   Float
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("stocks")
+}
