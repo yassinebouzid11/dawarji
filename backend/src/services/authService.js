@@ -20,8 +20,7 @@ const register = async (userData) => {
     },
   });
 
-  const token = generateToken(user);
-  return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token };
+  return { user: { id: user.id, email: user.email, name: user.name, role: user.role }};
 };
 
 const login = async (email, password) => {
