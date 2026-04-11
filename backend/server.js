@@ -11,24 +11,17 @@ const clientRoutes = require('./src/routes/clients');
 const commandeRoutes = require('./src/routes/commandes');
 const venteRoutes = require('./src/routes/ventes');
 const depenseRoutes = require('./src/routes/depenses');
-const stockRoutes = require('./src/routes/stocks');
-
+const produitRoutes = require('./src/routes/produits');
+ 
 const { errorHandler } = require('./src/middlewares/errorHandler');
 
 const app = express();
 const prisma = new PrismaClient();
-
+ 
 // Security middleware
 app.use(helmet());
 app.use(cors());
 
-// Rate limiting
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-  message: 'Too many requests from this IP, please try again later.',
-});
-app.use(limiter);
 
 // Body parsing middleware
 app.use(express.json());
@@ -41,7 +34,7 @@ app.use('/api/clients', clientRoutes);
 app.use('/api/commandes', commandeRoutes);
 app.use('/api/ventes', venteRoutes);
 app.use('/api/depenses', depenseRoutes);
-app.use('/api/stocks', stockRoutes);
+app.use('/api/produits', produitRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

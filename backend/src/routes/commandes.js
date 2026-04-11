@@ -10,8 +10,8 @@ router.use(authenticate);
 
 router.get('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getCommandes);
 router.get('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getCommandeById);
-router.post('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), validate(commandeSchema), createCommande);
-router.put('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), updateCommande);
-router.delete('/:id', authorize('SUPER_ADMIN', 'ADMIN'), deleteCommande);
+router.post('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), validate(commandeSchema), createCommande);
+router.put('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), updateCommande);
+router.delete('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), deleteCommande);
 
 module.exports = router;

@@ -24,8 +24,12 @@ const commandeSchema = Joi.object({
   transporteurId: Joi.number().integer().required(),
   date: Joi.date().default(() => new Date()),
   status: Joi.string().valid('pending', 'in_progress', 'completed', 'cancelled').default('pending'),
-  totalAmount: Joi.number().min(0),
+  totalPrice: Joi.number().min(0),
   description: Joi.string().allow(null, ''),
+  produits: Joi.array().items(Joi.object({
+    produitId: Joi.number().integer().required(),
+    quantity: Joi.number().integer().min(1).required(),
+  })).min(1).required(),
 });
 
 const venteSchema = Joi.object({
@@ -36,14 +40,13 @@ const venteSchema = Joi.object({
 });
 
 const depenseSchema = Joi.object({
-  commandeId: Joi.number().integer().allow(null),
   amount: Joi.number().min(0).required(),
   date: Joi.date().default(() => new Date()),
   description: Joi.string().allow(null, ''),
-  category: Joi.string().allow(null, ''),
+  localisation: Joi.string().allow(null, '').default(''),
 });
 
-const stockSchema = Joi.object({
+const produitSchema = Joi.object({
   productName: Joi.string().required(),
   quantity: Joi.number().integer().min(0).default(0),
   unitPrice: Joi.number().min(0).required(),
@@ -57,5 +60,5 @@ module.exports = {
   commandeSchema,
   venteSchema,
   depenseSchema,
-  stockSchema,
+  produitSchema,
 };

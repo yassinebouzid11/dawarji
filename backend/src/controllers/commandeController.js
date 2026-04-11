@@ -2,12 +2,36 @@ const prisma = require('../config/database');
 
 const getCommandes = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10, status, transporteurId } = req.query;
+    const { page = 1, limit = 10, startDate, endDate, clientName, transporteurName } = req.query;
     const skip = (page - 1) * limit;
-
     const where = {};
-    if (status) where.status = status;
-    if (transporteurId) where.transporteurId = parseInt(transporteurId);
+
+    if (clientName) {
+      where.client = {
+        name: {
+          contains: clientName,
+        },
+      };
+    }
+
+    if (transporteurName) {
+      where.transporteur = {
+        name: {
+          contains: transporteurName,
+        },
+      };
+    } 
+
+    if (startDate || endDate) {
+      where.date = {};
+      if (startDate) {
+        where.date.gte = new Date(startDate);
+      }
+      if (endDate) {
+        // Include the entire endDate day by setting lt to the next day
+        where.date.lt = new Date(new Date(endDate).getTime() + 24 * 60 * 60 * 1000);
+      }
+    }
 
     // Role-based filtering
     if (req.user.role === 'TRANSPORTEUR') {
@@ -22,14 +46,23 @@ const getCommandes = async (req, res, next) => {
         client: true,
         transporteur: { select: { id: true, name: true, email: true } },
         ventes: true,
-        depenses: true,
+        commandeProduits: {
+          include: {
+            produit: true,
+          },
+        },
       },
     });
 
     const total = await prisma.commande.count({ where });
 
+    const formattedCommandes = commandes.map((commande) => ({
+      ...commande,
+      date: commande.date ? commande.date.toLocaleDateString() : commande.date,
+    }));
+
     res.status(200).json({
-      commandes,
+      commandes: formattedCommandes,
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
@@ -52,6 +85,11 @@ const getCommandeById = async (req, res, next) => {
         transporteur: { select: { id: true, name: true, email: true } },
         ventes: true,
         depenses: true,
+        commandeProduits: {
+          include: {
+            produit: true,
+          },
+        },
       },
     });
 
@@ -64,7 +102,12 @@ const getCommandeById = async (req, res, next) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    res.status(200).json(commande);
+    const formattedCommande = {
+      ...commande,
+      date: commande.date ? commande.date.toLocaleDateString() : commande.date,
+    };
+
+    res.status(200).json(formattedCommande);
   } catch (error) {
     next(error);
   }
@@ -72,20 +115,43 @@ const getCommandeById = async (req, res, next) => {
 
 const createCommande = async (req, res, next) => {
   try {
-    const { clientId, transporteurId, ...data } = req.body;
+    const { clientId, transporteurId, produits, ...data } = req.body;
 
-    // Check if user can assign transporteur
-    if (req.user.role === 'TRANSPORTEUR') {
-      if (transporteurId !== req.user.id) {
-        return res.status(403).json({ message: 'Cannot assign to another transporteur' });
+    if (!clientId || !transporteurId || !produits || produits.length === 0) {
+      return res.status(400).json({ message: 'Missing required fields' });
+    }
+
+    // Calculate totalPrice
+    let totalPrice = 0;
+    for (const item of produits) {
+      const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
+      if (!produit) {
+        return res.status(400).json({ message: `Produit ${item.produitId} not found` });
       }
+      totalPrice += produit.unitPrice * item.quantity;
     }
 
     const commande = await prisma.commande.create({
-      data: { clientId, transporteurId, ...data },
+      data: {
+        clientId,
+        transporteurId,
+        totalPrice,
+        ...data,
+        commandeProduits: {
+          create: produits.map(item => ({
+            produitId: item.produitId,
+            quantity: item.quantity,
+          })),
+        },
+      },
       include: {
         client: true,
         transporteur: { select: { id: true, name: true, email: true } },
+        commandeProduits: {
+          include: {
+            produit: true,
+          },
+        },
       },
     });
     res.status(201).json(commande);
@@ -97,12 +163,43 @@ const createCommande = async (req, res, next) => {
 const updateCommande = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const { produits, ...data } = req.body;
+
+    let updateData = { ...data };
+
+    if (produits) {
+      // Recalculate totalPrice
+      let totalPrice = 0;
+      for (const item of produits) {
+        const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
+        if (!produit) {
+          return res.status(400).json({ message: `Produit ${item.produitId} not found` });
+        }
+        totalPrice += produit.unitPrice * item.quantity;
+      }
+      updateData.totalPrice = totalPrice;
+
+      // Delete existing commandeProduits and create new ones
+      await prisma.commandeProduit.deleteMany({ where: { commandeId: parseInt(id) } });
+      updateData.commandeProduits = {
+        create: produits.map(item => ({
+          produitId: item.produitId,
+          quantity: item.quantity,
+        })),
+      };
+    }
+
     const commande = await prisma.commande.update({
       where: { id: parseInt(id) },
-      data: req.body,
+      data: updateData,
       include: {
         client: true,
         transporteur: { select: { id: true, name: true, email: true } },
+        commandeProduits: {
+          include: {
+            produit: true,
+          },
+        },
       },
     });
     res.status(200).json(commande);

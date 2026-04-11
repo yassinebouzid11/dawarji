@@ -2,30 +2,28 @@ const prisma = require('../config/database');
 
 const getUsers = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10, role } = req.query;
-    const skip = (page - 1) * limit;
+    // Role-based visible list
+    const roleMap = {
+      SUPER_ADMIN: ['ADMIN'],
+      ADMIN: ['REPARTITEUR', 'TRANSPORTEUR'],
+      REPARTITEUR: ['TRANSPORTEUR'],
+    };
 
-    const where = role ? { role } : {};
+    const allowedRoles = roleMap[req.user.role] || [];
+    if (allowedRoles.length === 0) {
+      return res.status(403).json({ message: 'Insufficient permissions to view users' });
+    }
+
+    const where = { role: { in: allowedRoles } };
     
+    console.log('Fetching users with filters:', { allowedRoles });
+
     const users = await prisma.user.findMany({
       where,
-      skip: parseInt(skip),
-      take: parseInt(limit),
       select: { id: true, email: true, name: true, role: true, createdAt: true },
     });
-    const total = await prisma.user.count({ where });
-    
-    console.log('Fetched users:', users, 'Total:', total);
-    
-    res.status(200).json({
-      users,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total,
-        pages: Math.ceil(total / limit),
-      },
-    });
+
+    res.status(200).json({ users });
   } catch (error) {
     next(error);
   }
@@ -56,7 +54,7 @@ const createUser = async (req, res, next) => {
     // Check if user can create this role
     const creatorRole = req.user.role;
     const allowedRoles = {
-      SUPER_ADMIN: ['SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'],
+      SUPER_ADMIN: ['ADMIN'],
       ADMIN: ['REPARTITEUR', 'TRANSPORTEUR'],
       REPARTITEUR: ['TRANSPORTEUR'],
     };
@@ -85,7 +83,7 @@ const updateUser = async (req, res, next) => {
     const { name, role } = req.body;
 
     // Only allow updating own profile or if admin/super
-    if (req.user.id !== parseInt(id) && !['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
+    if (req.user.id !== parseInt(id) && !['SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Insufficient permissions' });
     }
 

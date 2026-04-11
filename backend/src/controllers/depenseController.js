@@ -2,13 +2,28 @@ const prisma = require('../config/database');
 
 const getDepenses = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10, commandeId, transporteurId, category } = req.query;
+    const { page = 1, limit = 10, transporteurId, name, startDate, endDate } = req.query;
     const skip = (page - 1) * limit;
 
     const where = {};
-    if (commandeId) where.commandeId = parseInt(commandeId);
     if (transporteurId) where.transporteurId = parseInt(transporteurId);
-    if (category) where.category = category;
+    if (name) {
+      where.transporteur = {
+        name: {
+          contains: name,
+        },
+      };
+    }
+
+    if (startDate || endDate) {
+      where.date = {};
+      if (startDate) {
+        where.date.gte = new Date(startDate);
+      }
+      if (endDate) {
+        where.date.lt = new Date(new Date(endDate).getTime() + 24 * 60 * 60 * 1000);
+      }
+    }
 
     // Role-based filtering
     if (req.user.role === 'TRANSPORTEUR') {
@@ -20,15 +35,20 @@ const getDepenses = async (req, res, next) => {
       skip: parseInt(skip),
       take: parseInt(limit),
       include: {
-        commande: true,
         transporteur: { select: { id: true, name: true, email: true } },
       },
     });
 
     const total = await prisma.depense.count({ where });
 
+    const formattedDepenses = depenses.map((depense) => ({
+      ...depense,
+      date: depense.date ? depense.date.toLocaleDateString() : depense.date,
+      createdAt: depense.createdAt ? depense.createdAt.toLocaleDateString() : depense.createdAt,
+    }));
+console.log(formattedDepenses);
     res.status(200).json({
-      depenses,
+      depenses: formattedDepenses,
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
@@ -47,7 +67,6 @@ const getDepenseById = async (req, res, next) => {
     const depense = await prisma.depense.findUnique({
       where: { id: parseInt(id) },
       include: {
-        commande: true,
         transporteur: { select: { id: true, name: true, email: true } },
       },
     });
@@ -69,27 +88,18 @@ const getDepenseById = async (req, res, next) => {
 
 const createDepense = async (req, res, next) => {
   try {
-    const { commandeId, ...data } = req.body;
-
-    if (commandeId) {
-      // Check if commande exists and user has access
-      const commande = await prisma.commande.findUnique({ where: { id: parseInt(commandeId) } });
-      if (!commande) {
-        return res.status(404).json({ message: 'Commande not found' });
-      }
-
-      if (req.user.role === 'TRANSPORTEUR' && commande.transporteurId !== req.user.id) {
-        return res.status(403).json({ message: 'Cannot add depense to this commande' });
-      }
-    }
-
+    const data = req.body;
+    console.log('Creating depense with data:', data);
     const depense = await prisma.depense.create({
-      data: { commandeId: commandeId ? parseInt(commandeId) : null, transporteurId: req.user.id, ...data },
+      data: {
+        ...data,
+        transporteurId: req.user.id,
+      },
       include: {
-        commande: true,
         transporteur: { select: { id: true, name: true, email: true } },
       },
     });
+    console.log('Created depense:', depense);
     res.status(201).json(depense);
   } catch (error) {
     next(error);
@@ -99,11 +109,15 @@ const createDepense = async (req, res, next) => {
 const updateDepense = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const data = req.body;
+    console.log(`Updating depense ${id} with data:`, data);
     const depense = await prisma.depense.update({
       where: { id: parseInt(id) },
-      data: req.body,
+      data: {
+        ...data,
+        date: new Date(data.date),
+      },
       include: {
-        commande: true,
         transporteur: { select: { id: true, name: true, email: true } },
       },
     });

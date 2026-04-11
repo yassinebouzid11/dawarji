@@ -2,16 +2,23 @@ const prisma = require('../config/database');
 
 const getClients = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10 } = req.query;
+    const { page = 1, limit = 10, name } = req.query;
     const skip = (page - 1) * limit;
 
+    const where = {};
+    if (name) {
+      where.name = {
+        contains: name,
+      };
+    }
     const clients = await prisma.client.findMany({
+      where,
       skip: parseInt(skip),
       take: parseInt(limit),
     });
 
+    console.log('Fetched clients:', clients);
     const total = await prisma.client.count();
-
     res.status(200).json({
       clients,
       pagination: {
@@ -46,6 +53,13 @@ const getClientById = async (req, res, next) => {
 
 const createClient = async (req, res, next) => {
   try {
+    const existingClient = await prisma.client.findUnique({
+      where: { email: req.body.email },
+    });
+
+    if (existingClient) {
+      return res.status(400).json({ message: "Email already exists" });
+    }
     const client = await prisma.client.create({ data: req.body });
     res.status(201).json(client);
   } catch (error) {

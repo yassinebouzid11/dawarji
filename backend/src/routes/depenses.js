@@ -11,7 +11,7 @@ router.use(authenticate);
 router.get('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getDepenses);
 router.get('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getDepenseById);
 router.post('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), validate(depenseSchema), createDepense);
-router.put('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), updateDepense);
+router.put('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR','TRANSPORTEUR'), updateDepense);
 router.delete('/:id', authorize('SUPER_ADMIN', 'ADMIN'), deleteDepense);
 
 module.exports = router;
