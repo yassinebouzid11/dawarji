@@ -18,7 +18,7 @@ const getClients = async (req, res, next) => {
     });
 
     console.log('Fetched clients:', clients);
-    const total = await prisma.client.count();
+    const total = await prisma.client.count({ where });
     res.status(200).json({
       clients,
       pagination: {

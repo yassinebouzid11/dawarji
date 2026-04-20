@@ -18,7 +18,7 @@ const getProduits = async (req, res, next) => {
       take: parseInt(limit),
     });
 
-    const total = await prisma.produit.count();
+    const total = await prisma.produit.count({ where });
   
         const formattedProduits = produits.map((produit) => ({
       ...produit,
