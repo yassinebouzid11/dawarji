@@ -80,7 +80,7 @@ const createUser = async (req, res, next) => {
 const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, role } = req.body;
+    const { name, email, role } = req.body;
 
     // Only allow updating own profile or if admin/super
     if (req.user.id !== parseInt(id) && !['SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'].includes(req.user.role)) {
@@ -89,7 +89,7 @@ const updateUser = async (req, res, next) => {
 
     const user = await prisma.user.update({
       where: { id: parseInt(id) },
-      data: { name, role },
+      data: { name, email, role },
       select: { id: true, email: true, name: true, role: true, createdAt: true },
     });
 
@@ -102,12 +102,13 @@ const updateUser = async (req, res, next) => {
 const deleteUser = async (req, res, next) => {
   try {
     const { id } = req.params;
+    console.log(`Attempting to delete user with id: ${id} by user: ${req.user.id} with role: ${req.user.role}`);
 
-    // Prevent deleting self
+    // Prevent deleting self 
     if (req.user.id === parseInt(id)) {
+      console.log(req.user);
       return res.status(400).json({ message: 'Cannot delete your own account' });
     }
-
     await prisma.user.delete({ where: { id: parseInt(id) } });
     res.status(200).json({ message: 'User deleted successfully' });
   } catch (error) {
