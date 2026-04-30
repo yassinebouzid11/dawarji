@@ -20,7 +20,7 @@ const register = async (userData) => {
     },
   });
 
-  return { user: { id: user.id, email: user.email, name: user.name, role: user.role }};
+  return { user: { id: user.id, email: user.email, name: user.name, role: user.role, companyId: user.companyId }};
 };
 
 const login = async (email, password) => {
@@ -35,7 +35,7 @@ const login = async (email, password) => {
   }
 
   const token = generateToken(user);
-  return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, token };
+  return { user: { id: user.id, email: user.email, name: user.name, role: user.role, companyId: user.companyId }, token };
 };
 
 module.exports = { register, login };

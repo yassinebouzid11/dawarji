@@ -10,9 +10,29 @@ datasource db {
 
 enum Role {
   SUPER_ADMIN
-  ADMIN
+  COMPANY_MANAGER
   REPARTITEUR
   TRANSPORTEUR
+}
+
+model Company {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  users     User[]
+  clients   Client[]
+  produits  Produit[]
+  commandes Commande[]
+  ventes    Vente[]
+  depenses  Depense[]
+
+  @@map("companies")
 }
 
 model User {
@@ -21,10 +41,12 @@ model User {
   password  String
   name      String
   role      Role     @default(TRANSPORTEUR)
+  companyId Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
+  company     Company?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
   commandes   Commande[] // as transporteur
   ventes      Vente[]
   depenses    Depense[]
@@ -35,15 +57,18 @@ model User {
 model Client {
   id        Int      @id @default(autoincrement())
   name      String
-  email     String?  @unique
+  email     String?
   phone     String?
   address   String?
+  companyId Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   commandes Commande[]
 
+  @@unique([email, companyId])
   @@map("clients")
 }
 
@@ -51,6 +76,7 @@ model Commande {
   id            Int      @id @default(autoincrement())
   clientId      Int
   transporteurId Int
+  companyId     Int
   date          DateTime @default(now())
   status        String   @default("pending") // pending, in_progress, completed, cancelled
   totalPrice    Float?   @default(0)
@@ -59,10 +85,11 @@ model Commande {
   updatedAt     DateTime @updatedAt
 
   // Relations
-  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  transporteur User      @relation(fields: [transporteurId], references: [id])
-  ventes       Vente[]
-  commandeProduits CommandeProduit[]
+  client              Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  transporteur        User              @relation(fields: [transporteurId], references: [id])
+  company             Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ventes              Vente[]
+  commandeProduits    CommandeProduit[]
 
   @@map("commandes")
 }
@@ -86,6 +113,7 @@ model Vente {
   id            Int      @id @default(autoincrement())
   commandeId    Int
   transporteurId Int
+  companyId     Int
   amount        Float
   date          DateTime @default(now())
   description   String?
@@ -95,6 +123,7 @@ model Vente {
   // Relations
   commande     Commande @relation(fields: [commandeId], references: [id], onDelete: Cascade)
   transporteur User     @relation(fields: [transporteurId], references: [id])
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@map("ventes")
 }
@@ -102,6 +131,7 @@ model Vente {
 model Depense {
   id            Int      @id @default(autoincrement())
   transporteurId Int
+  companyId     Int
   amount        Float
   date          DateTime @default(now())
   description   String?
@@ -110,7 +140,8 @@ model Depense {
   updatedAt     DateTime @updatedAt
 
   // Relations
-  transporteur User @relation(fields: [transporteurId], references: [id])
+  transporteur User    @relation(fields: [transporteurId], references: [id])
+  company      Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@map("depenses")
 }
@@ -121,11 +152,13 @@ model Produit {
   quantity    Int      @default(0)
   unitPrice   Float
   description String?
+  companyId   Int
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   // Relations
-  commandeProduits CommandeProduit[]
+  company              Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  commandeProduits     CommandeProduit[]
 
   @@map("stocks")
 }

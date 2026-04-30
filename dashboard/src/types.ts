@@ -1,10 +1,11 @@
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'REPARTITEUR' | 'TRANSPORTEUR';
+export type UserRole = 'SUPER_ADMIN' | 'COMPANY_MANAGER' | 'REPARTITEUR' | 'TRANSPORTEUR';
 
 export interface User {
   id: number;
   name: string;
   email: string;
   role: UserRole;
+  companyId?: number | null;
 }
 
 export interface AuthState {

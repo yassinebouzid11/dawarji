@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import api, { getUsers, createUser, updateUser, deleteUser } from '../services/api';
+import { useState, useEffect } from 'react';
+import api, { getUsers, createUser, updateUser, deleteUser, getCompanies } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
@@ -14,19 +14,39 @@ const UsersPage = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(5);
   const [nameFilter, setNameFilter] = useState('');
+  const [companies, setCompanies] = useState<any[]>([]);
+  const [companiesLoading, setCompaniesLoading] = useState(false);
 
   const roleMap: Record<string, string[]> = {
-    SUPER_ADMIN: ['ADMIN'],
-    ADMIN: ['REPARTITEUR', 'TRANSPORTEUR'],
+    SUPER_ADMIN: ['COMPANY_MANAGER'],
+    COMPANY_MANAGER: ['REPARTITEUR', 'TRANSPORTEUR'],
     REPARTITEUR: ['TRANSPORTEUR'],
   };
 
   const allowedRoles = user ? roleMap[user.role] || [] : [];
   const defaultRole = allowedRoles[0] || 'TRANSPORTEUR';
 
-  const [formData, setFormData] = useState({ name: '', email: '', password: '', role: defaultRole });
+  const [formData, setFormData] = useState({ name: '', email: '', password: '', role: defaultRole, companyId: '' });
 
   const users = data?.users || [];
+
+  // Fetch companies for dropdown (only for SUPER_ADMIN)
+  useEffect(() => {
+    if (user?.role === 'SUPER_ADMIN') {
+      const fetchCompanies = async () => {
+        try {
+          setCompaniesLoading(true);
+          const response = await getCompanies();
+          setCompanies(response.data.companies || []);
+        } catch (err) {
+          console.error('Failed to fetch companies:', err);
+        } finally {
+          setCompaniesLoading(false);
+        }
+      };
+      fetchCompanies();
+    }
+  }, [user?.role]);
 
   // Filter by name
   const filteredUsers = users.filter((u: any) =>
@@ -45,10 +65,10 @@ const UsersPage = () => {
   const handleOpenModal = (user?: any) => {
     if (user) {
       setEditingUser(user);
-      setFormData({ ...user, password: '' });
+      setFormData({ ...user, password: '', companyId: user.companyId?.toString() || '' });
     } else {
       setEditingUser(null);
-      setFormData({ name: '', email: '', password: '', role: defaultRole });
+      setFormData({ name: '', email: '', password: '', role: defaultRole, companyId: '' });
     }
     setModalOpen(true);
   };
@@ -59,6 +79,7 @@ const UsersPage = () => {
       if (editingUser) {
         await updateUser(editingUser.id, formData);
       } else {
+        console.log('Submitting new user with data:', formData);
         await createUser(formData);
       }
       refetch();
@@ -90,7 +111,7 @@ console.log('Users data:', data);
             onClick={() => handleOpenModal()}
             className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
           >
-            Add User
+            {user?.role === 'SUPER_ADMIN' ? 'Ajouter responsable societe' : 'Ajouter utilisateur'}
           </button>
         )}
       </div>
@@ -187,7 +208,7 @@ console.log('Users data:', data);
 
       <Modal
         open={modalOpen}
-        title={editingUser ? 'Edit User' : 'Add User'}
+        title={editingUser ? 'Edit User' : (user?.role === 'SUPER_ADMIN' ? 'Add Company Manager' : 'Add User')}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
         loading={formLoading}
@@ -239,6 +260,27 @@ console.log('Users data:', data);
             ))}
           </select>
         </label>
+        {user?.role === 'SUPER_ADMIN' && !editingUser && (
+          <label className="mt-4 block">
+            <span className="text-sm font-medium">Company</span>
+            <select
+              value={formData.companyId}
+              onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
+              className="mt-1 w-full rounded border px-2 py-1"
+              required
+              disabled={companiesLoading}
+            >
+              <option value="">
+                {companiesLoading ? 'Loading companies...' : 'Select a company'}
+              </option>
+              {companies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </Modal>
     </div>
   );

@@ -6,6 +6,11 @@ const getCommandes = async (req, res, next) => {
     const skip = (page - 1) * limit;
     const where = {};
 
+    // Add company filter for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN') {
+      where.companyId = req.user.companyId;
+    }
+
     if (clientName) {
       where.client = {
         name: {
@@ -102,6 +107,11 @@ const getCommandeById = async (req, res, next) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    // Check company isolation for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN' && commande.companyId !== req.user.companyId) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
     const formattedCommande = {
       ...commande,
       date: commande.date ? commande.date.toLocaleDateString() : commande.date,
@@ -130,13 +140,26 @@ const createCommande = async (req, res, next) => {
       }
       totalPrice += produit.unitPrice * item.quantity;
     }
+    // Format to 3 decimal places
+    totalPrice = parseFloat(totalPrice.toFixed(3));
+
+    // Set companyId for non-SUPER_ADMIN users
+    const commandeData = {
+      clientId,
+      transporteurId,
+      totalPrice,
+      ...data
+    };
+
+    if (req.user.role !== 'SUPER_ADMIN') {
+      commandeData.companyId = req.user.companyId;
+    } else if (!data.companyId) {
+      return res.status(400).json({ message: "companyId is required for SUPER_ADMIN" });
+    }
 
     const commande = await prisma.commande.create({
       data: {
-        clientId,
-        transporteurId,
-        totalPrice,
-        ...data,
+        ...commandeData,
         commandeProduits: {
           create: produits.map(item => ({
             produitId: item.produitId,
@@ -165,6 +188,25 @@ const updateCommande = async (req, res, next) => {
     const { id } = req.params;
     const { produits, ...data } = req.body;
 
+    // Verify commande exists
+    const existingCommande = await prisma.commande.findUnique({
+      where: { id: parseInt(id) }
+    });
+
+    if (!existingCommande) {
+      return res.status(404).json({ message: 'Commande not found' });
+    }
+
+    // Check company isolation for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN' && existingCommande.companyId !== req.user.companyId) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    // Prevent non-SUPER_ADMIN from changing companyId
+    if (req.user.role !== 'SUPER_ADMIN' && data.companyId) {
+      return res.status(403).json({ message: 'Cannot change company assignment' });
+    }
+
     let updateData = { ...data };
 
     if (produits) {
@@ -177,6 +219,8 @@ const updateCommande = async (req, res, next) => {
         }
         totalPrice += produit.unitPrice * item.quantity;
       }
+      // Format to 3 decimal places
+      totalPrice = parseFloat(totalPrice.toFixed(3));
       updateData.totalPrice = totalPrice;
 
       // Delete existing commandeProduits and create new ones
@@ -211,6 +255,21 @@ const updateCommande = async (req, res, next) => {
 const deleteCommande = async (req, res, next) => {
   try {
     const { id } = req.params;
+
+    // Verify commande exists and belongs to user's company
+    const commande = await prisma.commande.findUnique({
+      where: { id: parseInt(id) }
+    });
+
+    if (!commande) {
+      return res.status(404).json({ message: 'Commande not found' });
+    }
+
+    // Check company isolation for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN' && commande.companyId !== req.user.companyId) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
     await prisma.commande.delete({ where: { id: parseInt(id) } });
     res.status(200).json({ message: 'Commande deleted successfully' });
   } catch (error) {

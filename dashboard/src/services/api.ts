@@ -25,7 +25,8 @@ export type AuthResult = {
       id: number;
       name: string;
       email: string;
-      role: UserRole
+      role: UserRole;
+      companyId?: number | null
       };
   token: string };
 
@@ -36,11 +37,20 @@ export const register = (payload: { name: string; email: string; password: strin
 // Users endpoints
 export const getUsers = () => api.get('/users');
 export const getUserById = (id: number) => api.get(`/users/${id}`);
-export const createUser = (data: { name: string; email: string; password: string; role: string }) =>
+export const createUser = (data: { name: string; email: string; password: string; role: string; companyId?: number }) =>
   api.post('/users', data);
 export const updateUser = (id: number, data: Partial<{ name: string; email: string; role: string }>) =>
   api.put(`/users/${id}`, data);
 export const deleteUser = (id: number) => api.delete(`/users/${id}`);
+
+// Companies endpoints
+export const getCompanies = () => api.get('/companies');
+export const getCompanyById = (id: number) => api.get(`/companies/${id}`);
+export const createCompany = (data: { name: string; email: string; phone?: string; address?: string }) =>
+  api.post('/companies', data);
+export const updateCompany = (id: number, data: Partial<{ name: string; email: string; phone: string; address: string }>) =>
+  api.put(`/companies/${id}`, data);
+export const deleteCompany = (id: number) => api.delete(`/companies/${id}`);
 
 // Clients endpoints
 export const getClients = (page = 1, limit = 5, name?: string) => {

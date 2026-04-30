@@ -12,6 +12,7 @@ const commandeRoutes = require('./src/routes/commandes');
 const venteRoutes = require('./src/routes/ventes');
 const depenseRoutes = require('./src/routes/depenses');
 const produitRoutes = require('./src/routes/produits');
+const companyRoutes = require('./src/routes/companies');
  
 const { errorHandler } = require('./src/middlewares/errorHandler');
 
@@ -35,6 +36,7 @@ app.use('/api/commandes', commandeRoutes);
 app.use('/api/ventes', venteRoutes);
 app.use('/api/depenses', depenseRoutes);
 app.use('/api/produits', produitRoutes);
+app.use('/api/companies', companyRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

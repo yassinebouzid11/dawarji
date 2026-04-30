@@ -6,6 +6,12 @@ const getDepenses = async (req, res, next) => {
     const skip = (page - 1) * limit;
 
     const where = {};
+
+    // Add company filter for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN') {
+      where.companyId = req.user.companyId;
+    }
+
     if (transporteurId) where.transporteurId = parseInt(transporteurId);
     if (name) {
       where.transporteur = {
@@ -80,6 +86,11 @@ const getDepenseById = async (req, res, next) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    // Check company isolation for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN' && depense.companyId !== req.user.companyId) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
     res.status(200).json(depense);
   } catch (error) {
     next(error);
@@ -90,11 +101,21 @@ const createDepense = async (req, res, next) => {
   try {
     const data = req.body;
     console.log('Creating depense with data:', data);
+    
+    const depenseData = {
+      ...data,
+      transporteurId: req.user.id,
+    };
+
+    // Set companyId for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN') {
+      depenseData.companyId = req.user.companyId;
+    } else if (!data.companyId) {
+      return res.status(400).json({ message: "companyId is required for SUPER_ADMIN" });
+    }
+
     const depense = await prisma.depense.create({
-      data: {
-        ...data,
-        transporteurId: req.user.id,
-      },
+      data: depenseData,
       include: {
         transporteur: { select: { id: true, name: true, email: true } },
       },
@@ -111,6 +132,26 @@ const updateDepense = async (req, res, next) => {
     const { id } = req.params;
     const data = req.body;
     console.log(`Updating depense ${id} with data:`, data);
+
+    // Verify depense exists
+    const existingDepense = await prisma.depense.findUnique({
+      where: { id: parseInt(id) }
+    });
+
+    if (!existingDepense) {
+      return res.status(404).json({ message: 'Depense not found' });
+    }
+
+    // Check company isolation for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN' && existingDepense.companyId !== req.user.companyId) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    // Prevent non-SUPER_ADMIN from changing companyId
+    if (req.user.role !== 'SUPER_ADMIN' && data.companyId) {
+      return res.status(403).json({ message: 'Cannot change company assignment' });
+    }
+
     const depense = await prisma.depense.update({
       where: { id: parseInt(id) },
       data: {
@@ -130,6 +171,21 @@ const updateDepense = async (req, res, next) => {
 const deleteDepense = async (req, res, next) => {
   try {
     const { id } = req.params;
+
+    // Verify depense exists
+    const existingDepense = await prisma.depense.findUnique({
+      where: { id: parseInt(id) }
+    });
+
+    if (!existingDepense) {
+      return res.status(404).json({ message: 'Depense not found' });
+    }
+
+    // Check company isolation for non-SUPER_ADMIN users
+    if (req.user.role !== 'SUPER_ADMIN' && existingDepense.companyId !== req.user.companyId) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
     await prisma.depense.delete({ where: { id: parseInt(id) } });
     res.status(200).json({ message: 'Depense deleted successfully' });
   } catch (error) {

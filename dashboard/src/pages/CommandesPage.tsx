@@ -483,7 +483,7 @@ const CommandesPage = () => {
                     <div><strong>Nom:</strong> {item.produit?.productName || '-'}</div>
                     <div><strong>Prix unitaire:</strong> {item.produit?.unitPrice ?? '-'} DT</div>
                     <div><strong>Quantité:</strong> {item.quantity}</div>
-                    <div><strong>Total prix:</strong> {(item.produit?.unitPrice ?? 0) * item.quantity} DT</div>
+                    <div><strong>Total prix:</strong> {((item.produit?.unitPrice ?? 0) * item.quantity).toFixed(3)} DT</div>
                   </div>
                 ))
               ) : (

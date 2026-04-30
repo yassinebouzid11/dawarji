@@ -8,10 +8,10 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getProduits);
-router.get('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getProduitById);
-router.post('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), validate(produitSchema), createProduit);
-router.put('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), updateProduit);
-router.delete('/:id', authorize('SUPER_ADMIN', 'ADMIN'), deleteProduit);
+router.get('/', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'), getProduits);
+router.get('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'), getProduitById);
+router.post('/', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'), validate(produitSchema), createProduit);
+router.put('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'), updateProduit);
+router.delete('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER'), deleteProduit);
 
 module.exports = router;

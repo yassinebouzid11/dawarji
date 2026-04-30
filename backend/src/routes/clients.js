@@ -8,10 +8,10 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getClients);
-router.get('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR'), getClientById);
-router.post('/', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), validate(clientSchema), createClient);
-router.put('/:id', authorize('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR'), updateClient);
-router.delete('/:id', authorize('SUPER_ADMIN', 'ADMIN'), deleteClient);
+router.get('/', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'), getClients);
+router.get('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'), getClientById);
+router.post('/', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'), validate(clientSchema), createClient);
+router.put('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'), updateClient);
+router.delete('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER'), deleteClient);
 
 module.exports = router;

@@ -4,7 +4,8 @@ const userSchema = Joi.object({
   email: Joi.string().email().required(),
   password: Joi.string().min(6).required(),
   name: Joi.string().required(),
-  role: Joi.string().valid('SUPER_ADMIN', 'ADMIN', 'REPARTITEUR', 'TRANSPORTEUR').default('TRANSPORTEUR'),
+  role: Joi.string().valid('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR').default('TRANSPORTEUR'),
+  companyId: Joi.number().integer().allow(null, '').optional(),
 });
 
 const loginSchema = Joi.object({
@@ -12,16 +13,25 @@ const loginSchema = Joi.object({
   password: Joi.string().required(),
 });
 
+const companySchema = Joi.object({
+  name: Joi.string().required(),
+  email: Joi.string().email().required(),
+  phone: Joi.string().allow(null, ''),
+  address: Joi.string().allow(null, ''),
+});
+
 const clientSchema = Joi.object({
   name: Joi.string().required(),
   email: Joi.string().email().allow(null, ''),
   phone: Joi.string().allow(null, ''),
   address: Joi.string().allow(null, ''),
+  companyId: Joi.number().integer(),
 });
 
 const commandeSchema = Joi.object({
   clientId: Joi.number().integer().required(),
   transporteurId: Joi.number().integer().required(),
+  companyId: Joi.number().integer(),
   date: Joi.date().default(() => new Date()),
   status: Joi.string().valid('pending', 'in_progress', 'completed', 'cancelled').default('pending'),
   totalPrice: Joi.number().min(0),
@@ -34,6 +44,7 @@ const commandeSchema = Joi.object({
 
 const venteSchema = Joi.object({
   commandeId: Joi.number().integer().required(),
+  companyId: Joi.number().integer(),
   amount: Joi.number().min(0).required(),
   date: Joi.date().default(() => new Date()),
   description: Joi.string().allow(null, ''),
@@ -41,6 +52,7 @@ const venteSchema = Joi.object({
 
 const depenseSchema = Joi.object({
   amount: Joi.number().min(0).required(),
+  companyId: Joi.number().integer(),
   date: Joi.date().default(() => new Date()),
   description: Joi.string().allow(null, ''),
   localisation: Joi.string().allow(null, '').default(''),
@@ -48,6 +60,7 @@ const depenseSchema = Joi.object({
 
 const produitSchema = Joi.object({
   productName: Joi.string().required(),
+  companyId: Joi.number().integer(),
   quantity: Joi.number().integer().min(0).default(0),
   unitPrice: Joi.number().min(0).required(),
   description: Joi.string().allow(null, ''),
@@ -56,6 +69,7 @@ const produitSchema = Joi.object({
 module.exports = {
   userSchema,
   loginSchema,
+  companySchema,
   clientSchema,
   commandeSchema,
   venteSchema,

@@ -5,6 +5,12 @@ const validate = (schema) => {
     const { error } = schema.validate(req.body, { abortEarly: false });
     if (error) {
       const errors = error.details.map(detail => detail.message);
+      console.error('Validation Error:', {
+        endpoint: req.path,
+        method: req.method,
+        body: req.body,
+        errors: errors
+      });
       return res.status(400).json({ message: 'Validation failed', errors });
     }
     next();

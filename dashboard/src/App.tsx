@@ -9,6 +9,7 @@ import CommandesPage from './pages/CommandesPage';
 import DepensesPage from './pages/DepensesPage';
 import LoginPage from './pages/Login';
 import ProduitsPage from './pages/ProduitsPage';
+import CompaniesPage from './pages/CompaniesPage';
 
 const App = () => {
   return (
@@ -17,7 +18,7 @@ const App = () => {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
 
-          <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'REPARTITEUR']} />}>
+          <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR']} />}>
             <Route path="/*" element={<ProtectedLayout />} />
           </Route>
 
@@ -36,31 +37,37 @@ const ProtectedLayout = () => (
         <Route path="dashboard" element={<DashboardHome />} />
         <Route
           path="users"
-          element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'ADMIN', 'REPARTITEUR']} />}
+          element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR']} />}
         >
           <Route index element={<UsersPage />} />
         </Route>
         <Route
+          path="companies"
+          element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}
+        >
+          <Route index element={<CompaniesPage />} />
+        </Route>
+        <Route
           path="clients"
-          element={<ProtectedRoute allowedRoles={['ADMIN', 'REPARTITEUR']} />}
+          element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER', 'REPARTITEUR']} />}
         >
           <Route index element={<ClientsPage />} />
         </Route>
         <Route
           path="commandes"
-          element={<ProtectedRoute allowedRoles={['ADMIN', 'REPARTITEUR']} />}
+          element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER', 'REPARTITEUR']} />}
         >
           <Route index element={<CommandesPage />} />
         </Route>
         <Route
           path="produits"
-          element={<ProtectedRoute allowedRoles={['ADMIN', 'REPARTITEUR']} />}
+          element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER', 'REPARTITEUR']} />}
         >
           <Route index element={<ProduitsPage />} />
         </Route>
         <Route
           path="depenses"
-          element={<ProtectedRoute allowedRoles={['ADMIN', 'REPARTITEUR']} />}
+          element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER', 'REPARTITEUR']} />}
         >
           <Route index element={<DepensesPage />} />
         </Route>
