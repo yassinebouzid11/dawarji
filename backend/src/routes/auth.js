@@ -5,7 +5,6 @@ const { userSchema, loginSchema } = require('../utils/validationSchemas');
 
 const router = express.Router();
 
-router.post('/register', validate(userSchema), registerUser);
 router.post('/login', validate(loginSchema), loginUser);
 
 module.exports = router;

@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/database');
 
 // Get all companies (SUPER_ADMIN only)
 const getCompanies = async (req, res) => {
