@@ -68,7 +68,7 @@ model Client {
   company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   commandes Commande[]
 
-  @@unique([email, companyId])
+
   @@map("clients")
 }
 

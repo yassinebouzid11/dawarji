@@ -111,4 +111,7 @@ export const createProduit = (data: any) => api.post('/produits', data);
 export const updateProduit = (id: number, data: any) => api.put(`/produits/${id}`, data);
 export const deleteProduit = (id: number) => api.delete(`/produits/${id}`);
 
+// Dashboard endpoints
+export const getDashboard = () => api.get('/dashboard');
+
 export default api;

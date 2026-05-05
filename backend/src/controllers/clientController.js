@@ -74,21 +74,23 @@ const createClient = async (req, res, next) => {
       return res.status(400).json({ message: "companyId is required for SUPER_ADMIN" });
     }
 
-    // Check if email already exists in the same company
-    const existingClient = await prisma.client.findFirst({
-      where: { 
-        email: req.body.email,
-        companyId: clientData.companyId 
-      },
-    });
+    if (req.body.email) {
+      const existingClient = await prisma.client.findFirst({
+        where: { 
+          email: req.body.email,
+          companyId: clientData.companyId 
+        },
+      });
 
-    if (existingClient) {
-      return res.status(400).json({ message: "Email already exists in this company" });
+      if (existingClient) {
+        return res.status(400).json({ message: "Email already exists in this company" });
+      }
     }
-    
+
     const client = await prisma.client.create({ data: clientData });
     res.status(201).json(client);
   } catch (error) {
+    console.log('Error creating client:', error);
     next(error);
   }
 };
@@ -114,6 +116,18 @@ const updateClient = async (req, res, next) => {
       return res.status(403).json({ message: 'Cannot change company assignment' });
     }
 
+    if (req.body.email) {
+      const existingClient = await prisma.client.findFirst({
+        where: { 
+          email: req.body.email,
+          companyId: req.user.companyId
+        },
+      });
+
+      if (existingClient) {
+        return res.status(400).json({ message: "Email already exists in this company" });
+      }
+    }
     const client = await prisma.client.update({
       where,
       data: req.body,

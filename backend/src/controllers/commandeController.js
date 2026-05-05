@@ -30,10 +30,10 @@ const getCommandes = async (req, res, next) => {
     if (startDate || endDate) {
       where.date = {};
       if (startDate) {
-        where.date.gte = new Date(startDate);
+        where.date.gte = new Date(new Date(startDate).getTime() - 60 * 60 * 1000);
       }
       if (endDate) {
-        // Include the entire endDate day by setting lt to the next day
+
         where.date.lt = new Date(new Date(endDate).getTime() + 24 * 60 * 60 * 1000);
       }
     }

@@ -1,63 +1,212 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import * as api from '../services/api';
 
-const Sidebar = () => {
+const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+
+const icons: Record<string, string> = {
+  dashboard : 'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z M9 22V12h6v10',
+  companies : 'M3 21h18 M9 8h1m5 0h1M9 12h1m5 0h1M9 16h1m5 0h1 M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16',
+  users     : 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2 M9 7a4 4 0 100 8 4 4 0 000-8z M23 21v-2a4 4 0 00-3-3.87 M16 3.13a4 4 0 010 7.75',
+  clients   : 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2 M12 3a4 4 0 100 8 4 4 0 000-8z',
+  commandes : 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2 M9 5a2 2 0 002 2h2a2 2 0 002-2 M9 5a2 2 0 012-2h2a2 2 0 012 2',
+  produits  : 'M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z',
+  depenses  : 'M12 1v22 M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6',
+  logout    : 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9',
+};
+
+const roleMeta: Record<string, { label: string; className: string }> = {
+  SUPER_ADMIN     : { label: 'Super Admin',  className: 'bg-violet-100 text-violet-700' },
+  COMPANY_MANAGER : { label: 'Manager',      className: 'bg-blue-100   text-blue-700'   },
+  REPARTITEUR     : { label: 'Répartiteur',  className: 'bg-amber-100  text-amber-700'  },
+  TRANSPORTEUR    : { label: 'Transporteur', className: 'bg-green-100  text-green-700'  },
+};
+
+const navGroups = [
+  {
+    label: 'General',
+    items: [
+      { path: '/dashboard', key: 'dashboard', label: 'Dashboard', roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR','TRANSPORTEUR'] },
+      { path: '/companies', key: 'companies', label: 'Companies', roles: ['SUPER_ADMIN'] },
+    ],
+  },
+  {
+    label: 'Management',
+    items: [
+      { path: '/users',     key: 'users',     label: 'Users',     roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/clients',   key: 'clients',   label: 'Clients',   roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/commandes', key: 'commandes', label: 'Commandes', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/produits',  key: 'produits',  label: 'Stock',     roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/depenses',  key: 'depenses',  label: 'Dépenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+    ],
+  },
+];
+
+interface SidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const SidebarContent = ({ onClose }: { onClose: () => void }) => {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const [companyName, setCompanyName] = useState<string | null>(null);
 
   useEffect(() => {
     if (user?.companyId) {
-      api.getCompanyById(user.companyId).then(res => {
-        console.log('Company data:', res.data);
-        setCompanyName(res.data.company.name);
-      }).catch(err => {
-        console.error('Failed to fetch company:', err.response?.status, err.response?.data || err.message);
-      });
+      api.getCompanyById(user.companyId)
+        .then(res => setCompanyName(res.data.company.name))
+        .catch(() => {});
     }
   }, [user?.companyId]);
 
-  const items = [
-    { path: '/dashboard', label: 'Home', roles: ['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'] },
-    { path: '/companies', label: 'Companies', roles: ['SUPER_ADMIN'] },
-    { path: '/users', label: 'Users', roles: ['SUPER_ADMIN', 'COMPANY_MANAGER','REPARTITEUR'] },
-    { path: '/clients', label: 'Clients', roles: ['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'] },
-    { path: '/commandes', label: 'Commandes', roles: ['SUPER_ADMIN','COMPANY_MANAGER', 'REPARTITEUR'] },
-    { path: '/produits', label: 'Stock', roles: ['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'] },
-    { path: '/depenses', label: 'Depenses', roles: ['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'] },
-  ];
-
   if (!user) return null;
 
+  const role = roleMeta[user.role] ?? { label: user.role, className: 'bg-slate-100 text-slate-600' };
+  const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
+  const initials = user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+  const handleNavClick = () => {
+    // close drawer on mobile after navigation
+    onClose();
+  };
+
   return (
-    <aside className="w-64 min-h-screen bg-white border-r border-slate-200 p-4">
-      <div className="mb-8">
-        <p className="text-sm text-slate-500">Logged in as</p>
-        <p className="font-semibold text-lg">{user.name}</p>
-        <p className="text-xs uppercase text-slate-500">{user.role}</p>
-        {companyName && (
-          <p className="text-xs text-slate-600 mt-2">
-            <span className="font-medium">Company:</span> {companyName}
-          </p>
-        )}
+    <div className="flex flex-col h-full">
+
+      {/* Brand */}
+      <div className="flex items-center gap-2.5 px-5 py-[18px] border-b border-slate-100 flex-shrink-0">
+        <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
+             style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white"
+               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="1" y="3" width="15" height="13" rx="2"/>
+            <path d="M16 8h4l3 5v3h-7V8z"/>
+            <circle cx="5.5" cy="18.5" r="2.5"/>
+            <circle cx="18.5" cy="18.5" r="2.5"/>
+          </svg>
+        </div>
+        <span className="text-base font-bold text-slate-800 tracking-tight">Dawarji</span>
+
+        {/* Close button — mobile only */}
+        <button onClick={onClose}
+                className="ml-auto md:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
       </div>
-      <nav className="space-y-2">
-        {items
-          .filter((item) => item.roles.includes(user.role))
-          .map((item) => (
-            <Link key={item.path} to={item.path} className="block rounded-lg px-3 py-2 hover:bg-slate-100">
-              {item.label}
-            </Link>
-          ))}
+
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {navGroups.map(group => {
+          const visible = group.items.filter(i => i.roles.includes(user.role));
+          if (!visible.length) return null;
+          return (
+            <div key={group.label}>
+              <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {visible.map(item => (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={handleNavClick}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150
+                      ${isActive(item.path)
+                        ? 'text-white shadow-md'
+                        : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                      }`}
+                    style={isActive(item.path)
+                      ? { background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.28)' }
+                      : {}}
+                  >
+                    <span className={isActive(item.path) ? 'text-white' : 'text-slate-400'}>
+                      <Icon d={icons[item.key]} />
+                    </span>
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </nav>
-      <button
-        onClick={logout}
-        className="mt-8 w-full rounded-lg bg-red-600 px-3 py-2 text-white hover:bg-red-700"
+
+      {/* User footer */}
+      <div className="px-3 py-4 border-t border-slate-100 space-y-3 flex-shrink-0">
+        <div className="flex items-center gap-3 px-2">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
+               style={{ background: 'linear-gradient(135deg,#6c63ff,#a78bfa)' }}>
+            {initials}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-800 truncate">{user.name}</p>
+            <p className="text-xs text-slate-400 truncate">{companyName ?? user.email}</p>
+          </div>
+        </div>
+        <div className="px-2">
+          <span className={`inline-block text-[10px] font-semibold px-2.5 py-1 rounded-full ${role.className}`}>
+            {role.label}
+          </span>
+        </div>
+        <button
+          onClick={() => { logout(); onClose(); }}
+          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium
+                     text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors duration-150"
+        >
+          <span className="text-slate-400">
+            <Icon d={icons.logout} />
+          </span>
+          Logout
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const Sidebar = ({ open, onClose }: SidebarProps) => {
+  // Lock body scroll when drawer is open on mobile
+  useEffect(() => {
+    if (open) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [open]);
+
+  return (
+    <>
+      {/* ── Desktop sidebar (always visible ≥ md) ── */}
+      <aside className="hidden md:flex flex-col w-60 min-h-screen bg-white border-r border-slate-100 shadow-sm flex-shrink-0">
+        <SidebarContent onClose={onClose} />
+      </aside>
+
+      {/* ── Mobile: backdrop ── */}
+      <div
+        onClick={onClose}
+        className={`fixed inset-0 z-30 bg-black/40 backdrop-blur-sm transition-opacity duration-300 md:hidden
+          ${open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+      />
+
+      {/* ── Mobile: drawer ── */}
+      <aside
+        className={`fixed top-0 left-0 z-40 h-full w-72 bg-white shadow-2xl flex flex-col
+                    transition-transform duration-300 ease-in-out md:hidden
+                    ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        Logout
-      </button>
-    </aside>
+        <SidebarContent onClose={onClose} />
+      </aside>
+    </>
   );
 };
 

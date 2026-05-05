@@ -24,7 +24,7 @@ const getDepenses = async (req, res, next) => {
     if (startDate || endDate) {
       where.date = {};
       if (startDate) {
-        where.date.gte = new Date(startDate);
+        where.date.gte = new Date(new Date(startDate).getTime() - 60 * 60 * 1000);
       }
       if (endDate) {
         where.date.lt = new Date(new Date(endDate).getTime() + 24 * 60 * 60 * 1000);
@@ -142,22 +142,10 @@ const updateDepense = async (req, res, next) => {
       return res.status(404).json({ message: 'Depense not found' });
     }
 
-    // Check company isolation for non-SUPER_ADMIN users
-    if (req.user.role !== 'SUPER_ADMIN' && existingDepense.companyId !== req.user.companyId) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
-
-    // Prevent non-SUPER_ADMIN from changing companyId
-    if (req.user.role !== 'SUPER_ADMIN' && data.companyId) {
-      return res.status(403).json({ message: 'Cannot change company assignment' });
-    }
-
     const depense = await prisma.depense.update({
       where: { id: parseInt(id) },
-      data: {
-        ...data,
-        date: new Date(data.date),
-      },
+      data: data
+      ,
       include: {
         transporteur: { select: { id: true, name: true, email: true } },
       },

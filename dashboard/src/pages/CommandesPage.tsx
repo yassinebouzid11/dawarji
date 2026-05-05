@@ -1,501 +1,591 @@
-import { useState } from 'react';
-import { getCommandes, createCommande, updateCommande, deleteCommande, getClients, getUsers, getProduits } from '../services/api';
+import { useState, useRef, useEffect } from 'react';
+import {
+  getCommandes, createCommande, updateCommande, deleteCommande,
+  getClients, getUsers, getProduits,
+} from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
+import Toast from '../components/Toast';
+import Pagination from '../components/Pagination';
 
+// ── Styles ────────────────────────────────────────────────────────────────────
+const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
+  text-sm text-slate-800 outline-none transition
+  focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
+  placeholder:text-slate-400`;
+const selectCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
+  text-sm text-slate-800 outline-none transition cursor-pointer
+  focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white`;
+const textareaCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
+  text-sm text-slate-800 outline-none transition resize-none
+  focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
+  placeholder:text-slate-400`;
+const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
+
+// ── Status badge ──────────────────────────────────────────────────────────────
+const statusMeta: Record<string, { label: string; cls: string }> = {
+  pending     : { label: 'Pending',     cls: 'bg-amber-100  text-amber-700'  },
+  in_progress : { label: 'In Progress', cls: 'bg-blue-100   text-blue-700'   },
+  completed   : { label: 'Completed',   cls: 'bg-emerald-100 text-emerald-700'},
+  cancelled   : { label: 'Cancelled',   cls: 'bg-red-100    text-red-600'    },
+};
+
+const StatusBadge = ({ status }: { status: string }) => {
+  const meta = statusMeta[status] ?? { label: status, cls: 'bg-slate-100 text-slate-600' };
+  return (
+    <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ${meta.cls}`}>
+      {meta.label}
+    </span>
+  );
+};
+
+// ── Searchable dropdown ───────────────────────────────────────────────────────
+interface SearchDropdownProps {
+  value: string;
+  onChange: (val: string) => void;
+  options: { id: number; label: string }[];
+  placeholder: string;
+}
+
+const SearchDropdown = ({ value, onChange, options, placeholder }: SearchDropdownProps) => {
+  const [query, setQuery]   = useState('');
+  const [open, setOpen]     = useState(false);
+  const ref                 = useRef<HTMLDivElement>(null);
+  const selected            = options.find(o => String(o.id) === value);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const filtered = options.filter(o => o.label.toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <div className="relative" ref={ref}>
+      <input
+        type="text"
+        className={inputCls}
+        placeholder={placeholder}
+        value={open ? query : (selected?.label ?? '')}
+        onFocus={() => { setQuery(''); setOpen(true); }}
+        onChange={e => { setQuery(e.target.value); setOpen(true); }}
+      />
+      {open && (
+        <div className="absolute top-full left-0 right-0 z-20 mt-1.5 max-h-44 overflow-y-auto
+                        rounded-xl border border-slate-200 bg-white shadow-lg">
+          {filtered.length === 0
+            ? <p className="px-4 py-3 text-sm text-slate-400">No results</p>
+            : filtered.map(o => (
+              <button key={o.id} type="button"
+                      onClick={() => { onChange(String(o.id)); setOpen(false); setQuery(''); }}
+                      className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-indigo-50
+                        ${String(o.id) === value ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-slate-700'}`}>
+                {o.label}
+              </button>
+            ))
+          }
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ── Product line item ─────────────────────────────────────────────────────────
+interface ProduitLine { produitId: number; quantity: number; }
+
+const ProduitLineItem = ({
+  item, index, produits, onChange, onRemove,
+}: {
+  item: ProduitLine; index: number;
+  produits: any[]; onChange: (i: number, val: ProduitLine) => void; onRemove: (i: number) => void;
+}) => {
+  const selected = produits.find(p => p.id === item.produitId);
+  const options  = produits.map(p => ({ id: p.id, label: `${p.productName} — ${Number(p.unitPrice).toFixed(3)} DT` }));
+
+  return (
+    <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100">
+      <div className="flex-1 min-w-0">
+        <SearchDropdown
+          value={item.produitId ? String(item.produitId) : ''}
+          onChange={val => onChange(index, { ...item, produitId: parseInt(val) })}
+          options={options}
+          placeholder="Search product…"
+        />
+      </div>
+      <div className="w-20 flex-shrink-0">
+        <input
+          type="number" min={1}
+          value={item.quantity}
+          onChange={e => onChange(index, { ...item, quantity: parseInt(e.target.value) || 1 })}
+          className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                     text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 text-center"
+          placeholder="Qty"
+        />
+      </div>
+      {selected && (
+        <div className="flex-shrink-0 text-xs text-slate-500 pt-3 min-w-[60px] text-right">
+          {(Number(selected.unitPrice) * item.quantity).toFixed(3)} DT
+        </div>
+      )}
+      <button type="button" onClick={() => onRemove(index)}
+              className="flex-shrink-0 p-2 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors mt-0.5">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  );
+};
+
+// ── Page ──────────────────────────────────────────────────────────────────────
 const CommandesPage = () => {
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(5);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [clientFilter, setClientFilter] = useState('');
+  const [page, setPage]               = useState(1);
+  const [limit, setLimit]             = useState(5);
+  const [startDate, setStartDate]     = useState('');
+  const [endDate, setEndDate]         = useState('');
+  const [clientFilter, setClientFilter]           = useState('');
   const [transporteurFilter, setTransporteurFilter] = useState('');
-  const { data: commandesData, loading, error, refetch } = useFetch(() => getCommandes(page, limit, startDate, endDate, clientFilter, transporteurFilter), [page, limit, startDate, endDate, clientFilter, transporteurFilter]);
-  const { data: clientsData } = useFetch(getClients);
-  const { data: usersData } = useFetch(getUsers);
-  const { data: produitsData } = useFetch(() => getProduits(1, 10000));
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modalOpen, setModalOpen]     = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [editingCommande, setEditingCommande] = useState<any>(null);
-  const [detailsCommande, setDetailsCommande] = useState<any>(null);
+  const [editingCommande, setEditing] = useState<any>(null);
+  const [detailsCommande, setDetails] = useState<any>(null);
   const [formLoading, setFormLoading] = useState(false);
-  const [produitSearches, setProduitSearches] = useState<{ [key: number]: string }>({});
-  const [openDropdowns, setOpenDropdowns] = useState<{ [key: number]: boolean }>({});
-  const [clientSearch, setClientSearch] = useState('');
-  const [transporteurSearch, setTransporteurSearch] = useState('');
-  const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
-  const [transporteurDropdownOpen, setTransporteurDropdownOpen] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
-  const [formData, setFormData] = useState({ clientId: '', transporteurId: '', produits: [] as { produitId: number; quantity: number }[], description: '', status: 'pending' });
+  const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
+  const [toast, setToast]             = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const clients = clientsData?.clients || [];
-  const transporteurs = usersData?.users?.filter((u: any) => u.role === 'TRANSPORTEUR') || [];
-  const produits = produitsData?.produits || [];
+  const [formData, setFormData] = useState({
+    clientId: '', transporteurId: '',
+    produits: [] as ProduitLine[],
+    description: '', status: 'pending',
+  });
 
-  const filteredClients = clients.filter((client: any) =>
-    client.name.toLowerCase().includes(clientSearch.toLowerCase())
+  // Data fetches
+  const { data: commandesData, loading, error, refetch } = useFetch(
+    () => getCommandes(page, limit, startDate || undefined, endDate || undefined, clientFilter || undefined, transporteurFilter || undefined),
+    [page, limit, startDate, endDate, clientFilter, transporteurFilter]
   );
-  const filteredTransporteurs = transporteurs.filter((user: any) =>
-    user.name.toLowerCase().includes(transporteurSearch.toLowerCase())
-  );
+  const { data: clientsData }  = useFetch(() => getClients(1, 10000));
+  const { data: usersData }    = useFetch(getUsers);
+  const { data: produitsData } = useFetch(() => getProduits(1, 10000));
 
-  const handleOpenModal = (commande?: any) => {
-    if (commande) {
-      setEditingCommande(commande);
-      setFormData({
-        clientId: commande.clientId,
-        transporteurId: commande.transporteurId,
-        produits: commande.commandeProduits?.map((cp: any) => ({ produitId: cp.produitId, quantity: cp.quantity })) || [],
-        description: commande.description || '',
-        status: commande.status,
-      });
-    } else {
-      setEditingCommande(null);
-      setFormData({ clientId: '', transporteurId: '', produits: [], description: '', status: 'pending' });
-    }
-    setModalOpen(true); 
+  const commandes    = commandesData?.commandes   || [];
+  const pagination   = commandesData?.pagination  || { page: 1, pages: 1, total: 0 };
+  const clients      = clientsData?.clients       || [];
+  const transporteurs = (usersData?.users || []).filter((u: any) => u.role === 'TRANSPORTEUR');
+  const produits     = produitsData?.produits     || [];
+  const hasFilters   = !!(startDate || endDate || clientFilter || transporteurFilter);
+
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
   };
 
+  const clearFilters = () => {
+    setStartDate(''); setEndDate('');
+    setClientFilter(''); setTransporteurFilter('');
+    setPage(1);
+  };
+
+  const openAdd = () => {
+    setEditing(null);
+    setFormData({ clientId: '', transporteurId: '', produits: [], description: '', status: 'pending' });
+    setModalOpen(true);
+  };
+
+  const openEdit = (c: any) => {
+    setEditing(c);
+    setFormData({
+      clientId      : String(c.clientId),
+      transporteurId: String(c.transporteurId),
+      produits      : c.commandeProduits?.map((cp: any) => ({ produitId: cp.produitId, quantity: cp.quantity })) || [],
+      description   : c.description || '',
+      status        : c.status,
+    });
+    setModalOpen(true);
+  };
+
+  const totalPrice = formData.produits.reduce((sum, item) => {
+    const p = produits.find((p: any) => p.id === item.produitId);
+    return sum + (p ? Number(p.unitPrice) * item.quantity : 0);
+  }, 0);
+
+  const updateProduitLine = (i: number, val: ProduitLine) => {
+    const next = [...formData.produits];
+    next[i] = val;
+    setFormData({ ...formData, produits: next });
+  };
+
+  const removeProduitLine = (i: number) =>
+    setFormData({ ...formData, produits: formData.produits.filter((_, idx) => idx !== i) });
+
+  const addProduitLine = () =>
+    setFormData({ ...formData, produits: [...formData.produits, { produitId: 0, quantity: 1 }] });
+
   const handleSubmit = async () => {
+    if (!formData.clientId || !formData.transporteurId) {
+      showToast('Please select a client and a transporteur', 'error'); return;
+    }
+    if (formData.produits.length === 0) {
+      showToast('Add at least one product', 'error'); return;
+    }
+    if (formData.produits.some(p => !p.produitId)) {
+      showToast('All product lines must have a product selected', 'error'); return;
+    }
     setFormLoading(true);
     try {
-      const data = {
-        clientId: parseInt(formData.clientId),
+      const payload = {
+        clientId      : parseInt(formData.clientId),
         transporteurId: parseInt(formData.transporteurId),
-        produits: formData.produits,
-        description: formData.description,
-        status: formData.status,
+        produits      : formData.produits,
+        description   : formData.description,
+        status        : formData.status,
       };
       if (editingCommande) {
-        await updateCommande(editingCommande.id, data);
+        await updateCommande(editingCommande.id, payload);
+        showToast('Order updated successfully');
       } else {
-        await createCommande(data);
+        await createCommande(payload);
+        showToast('Order created successfully');
       }
       refetch();
       setModalOpen(false);
-    } catch {
-      alert('Failed to save commande');
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to save order', 'error');
     } finally {
       setFormLoading(false);
     }
   };
 
-  const handleDetails = (commande: any) => {
-    setDetailsCommande(commande);
-    setDetailsOpen(true);
-  };
-
-  const handleDelete = async (id: number) => {
-    if (confirm('Are you sure?')) {
-      try {
-        await deleteCommande(id);
-        refetch();
-      } catch {
-        alert('Failed to delete commande');
-      }
+  const handleDelete = async () => {
+    if (!deleteConfirm) return;
+    try {
+      await deleteCommande(deleteConfirm.id);
+      setPage(1);
+      showToast('Order deleted');
+      refetch();
+    } catch {
+      showToast('Failed to delete order', 'error');
+    } finally {
+      setDeleteConfirm(null);
     }
   };
 
   return (
-    <div className="p-8">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Commandes</h1>
-        <button
-          onClick={() => handleOpenModal()}
-          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-        >
-          Add Commande
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      {/* ── Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">Commandes</h1>
+          <p className="text-sm text-slate-400 mt-0.5">
+            {pagination.total} order{pagination.total !== 1 ? 's' : ''} total
+          </p>
+        </div>
+        <button onClick={openAdd}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white
+                           hover:opacity-90 active:scale-[0.98] transition-all self-start sm:self-auto"
+                style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.3)' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          New Order
         </button>
       </div>
 
-      {error && <div className="mb-4 text-red-600">{error}</div>}
+      {error && (
+        <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">{error}</div>
+      )}
 
-      <div className="mb-4 flex flex-col gap-4 rounded border border-gray-200 bg-gray-50 p-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <label className="flex items-center gap-2">
-            <span className="text-sm font-medium">Items per page:</span>
-            <select
-              value={limit}
-              onChange={(e) => {
-                setLimit(parseInt(e.target.value, 10));
-                setPage(1);
-              }}
-              className="rounded border px-2 py-1"
-            >
-              <option value={5}>5</option>
-              <option value={10}>10</option>
-              <option value={15}>15</option>
-              <option value={20}>20</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={() => setShowFilters(!showFilters)}
-            className="rounded bg-blue-500 px-3 py-2 text-sm text-white hover:bg-blue-600"
-          >
-            {showFilters ? 'Hide Filters' : 'Show Filters'}
-          </button>
+      {/* ── Filters ── */}
+      <div className="flex flex-col gap-3 mb-5 overflow-hidden">
+        {/* Row 1: client + transporteur search */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 z-10" width="15" height="15"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input type="text" placeholder="Filter by client…" value={clientFilter}
+                   onChange={e => { setClientFilter(e.target.value); setPage(1); }}
+                   className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                              text-slate-700 placeholder:text-slate-400 outline-none transition
+                              focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          </div>
+          <div className="relative flex-1">
+            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 z-10" width="15" height="15"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input type="text" placeholder="Filter by transporteur…" value={transporteurFilter}
+                   onChange={e => { setTransporteurFilter(e.target.value); setPage(1); }}
+                   className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                              text-slate-700 placeholder:text-slate-400 outline-none transition
+                              focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          </div>
         </div>
-        {showFilters && (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label className="flex items-center gap-2">
-              <span className="text-sm font-medium">From:</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  setPage(1);
-                }}
-                className="rounded border px-2 py-1"
-              />
-            </label>
-            <label className="flex items-center gap-2">
-              <span className="text-sm font-medium">To:</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  setPage(1);
-                }}
-                className="rounded border px-2 py-1"
-              />
-            </label>
-            <label className="flex items-center gap-2">
-              <span className="text-sm font-medium">Client:</span>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={clientFilter}
-                  onChange={(e) => {
-                    setClientFilter(e.target.value);
-                    setClientSearch(e.target.value);
-                    setClientDropdownOpen(true);
-                    setPage(1);
-                  }}
-                  onFocus={() => setClientDropdownOpen(true)}
-                  onBlur={() => setTimeout(() => setClientDropdownOpen(false), 100)}
-                  placeholder="Search by client"
-                  className="rounded border px-2 py-1"
-                />
-                {clientDropdownOpen && (
-                  <div className="absolute top-full left-0 right-0 z-10 mt-1 max-h-40 overflow-y-auto rounded border bg-white shadow-lg">
-                    {filteredClients.length > 0 ? (
-                      filteredClients.map((client: any) => (
-                        <button
-                          key={client.id}
-                          type="button"
-                          onClick={() => {
-                            setClientFilter(client.name);
-                            setClientSearch(client.name);
-                            setClientDropdownOpen(false);
-                            setPage(1);
-                          }}
-                          className="w-full px-3 py-2 text-left hover:bg-blue-100"
-                        >
-                          {client.name}
-                        </button>
-                      ))
-                    ) : (
-                      <div className="px-3 py-2 text-gray-500">No clients found</div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </label>
-            <label className="flex items-center gap-2">
-              <span className="text-sm font-medium">Transporteur:</span>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={transporteurFilter}
-                  onChange={(e) => {
-                    setTransporteurFilter(e.target.value);
-                    setTransporteurSearch(e.target.value);
-                    setTransporteurDropdownOpen(true);
-                    setPage(1);
-                  }}
-                  onFocus={() => setTransporteurDropdownOpen(true)}
-                  onBlur={() => setTimeout(() => setTransporteurDropdownOpen(false), 100)}
-                  placeholder="Search by transporteur"
-                  className="rounded border px-2 py-1"
-                />
-                {transporteurDropdownOpen && (
-                  <div className="absolute top-full left-0 right-0 z-10 mt-1 max-h-40 overflow-y-auto rounded border bg-white shadow-lg">
-                    {filteredTransporteurs.length > 0 ? (
-                      filteredTransporteurs.map((user: any) => (
-                        <button
-                          key={user.id}
-                          type="button"
-                          onClick={() => {
-                            setTransporteurFilter(user.name);
-                            setTransporteurSearch(user.name);
-                            setTransporteurDropdownOpen(false);
-                            setPage(1);
-                          }}
-                          className="w-full px-3 py-2 text-left hover:bg-blue-100"
-                        >
-                          {user.name}
-                        </button>
-                      ))
-                    ) : (
-                      <div className="px-3 py-2 text-gray-500">No transporteurs found</div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setStartDate('');
-                setEndDate('');
-                setClientFilter('');
-                setTransporteurFilter('');
-                setClientSearch('');
-                setTransporteurSearch('');
-                setClientDropdownOpen(false);
-                setTransporteurDropdownOpen(false);
-                setPage(1);
-              }}
-              className="rounded bg-slate-200 px-3 py-2 text-sm hover:bg-slate-300"
-            >
+
+        {/* Row 2: date range + clear */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 pr-1">
+          <input type="date" value={startDate}
+                 onChange={e => { setStartDate(e.target.value); setPage(1); }}
+                 className="min-w-0 flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                            text-slate-600 outline-none transition cursor-pointer
+                            focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          <span className="text-slate-300 flex-shrink-0">→</span>
+          <input type="date" value={endDate}
+                 onChange={e => { setEndDate(e.target.value); setPage(1); }}
+                 className="min-w-0 flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                            text-slate-600 outline-none transition cursor-pointer
+                            focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          {hasFilters && (
+            <button onClick={clearFilters}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200
+                               text-sm text-slate-500 hover:bg-slate-50 transition-colors">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
               Clear
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* ── Table ── */}
       <Table
-        data={commandesData?.commandes || []}
-        columns={[
-          { key: 'client.name', label: 'Client' },
-          { key: 'date', label: 'Date' },
-          { key: 'transporteur.name', label: 'Transporteur' },
-          { key: 'status', label: 'Status' },
-          { key: 'totalPrice', label: 'Total Prix DT' },
-          { key: 'description', label: 'Description' },
-        ]}
-        onDetails={handleDetails}
-        onEdit={handleOpenModal}
-        onDelete={handleDelete}
+        data={commandes}
         loading={loading}
+        onDetails={(c) => { setDetails(c); setDetailsOpen(true); }}
+        onEdit={openEdit}
+        onDelete={(id) => setDeleteConfirm(commandes.find((c: any) => c.id === id))}
+        columns={[
+          {
+            key: 'client.name', label: 'Client',
+            render: (c: any) => (
+              <div>
+                <p className="font-medium text-slate-800 text-sm">{c.client?.name ?? '—'}</p>
+                <p className="text-xs text-slate-400">{c.transporteur?.name ?? '—'}</p>
+              </div>
+            ),
+          },
+          {
+            key: 'status', label: 'Status', mobileLabel: 'Status',
+            render: (c: any) => <StatusBadge status={c.status} />,
+          },
+          {
+            key: 'totalPrice', label: 'Total', mobileLabel: 'Total',
+            render: (c: any) => (
+              <span className="text-sm font-semibold text-slate-700">
+                {Number(c.totalPrice).toFixed(3)}
+                <span className="text-xs font-normal text-slate-400 ml-1">DT</span>
+              </span>
+            ),
+          },
+          {
+            key: 'commandeProduits', label: 'Items', mobileLabel: 'Items',
+            hiddenOnMobile: true,
+            render: (c: any) => (
+              <span className="text-xs text-slate-500">
+                {c.commandeProduits?.length ?? 0} product{c.commandeProduits?.length !== 1 ? 's' : ''}
+              </span>
+            ),
+          },
+          {
+            key: 'date', label: 'Date', mobileLabel: 'Date',
+            hiddenOnMobile: true,
+            render: (c: any) => (
+              <span className="text-xs text-slate-400">{c.date ?? '—'}</span>
+            ),
+          },
+        ]}
       />
 
-      <div className="mt-4 flex items-center justify-center gap-2">
-        <span className="text-sm">
-          Page {commandesData?.pagination?.page || 1} of {commandesData?.pagination?.pages || 1}
-        </span>
-        <button
-          onClick={() => setPage(Math.max(1, page - 1))}
-          disabled={page === 1}
-          className="rounded border px-3 py-1 disabled:opacity-50"
-        >
-          Previous
-        </button>
-        <button
-          onClick={() => setPage(page + 1)}
-          disabled={page >= (commandesData?.pagination?.pages || 1)}
-          className="rounded border px-3 py-1 disabled:opacity-50"
-        >
-          Next
-        </button>
-      </div>
+      {/* ── Pagination ── */}
+      <Pagination
+        page={pagination.page} pages={pagination.pages}
+        total={pagination.total} limit={limit}
+        onChange={setPage}
+        onLimitChange={(l) => { setLimit(l); setPage(1); }}
+      />
 
+      {/* ── Details Modal ── */}
+      <Modal open={detailsOpen} title="Order Details"
+             onClose={() => setDetailsOpen(false)} hideFooter>
+        {detailsCommande && (
+          <div className="space-y-4">
+            {/* Meta */}
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { label: 'Client',       value: detailsCommande.client?.name },
+                { label: 'Transporteur', value: detailsCommande.transporteur?.name },
+                { label: 'Date',         value: detailsCommande.date },
+                { label: 'Status',       value: <StatusBadge status={detailsCommande.status} /> },
+              ].map(({ label, value }) => (
+                <div key={label} className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{label}</p>
+                  <div className="text-sm font-medium text-slate-800">{value ?? '—'}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Description */}
+            {detailsCommande.description && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+                <p className="text-sm text-slate-700">{detailsCommande.description}</p>
+              </div>
+            )}
+
+            {/* Products */}
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Products</p>
+              <div className="space-y-2">
+                {detailsCommande.commandeProduits?.length > 0
+                  ? detailsCommande.commandeProduits.map((item: any) => (
+                    <div key={item.id} className="flex items-center justify-between px-3 py-2.5
+                                                  rounded-xl border border-slate-100 bg-slate-50">
+                      <div>
+                        <p className="text-sm font-medium text-slate-800">{item.produit?.productName ?? '—'}</p>
+                        <p className="text-xs text-slate-400">
+                          {Number(item.produit?.unitPrice ?? 0).toFixed(3)} DT × {item.quantity}
+                        </p>
+                      </div>
+                      <span className="text-sm font-semibold text-slate-700">
+                        {(Number(item.produit?.unitPrice ?? 0) * item.quantity).toFixed(3)} DT
+                      </span>
+                    </div>
+                  ))
+                  : <p className="text-sm text-slate-400 text-center py-4">No products</p>
+                }
+              </div>
+            </div>
+
+            {/* Total */}
+            <div className="flex items-center justify-between px-4 py-3 rounded-xl border border-indigo-100 bg-indigo-50">
+              <span className="text-sm font-semibold text-indigo-700">Total</span>
+              <span className="text-base font-bold text-indigo-700">
+                {Number(detailsCommande.totalPrice).toFixed(3)} DT
+              </span>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ── Add / Edit Modal ── */}
       <Modal
         open={modalOpen}
-        title={editingCommande ? 'Edit Commande' : 'Add Commande'}
+        title={editingCommande ? 'Edit Order' : 'New Order'}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
         loading={formLoading}
+        submitLabel={editingCommande ? 'Update' : 'Create Order'}
       >
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Client</span>
-          <select
+        {/* Client */}
+        <div>
+          <label className={labelCls}>Client *</label>
+          <SearchDropdown
             value={formData.clientId}
-            onChange={(e) => setFormData({ ...formData, clientId: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-            required
-          >
-            <option value="">Select Client</option>
-            {clients.map((client: any) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Transporteur</span>
-          <select
-            value={formData.transporteurId}
-            onChange={(e) => setFormData({ ...formData, transporteurId: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-            required
-          >
-            <option value="">Select Transporteur</option>
-            {transporteurs.map((user: any) => (
-              <option key={user.id} value={user.id}>
-                {user.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Produits</span>
-          <div className="space-y-2">
-            {formData.produits.map((item, index) => {
-              const selectedProduit = produits.find((p: any) => p.id === item.produitId);
-              const searchQuery = produitSearches[index] || '';
-              const filteredProduits = produits.filter((p: any) =>
-                p.productName.toLowerCase().includes(searchQuery.toLowerCase())
-              );
-              const isDropdownOpen = openDropdowns[index];
-
-              return (
-                <div key={index} className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      placeholder="Search produit..."
-                      value={selectedProduit ? `${selectedProduit.productName} (${selectedProduit.unitPrice} DT)` : searchQuery}
-                      onChange={(e) => {
-                        setProduitSearches({ ...produitSearches, [index]: e.target.value });
-                        setOpenDropdowns({ ...openDropdowns, [index]: true });
-                      }}
-                      onFocus={() => setOpenDropdowns({ ...openDropdowns, [index]: true })}
-                      className="w-full rounded border px-2 py-1"
-                      required
-                    />
-                    {isDropdownOpen && (
-                      <div className="absolute top-full left-0 right-0 z-10 mt-1 max-h-40 overflow-y-auto rounded border bg-white shadow-lg">
-                        {filteredProduits.length > 0 ? (
-                          filteredProduits.map((produit: any) => (
-                            <button
-                              key={produit.id}
-                              type="button"
-                              onClick={() => {
-                                const newProduits = [...formData.produits];
-                                newProduits[index].produitId = produit.id;
-                                setFormData({ ...formData, produits: newProduits });
-                                setProduitSearches({ ...produitSearches, [index]: '' });
-                                setOpenDropdowns({ ...openDropdowns, [index]: false });
-                              }}
-                              className="w-full px-3 py-2 text-left hover:bg-blue-100"
-                            >
-                              {produit.productName} ({produit.unitPrice} DT)
-                            </button>
-                          ))
-                        ) : (
-                          <div className="px-3 py-2 text-gray-500">No products found</div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <input
-                    type="number"
-                    value={item.quantity}
-                    onChange={(e) => {
-                      const newProduits = [...formData.produits];
-                      newProduits[index].quantity = parseInt(e.target.value) || 1;
-                      setFormData({ ...formData, produits: newProduits });
-                    }}
-                    className="w-20 rounded border px-2 py-1"
-                    min={1}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const newProduits = formData.produits.filter((_, i) => i !== index);
-                      setFormData({ ...formData, produits: newProduits });
-                    }}
-                    className="rounded bg-red-500 px-2 py-1 text-white hover:bg-red-600"
-                  >
-                    Remove
-                  </button>
-                </div>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setFormData({ ...formData, produits: [...formData.produits, { produitId: 0, quantity: 1 }] })}
-              className="rounded bg-green-500 px-4 py-2 text-white hover:bg-green-600"
-            >
-              Add Produit
-            </button>
-          </div>
-        </label>
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Description</span>
-          <textarea
-            value={formData.description}
-            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
+            onChange={val => setFormData({ ...formData, clientId: val })}
+            options={clients.map((c: any) => ({ id: c.id, label: c.name }))}
+            placeholder="Search client…"
           />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium">Status</span>
-          <select
-            value={formData.status}
-            onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-          >
-            <option value="pending">Pending</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
+        </div>
+
+        {/* Transporteur */}
+        <div>
+          <label className={labelCls}>Transporteur *</label>
+          <SearchDropdown
+            value={formData.transporteurId}
+            onChange={val => setFormData({ ...formData, transporteurId: val })}
+            options={transporteurs.map((u: any) => ({ id: u.id, label: u.name }))}
+            placeholder="Search transporteur…"
+          />
+        </div>
+
+        {/* Status */}
+        <div>
+          <label className={labelCls}>Status</label>
+          <select className={selectCls} value={formData.status}
+                  onChange={e => setFormData({ ...formData, status: e.target.value })}>
+            {Object.entries(statusMeta).map(([val, { label }]) => (
+              <option key={val} value={val}>{label}</option>
+            ))}
           </select>
-        </label>
+        </div>
+
+        {/* Products */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className={`${labelCls} mb-0`}>Products *</label>
+            {formData.produits.length > 0 && (
+              <span className="text-xs font-semibold text-indigo-600">
+                Total: {totalPrice.toFixed(3)} DT
+              </span>
+            )}
+          </div>
+          <div className="space-y-2 mb-2">
+            {formData.produits.map((item, i) => (
+              <ProduitLineItem
+                key={i} item={item} index={i}
+                produits={produits}
+                onChange={updateProduitLine}
+                onRemove={removeProduitLine}
+              />
+            ))}
+          </div>
+          <button type="button" onClick={addProduitLine}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-dashed
+                             border-indigo-300 text-indigo-600 text-xs font-medium w-full justify-center
+                             hover:bg-indigo-50 transition-colors">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Add Product
+          </button>
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className={labelCls}>Description</label>
+          <textarea className={textareaCls} rows={2} placeholder="Optional notes…"
+                    value={formData.description}
+                    onChange={e => setFormData({ ...formData, description: e.target.value })} />
+        </div>
       </Modal>
-      <Modal
-        open={detailsOpen}
-        title="Commande Details"
-        onClose={() => setDetailsOpen(false)}
-        hideFooter
-      >
-        <div className="space-y-3 text-sm">
-          <div>
-            <strong>Client:</strong> {detailsCommande?.client?.name || '-'}
+
+      {/* ── Delete confirm ── */}
+      <Modal open={!!deleteConfirm} title="Delete Order"
+             onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
+             submitLabel="Delete">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
+                 strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+            </svg>
           </div>
           <div>
-            <strong>Transporteur:</strong> {detailsCommande?.transporteur?.name || '-'}
-          </div>
-          <div>
-            <strong>Status:</strong> {detailsCommande?.status || '-'}
-          </div>
-          <div>
-            <strong>Total Prix en DT:</strong> {detailsCommande?.totalPrice ?? '-'} DT
-          </div>
-          <div>
-            <strong>Description:</strong> {detailsCommande?.description || '-'}
-          </div>
-          <div>
-            <strong>Date creation:</strong> {detailsCommande?.date ? new Date(detailsCommande.date).toLocaleDateString() : '-'}
-          </div>
-          <div>
-            <strong>Produits:</strong>
-            <div className="mt-2 space-y-2 rounded border border-slate-200 p-3">
-              {detailsCommande?.commandeProduits?.length > 0 ? (
-                detailsCommande.commandeProduits.map((item: any) => (
-                  <div key={item.id} className="rounded border border-slate-100 bg-slate-50 p-3">
-                    <div><strong>Nom:</strong> {item.produit?.productName || '-'}</div>
-                    <div><strong>Prix unitaire:</strong> {item.produit?.unitPrice ?? '-'} DT</div>
-                    <div><strong>Quantité:</strong> {item.quantity}</div>
-                    <div><strong>Total prix:</strong> {((item.produit?.unitPrice ?? 0) * item.quantity).toFixed(3)} DT</div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-slate-500">No produits added.</div>
-              )}
-            </div>
+            <p className="text-sm font-medium text-slate-800">
+              Delete order for <span className="text-indigo-600">{deleteConfirm?.client?.name}</span>?
+            </p>
+            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
           </div>
         </div>
       </Modal>
+
     </div>
   );
 };
 
 export default CommandesPage;
-

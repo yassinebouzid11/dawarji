@@ -3,25 +3,65 @@ import { getClients, createClient, updateClient, deleteClient } from '../service
 import { useFetch } from '../hooks/useFetch';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
+import Toast from '../components/Toast';
+import Pagination from '../components/Pagination';
 
+// ── Shared field style ────────────────────────────────────────────────────────
+const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
+  text-sm text-slate-800 outline-none transition
+  focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
+  placeholder:text-slate-400`;
+
+const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
+
+// ── Avatar initials ───────────────────────────────────────────────────────────
+const Avatar = ({ name }: { name: string }) => {
+  const initials = name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const colors = ['bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
+                  'bg-pink-100 text-pink-600','bg-amber-100 text-amber-600',
+                  'bg-emerald-100 text-emerald-600'];
+  const color = colors[name.charCodeAt(0) % colors.length];
+  return (
+    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${color}`}>
+      {initials}
+    </div>
+  );
+};
+
+// ── Page ──────────────────────────────────────────────────────────────────────
 const ClientsPage = () => {
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(5);
-  const [nameFilter, setNameFilter] = useState('');
-  const { data, loading, error, refetch } = useFetch(() => getClients(page, limit, nameFilter), [page, limit, nameFilter]);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingClient, setEditingClient] = useState<any>(null);
+  const [page, setPage]             = useState(1);
+  const [limit, setLimit]           = useState(5);
+  const [search, setSearch]         = useState('');
+  const [modalOpen, setModalOpen]   = useState(false);
+  const [editingClient, setEditing] = useState<any>(null);
   const [formLoading, setFormLoading] = useState(false);
-  const [formData, setFormData] = useState({ name: '', email: '', phone: '', address: '' });
+  const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
+  const [formData, setFormData]     = useState({ name: '', email: '', phone: '', address: '' });
+  const [toast, setToast]           = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const handleOpenModal = (client?: any) => {
-    if (client) {
-      setEditingClient(client);
-      setFormData(client);
-    } else {
-      setEditingClient(null);
-      setFormData({ name: '', email: '', phone: '', address: '' });
-    }
+  const { data, loading, error, refetch } = useFetch(
+    () => getClients(page, limit, search),
+    [page, limit, search]
+  );
+
+  const clients    = data?.clients    || [];
+  const pagination = data?.pagination || { page: 1, pages: 1, total: 0 };
+
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const openAdd = () => {
+    setEditing(null);
+    setFormData({ name: '', email: '', phone: '', address: '' });
+    setModalOpen(true);
+  };
+
+  const openEdit = (client: any) => {
+    setEditing(client);
+    setFormData({ name: client.name, email: client.email || '', phone: client.phone || '', address: client.address || '' });
     setModalOpen(true);
   };
 
@@ -30,168 +70,194 @@ const ClientsPage = () => {
     try {
       if (editingClient) {
         await updateClient(editingClient.id, formData);
+        showToast('Client updated successfully');
       } else {
         await createClient(formData);
+        showToast('Client added successfully');
       }
       refetch();
       setModalOpen(false);
     } catch {
-      alert('Failed to save client');
+      showToast('Failed to save client', 'error');
     } finally {
       setFormLoading(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (confirm('Are you sure?')) {
-      try {
-        await deleteClient(id);
-        refetch();
-      } catch {
-        alert('Failed to delete client');
-      }
+  const handleDelete = async () => {
+    if (!deleteConfirm) return;
+    try {
+      await deleteClient(deleteConfirm.id);
+      showToast('Client deleted');
+      setPage(1);
+      refetch();
+    } catch {
+      showToast('Failed to delete client', 'error');
+    } finally {
+      setDeleteConfirm(null);
     }
   };
 
+  const field = (key: keyof typeof formData) => ({
+    value: formData[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, [key]: e.target.value }),
+  });
+
   return (
-    <div className="p-8">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Clients Management</h1>
-        <button
-          onClick={() => handleOpenModal()}
-          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-        >
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
+
+      {/* ── Toast ── */}
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      {/* ── Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">Clients</h1>
+          <p className="text-sm text-slate-400 mt-0.5">
+            {pagination.total ?? 0} client{(pagination.total ?? 0) !== 1 ? 's' : ''} total
+          </p>
+        </div>
+        <button onClick={openAdd}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white
+                           hover:opacity-90 active:scale-[0.98] transition-all self-start sm:self-auto"
+                style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.3)' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
           Add Client
         </button>
       </div>
 
-      {error && <div className="mb-4 text-red-600">{error}</div>}
-
-      <div className="mb-4 flex items-center rounded border border-gray-200 bg-gray-50 p-4">
-        <div className="flex w-full justify-between items-center gap-4">
-          <label className="flex items-center gap-2">
-            <span className="text-sm font-medium">Items per page:</span>
-            <select
-              value={limit}
-              onChange={(e) => {
-                setLimit(parseInt(e.target.value));
-                setPage(1);
-              }}
-              className="rounded border px-2 py-1"
-            >
-              <option value={5}>5</option>
-              <option value={10}>10</option>
-              <option value={15}>15</option>
-              <option value={20}>20</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <span className="text-sm font-medium">Name:</span>
-            <input
-              type="text"
-              value={nameFilter}
-              onChange={(e) => {
-                setNameFilter(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search by client"
-              className="rounded border px-2 py-1"
-            />
-          <button
-            type="button"
-            onClick={() => {
-              setNameFilter('');
-              setPage(1);
-            }}
-            className="rounded bg-slate-200 px-3 py-2 text-sm hover:bg-slate-300"
-            >
+      {/* ── Filters ── */}
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        {/* Search */}
+        <div className="relative flex-1 max-w-sm">
+          <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width="15" height="15"
+               viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input type="text" placeholder="Search clients…" value={search}
+                 onChange={e => { setSearch(e.target.value); setPage(1); }}
+                 className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                            text-slate-700 placeholder:text-slate-400 outline-none transition
+                            focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+        </div>
+        {search && (
+          <button onClick={() => { setSearch(''); setPage(1); }}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200
+                             text-sm text-slate-500 hover:bg-slate-50 transition-colors self-start">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
             Clear
           </button>
-          </label>
-        </div>
+        )}
       </div>
 
+      {/* ── Error ── */}
+      {error && (
+        <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">
+          {error}
+        </div>
+      )}
+
+      {/* ── Table ── */}
       <Table
-        data={data?.clients || []}
-        columns={[
-          { key: 'name', label: 'Name' },
-          { key: 'email', label: 'Email' },
-          { key: 'address', label: 'Address' },
-          { key: 'phone', label: 'Phone' },
-        ]}
-        onEdit={handleOpenModal}
-        onDelete={handleDelete}
+        data={clients}
         loading={loading}
+        onEdit={openEdit}
+        onDelete={(id) => setDeleteConfirm(clients.find((c: any) => c.id === id))}
+        columns={[
+          {
+            key: 'name', label: 'Client',
+            render: (c: any) => (
+              <div className="flex items-center gap-3">
+                <Avatar name={c.name} />
+                <div>
+                  <p className="font-medium text-slate-800 text-sm">{c.name}</p>
+                  {c.email && <p className="text-xs text-slate-400">{c.email}</p>}
+                </div>
+              </div>
+            ),
+          },
+          {
+            key: 'phone', label: 'Phone',
+            render: (c: any) => (
+              <span className="text-slate-600">{c.phone || <span className="text-slate-300">—</span>}</span>
+            ),
+          },
+          {
+            key: 'address', label: 'Address',
+            render: (c: any) => (
+              <span className="text-slate-600">{c.address || <span className="text-slate-300">—</span>}</span>
+            ),
+          },
+          {
+            key: 'createdAt', label: 'Added',
+            render: (c: any) => (
+              <span className="text-xs text-slate-400">
+                {c.createdAt ? new Date(c.createdAt).toLocaleDateString('fr-TN') : '—'}
+              </span>
+            ),
+          },
+        ]}
       />
 
-      <div className="mt-4 flex items-center justify-center gap-2">
-        <span className="text-sm">
-          Page {data?.pagination?.page || 1} of {data?.pagination?.pages || 1}
-        </span>
-        <button
-          onClick={() => setPage(Math.max(1, page - 1))}
-          disabled={page === 1}
-          className="rounded border px-3 py-1 disabled:opacity-50"
-        >
-          Previous
-        </button>
-        <button
-          onClick={() => setPage(page + 1)}
-          disabled={page >= (data?.pagination?.pages || 1)}
-          className="rounded border px-3 py-1 disabled:opacity-50"
-        >
-          Next
-        </button>
-      </div>
+      {/* ── Pagination ── */}
+      <Pagination
+        page={pagination.page}
+        pages={pagination.pages}
+        total={pagination.total}
+        limit={limit}
+        onChange={setPage}
+        onLimitChange={(l) => { setLimit(l); setPage(1); }}
+      />
 
-      <Modal
-        open={modalOpen}
-        title={editingClient ? 'Edit Client' : 'Add Client'}
-        onClose={() => setModalOpen(false)}
-        onSubmit={handleSubmit}
-        loading={formLoading}
-      >
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Name</span>
-          <input
-            type="text"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-            required
-          />
-        </label>
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Email</span>
-          <input
-            type="email"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-          />
-        </label>
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Phone</span>
-          <input
-            type="tel"
-            value={formData.phone}
-            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium">Address</span>
-          <input
-            type="text"
-            value={formData.address}
-            onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-          />
-        </label>
+      {/* ── Add / Edit Modal ── */}
+      <Modal open={modalOpen} title={editingClient ? 'Edit Client' : 'Add Client'}
+             onClose={() => setModalOpen(false)} onSubmit={handleSubmit}
+             loading={formLoading} submitLabel={editingClient ? 'Update' : 'Add Client'}>
+        <div>
+          <label className={labelCls}>Name *</label>
+          <input type="text" className={inputCls} placeholder="Client name" required {...field('name')} />
+        </div>
+        <div>
+          <label className={labelCls}>Email</label>
+          <input type="email" className={inputCls} placeholder="email@example.com" {...field('email')} />
+        </div>
+        <div>
+          <label className={labelCls}>Phone</label>
+          <input type="tel" className={inputCls} placeholder="+216 XX XXX XXX" {...field('phone')} />
+        </div>
+        <div>
+          <label className={labelCls}>Address</label>
+          <input type="text" className={inputCls} placeholder="City, Region" {...field('address')} />
+        </div>
       </Modal>
+
+      {/* ── Delete confirm Modal ── */}
+      <Modal open={!!deleteConfirm} title="Delete Client"
+             onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
+             submitLabel="Delete">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+            </svg>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-slate-800">
+              Delete <span className="text-indigo-600">{deleteConfirm?.name}</span>?
+            </p>
+            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
+          </div>
+        </div>
+      </Modal>
+
     </div>
   );
 };
 
 export default ClientsPage;
-

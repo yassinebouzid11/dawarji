@@ -1,75 +1,121 @@
-import { useState, useEffect } from 'react';
-import api, { getUsers, createUser, updateUser, deleteUser, getCompanies } from '../services/api';
+import { useState, useEffect, useMemo } from 'react';
+import { getUsers, createUser, updateUser, deleteUser, getCompanies } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
+import { useAuth } from '../contexts/AuthContext';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
-import { useAuth } from '../contexts/AuthContext';
+import Toast from '../components/Toast';
+import Pagination from '../components/Pagination';
 
+// ── Styles ────────────────────────────────────────────────────────────────────
+const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
+  text-sm text-slate-800 outline-none transition
+  focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
+  placeholder:text-slate-400`;
+const selectCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
+  text-sm text-slate-800 outline-none transition cursor-pointer
+  focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
+  disabled:opacity-50 disabled:cursor-not-allowed`;
+const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
+
+// ── Role badge ────────────────────────────────────────────────────────────────
+const roleMeta: Record<string, { label: string; cls: string }> = {
+  REPARTITEUR     : { label: 'Répartiteur',  cls: 'bg-amber-100  text-amber-700'  },
+  TRANSPORTEUR    : { label: 'Transporteur', cls: 'bg-green-100  text-green-700'  },
+};
+
+const RoleBadge = ({ role }: { role: string }) => {
+  const meta = roleMeta[role] ?? { label: role, cls: 'bg-slate-100 text-slate-600' };
+  return (
+    <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ${meta.cls}`}>
+      {meta.label}
+    </span>
+  );
+};
+
+// ── Avatar ────────────────────────────────────────────────────────────────────
+const Avatar = ({ name }: { name: string }) => {
+  const initials = name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const colors = [
+    'bg-indigo-100 text-indigo-600', 'bg-violet-100 text-violet-600',
+    'bg-pink-100 text-pink-600',     'bg-amber-100 text-amber-600',
+    'bg-emerald-100 text-emerald-600',
+  ];
+  const color = colors[name.charCodeAt(0) % colors.length];
+  return (
+    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${color}`}>
+      {initials}
+    </div>
+  );
+};
+
+// ── Role hierarchy ────────────────────────────────────────────────────────────
+const roleMap: Record<string, string[]> = {
+  SUPER_ADMIN     : ['COMPANY_MANAGER'],
+  COMPANY_MANAGER : ['REPARTITEUR', 'TRANSPORTEUR'],
+  REPARTITEUR     : ['TRANSPORTEUR'],
+};
+
+// ── Page ──────────────────────────────────────────────────────────────────────
 const UsersPage = () => {
   const { user } = useAuth();
   const { data, loading, error, refetch } = useFetch(getUsers);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<any>(null);
-  const [formLoading, setFormLoading] = useState(false);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(5);
-  const [nameFilter, setNameFilter] = useState('');
-  const [companies, setCompanies] = useState<any[]>([]);
-  const [companiesLoading, setCompaniesLoading] = useState(false);
 
-  const roleMap: Record<string, string[]> = {
-    SUPER_ADMIN: ['COMPANY_MANAGER'],
-    COMPANY_MANAGER: ['REPARTITEUR', 'TRANSPORTEUR'],
-    REPARTITEUR: ['TRANSPORTEUR'],
-  };
+  const [page, setPage]               = useState(1);
+  const [limit, setLimit]             = useState(5);
+  const [search, setSearch]           = useState('');
+  const [roleFilter, setRoleFilter]   = useState('');
+  const [modalOpen, setModalOpen]     = useState(false);
+  const [editingUser, setEditing]     = useState<any>(null);
+  const [formLoading, setFormLoading] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
+  const [companies, setCompanies]     = useState<any[]>([]);
+  const [toast, setToast]             = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
   const allowedRoles = user ? roleMap[user.role] || [] : [];
-  const defaultRole = allowedRoles[0] || 'TRANSPORTEUR';
+  const defaultRole  = allowedRoles[0] || 'TRANSPORTEUR';
 
-  const [formData, setFormData] = useState({ name: '', email: '', password: '', role: defaultRole, companyId: '' });
+  const [formData, setFormData] = useState({
+    name: '', email: '', password: '', role: defaultRole, companyId: '',
+  });
 
-  const users = data?.users || [];
-
-  // Fetch companies for dropdown (only for SUPER_ADMIN)
+  // Fetch companies for SUPER_ADMIN dropdown
   useEffect(() => {
     if (user?.role === 'SUPER_ADMIN') {
-      const fetchCompanies = async () => {
-        try {
-          setCompaniesLoading(true);
-          const response = await getCompanies();
-          setCompanies(response.data.companies || []);
-        } catch (err) {
-          console.error('Failed to fetch companies:', err);
-        } finally {
-          setCompaniesLoading(false);
-        }
-      };
-      fetchCompanies();
+      getCompanies()
+        .then(res => setCompanies(res.data.companies || []))
+        .catch(() => {});
     }
   }, [user?.role]);
 
-  // Filter by name
-  const filteredUsers = users.filter((u: any) =>
-    u.name.toLowerCase().includes(nameFilter.toLowerCase())
-  );
+  const allUsers = data?.users || [];
 
-  // Pagination
-  const totalItems = filteredUsers.length;
-  const totalPages = Math.ceil(totalItems / limit);
+  // Filter + paginate client-side (API has no search/pagination params)
+  const filtered = useMemo(() => allUsers.filter((u: any) => {
+    const matchSearch = u.name.toLowerCase().includes(search.toLowerCase()) ||
+                        u.email.toLowerCase().includes(search.toLowerCase());
+    const matchRole   = roleFilter ? u.role === roleFilter : true;
+    return matchSearch && matchRole;
+  }), [allUsers, search, roleFilter]);
 
-  const paginatedUsers = filteredUsers.slice(
-    (page - 1) * limit,
-    page * limit
-  );
+  const total    = filtered.length;
+  const pages    = Math.max(1, Math.ceil(total / limit));
+  const paginated = filtered.slice((page - 1) * limit, page * limit);
 
-  const handleOpenModal = (user?: any) => {
-    if (user) {
-      setEditingUser(user);
-      setFormData({ ...user, password: '', companyId: user.companyId?.toString() || '' });
-    } else {
-      setEditingUser(null);
-      setFormData({ name: '', email: '', password: '', role: defaultRole, companyId: '' });
-    }
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const openAdd = () => {
+    setEditing(null);
+    setFormData({ name: '', email: '', password: '', role: defaultRole, companyId: '' });
+    setModalOpen(true);
+  };
+
+  const openEdit = (u: any) => {
+    setEditing(u);
+    setFormData({ name: u.name, email: u.email, password: '', role: u.role, companyId: u.companyId?.toString() || '' });
     setModalOpen(true);
   };
 
@@ -78,214 +124,241 @@ const UsersPage = () => {
     try {
       if (editingUser) {
         await updateUser(editingUser.id, formData);
+        showToast('User updated successfully');
       } else {
-        console.log('Submitting new user with data:', formData);
         await createUser(formData);
+        showToast('User added successfully');
       }
       refetch();
       setModalOpen(false);
-    } catch {
-      alert('Failed to save user');
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to save user', 'error');
     } finally {
       setFormLoading(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (confirm('Are you sure?')) {
-      try {
-        await deleteUser(id);
-        refetch();
-      } catch {
-        alert('Failed to delete user');
-      }
+  const handleDelete = async () => {
+    if (!deleteConfirm) return;
+    try {
+      await deleteUser(deleteConfirm.id);
+      setPage(1);
+      showToast('User deleted');
+      refetch();
+    } catch {
+      showToast('Failed to delete user', 'error');
+    } finally {
+      setDeleteConfirm(null);
     }
   };
-console.log('Users data:', data);
+
+  const field = (key: keyof typeof formData) => ({
+    value: formData[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setFormData({ ...formData, [key]: e.target.value }),
+  });
+
+  console.log(paginated);
   return (
-    <div className="p-8">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Users Management</h1>
+    <div className="p-4 sm:p-6 lg:p-8 min-h-full">
+
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+
+      {/* ── Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">Users</h1>
+          <p className="text-sm text-slate-400 mt-0.5">{total} user{total !== 1 ? 's' : ''} total</p>
+        </div>
         {allowedRoles.length > 0 && (
-          <button
-            onClick={() => handleOpenModal()}
-            className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-          >
-            {user?.role === 'SUPER_ADMIN' ? 'Ajouter responsable societe' : 'Ajouter utilisateur'}
+          <button onClick={openAdd}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white
+                             hover:opacity-90 active:scale-[0.98] transition-all self-start sm:self-auto"
+                  style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.3)' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            {user?.role === 'SUPER_ADMIN' ? 'Add Company Manager' : 'Add User'}
           </button>
         )}
       </div>
 
-      {error && <div className="mb-4 text-red-600">{error}</div>}
+      {error && (
+        <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">
+          {error}
+        </div>
+      )}
 
-      {!user || allowedRoles.length === 0 ? (
-        <div className="rounded bg-yellow-100 p-4 text-yellow-800">
-          You do not have permissions to view or create users.
+      {allowedRoles.length === 0 ? (
+        <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-700">
+          You don't have permission to manage users.
         </div>
       ) : (
         <>
-        <div className="mb-4 flex items-center rounded border border-gray-200 bg-gray-50 p-4">
-          <div className="flex w-full justify-between items-center gap-4">
-            
-            <label className="flex items-center gap-2">
-              <span className="text-sm font-medium">Items per page:</span>
-              <select
-                value={limit}
-                onChange={(e) => {
-                  setLimit(parseInt(e.target.value));
-                  setPage(1);
-                }}
-                className="rounded border px-2 py-1"
-              >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={15}>15</option>
-                <option value={20}>20</option>
-              </select>
-            </label>
+          {/* ── Filters ── */}
+          <div className="flex flex-col sm:flex-row gap-3 mb-5">
+            {/* Search */}
+            <div className="relative flex-1 max-w-sm">
+              <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width="15" height="15"
+                   viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                   strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+              </svg>
+              <input type="text" placeholder="Search by name or email…" value={search}
+                     onChange={e => { setSearch(e.target.value); setPage(1); }}
+                     className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                                text-slate-700 placeholder:text-slate-400 outline-none transition
+                                focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+            </div>
 
-            <label className="flex items-center gap-2">
-              <span className="text-sm font-medium">Name:</span>
-              <input
-                type="text"
-                value={nameFilter}
-                onChange={(e) => {
-                  setNameFilter(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search by user"
-                className="rounded border px-2 py-1"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setNameFilter('');
-                  setPage(1);
-                }}
-                className="rounded bg-slate-200 px-3 py-2 text-sm hover:bg-slate-300"
-              >
+            {/* Role filter */}
+            { user?.role !== 'SUPER_ADMIN' && (
+              <select value={roleFilter} onChange={e => { setRoleFilter(e.target.value); setPage(1); }}
+                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                               text-slate-600 outline-none cursor-pointer transition
+                               focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
+              <option value="">All roles</option>
+              {Object.entries(roleMeta).map(([key, { label }]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+            )}
+
+            {(search || roleFilter) && (
+              <button onClick={() => { setSearch(''); setRoleFilter(''); setPage(1); }}
+                      className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200
+                                 text-sm text-slate-500 hover:bg-slate-50 transition-colors self-start">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
                 Clear
               </button>
-            </label>
-
+            )}
           </div>
-        </div>
-        <Table
-          data={paginatedUsers}
-          columns={[
-            { key: 'id', label: 'ID' },
-            { key: 'name', label: 'Name' },
-            { key: 'email', label: 'Email' },
-            { key: 'role', label: 'Role' },
-          ]}
-          onEdit={handleOpenModal}
-          onDelete={handleDelete}
-          loading={loading}
+
+          {/* ── Table ── */}
+          <Table
+            data={paginated}
+            loading={loading}
+            onEdit={openEdit}
+            onDelete={(id) => setDeleteConfirm(allUsers.find((u: any) => u.id === id))}
+            columns={[
+              {
+                key: 'name', label: 'User',
+                render: (u: any) => (
+                  <div className="flex items-center gap-3">
+                    <Avatar name={u.name} />
+                    <div>
+                      <p className="font-medium text-slate-800 text-sm">{u.name}</p>
+                      <p className="text-xs text-slate-400">{u.email}</p>
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: 'role', label: 'Role', mobileLabel: 'Role',
+                render: (u: any) => <RoleBadge role={u.role} />,
+              },
+              {
+                key: 'company.name', label: 'Company', mobileLabel: 'Company',
+                hiddenOnMobile: false,
+                render: (u: any) => (
+                  <span className="text-sm text-slate-600">
+                    {u.company?.name ?? <span className="text-slate-300">—</span>}
+                  </span>
+                ),
+              },
+              {
+                key: 'createdAt', label: 'Added', mobileLabel: 'Added',
+                hiddenOnMobile: true,
+                render: (u: any) => (
+                  <span className="text-xs text-slate-400">
+                    {u.createdAt ? new Date(u.createdAt).toLocaleDateString('fr-TN') : '—'}
+                  </span>
+                ),
+              },
+            ]}
           />
-          <div className="mt-4 flex items-center justify-center gap-2">
-            <span className="text-sm">
-              Page {page} of {totalPages || 1}
-            </span>
 
-            <button
-              onClick={() => setPage(Math.max(1, page - 1))}
-              disabled={page === 1}
-              className="rounded border px-3 py-1 disabled:opacity-50"
-            >
-              Previous
-            </button>
-
-            <button
-              onClick={() => setPage(Math.min(totalPages, page + 1))}
-              disabled={page === totalPages}
-              className="rounded border px-3 py-1 disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-          </>
+          {/* ── Pagination ── */}
+          <Pagination
+            page={page} pages={pages} total={total} limit={limit}
+            onChange={setPage}
+            onLimitChange={(l) => { setLimit(l); setPage(1); }}
+          />
+        </>
       )}
 
+      {/* ── Add / Edit Modal ── */}
       <Modal
         open={modalOpen}
         title={editingUser ? 'Edit User' : (user?.role === 'SUPER_ADMIN' ? 'Add Company Manager' : 'Add User')}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
         loading={formLoading}
+        submitLabel={editingUser ? 'Update' : 'Add User'}
       >
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Name</span>
-          <input
-            type="text"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-            required
-          />
-        </label>
-        <label className="mb-4 block">
-          <span className="text-sm font-medium">Email</span>
-          <input
-            type="email"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-            required
-          />
-        </label>
+        <div>
+          <label className={labelCls}>Name *</label>
+          <input type="text" className={inputCls} placeholder="Full name" required {...field('name')} />
+        </div>
+        <div>
+          <label className={labelCls}>Email *</label>
+          <input type="email" className={inputCls} placeholder="email@example.com" required {...field('email')} />
+        </div>
         {!editingUser && (
-          <label className="mb-4 block">
-            <span className="text-sm font-medium">Password</span>
-            <input
-              type="password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              className="mt-1 w-full rounded border px-2 py-1"
-              required
-            />
-          </label>
+          <div>
+            <label className={labelCls}>Password *</label>
+            <input type="password" className={inputCls} placeholder="Min. 6 characters" required {...field('password')} />
+          </div>
         )}
-        <label className="block">
-          <span className="text-sm font-medium">Role</span>
-          <select
-            value={formData.role}
-            onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-            className="mt-1 w-full rounded border px-2 py-1"
-            disabled={allowedRoles.length === 0}
-          >
-            {allowedRoles.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
+        <div>
+          <label className={labelCls}>Role</label>
+          <select className={selectCls} disabled={allowedRoles.length === 0} {...field('role')}>
+            {allowedRoles.map(role => (
+              <option key={role} value={role}>{roleMeta[role]?.label ?? role}</option>
             ))}
           </select>
-        </label>
-        {user?.role === 'SUPER_ADMIN' && !editingUser && (
-          <label className="mt-4 block">
-            <span className="text-sm font-medium">Company</span>
-            <select
-              value={formData.companyId}
-              onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
-              className="mt-1 w-full rounded border px-2 py-1"
-              required
-              disabled={companiesLoading}
-            >
-              <option value="">
-                {companiesLoading ? 'Loading companies...' : 'Select a company'}
-              </option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                </option>
+        </div>
+        {user?.role === 'SUPER_ADMIN' && (
+          <div>
+            <label className={labelCls}>Company {!editingUser && '*'}</label>
+            <select className={selectCls} required={!editingUser} {...field('companyId')}>
+              <option value="">Select a company</option>
+              {companies.map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
-          </label>
+          </div>
         )}
       </Modal>
+
+      {/* ── Delete confirm ── */}
+      <Modal open={!!deleteConfirm} title="Delete User"
+             onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
+             submitLabel="Delete">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
+                 strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+            </svg>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-slate-800">
+              Delete <span className="text-indigo-600">{deleteConfirm?.name}</span>?
+            </p>
+            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
+          </div>
+        </div>
+      </Modal>
+
     </div>
   );
 };
 
 export default UsersPage;
-
-
