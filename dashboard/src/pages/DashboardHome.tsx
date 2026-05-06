@@ -242,7 +242,7 @@ const DashSkeleton = () => (
 );
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const fmt = (n) =>
+const fmt = (n: number) =>
   n.toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' TND';
 
 const RankBar = ({ items, nameKey, valueKey, format }: {
@@ -364,7 +364,7 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <KpiCard label="TOTAL COMPANIES" value={kpis.totalCompanies}
           sub={`+${kpis.newCompaniesThisMonth} this month`}
-          sparkValues={growthChart.map(m => m.companies)} sparkColor="#6c63ff"
+          sparkValues={growthChart.map((m: { month: string; companies: number; users: number }) => m.companies)} sparkColor="#6c63ff"
           icon="M3 21h18 M9 8h1m5 0h1M9 12h1m5 0h1M9 16h1m5 0h1 M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16"
           gradient="linear-gradient(135deg,#6c63ff,#8b85ff)" />
 
@@ -380,7 +380,7 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
 
         <KpiCard label="TOTAL USERS" value={kpis.totalUsers}
           sub={`+${kpis.newUsersThisMonth} this month`}
-          sparkValues={growthChart.map(m => m.users)} sparkColor="#8b5cf6"
+          sparkValues={growthChart.map((m: { month: string; companies: number; users: number }) => m.users)} sparkColor="#8b5cf6"
           icon="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2 M9 7a4 4 0 100 8 4 4 0 000-8z M23 21v-2a4 4 0 00-3-3.87 M16 3.13a4 4 0 010 7.75"
           gradient="linear-gradient(135deg,#8b5cf6,#a78bfa)" />
 
@@ -540,9 +540,9 @@ const ManagerDashboard = ({ data }: { data: any }) => {
             ? <p className="text-sm text-slate-300 text-center py-6">No data yet</p>
             : (
               <div className="space-y-2">
-                {topTransporteurs.map((t, i) => {
+                {topTransporteurs.map((t: any, i: number) => {
                   const max = topTransporteurs[0]?.orderCount || 1;
-                  const initials = t.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+                  const initials = t.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
                   return (
                     <div key={i} className="flex items-center gap-3">
                       <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${avatarColors[i % avatarColors.length]}`}>
@@ -582,7 +582,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
-                    {recentCommandes.map((c) => (
+                    {recentCommandes.map((c: any) => (
                       <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">
                         <td className="py-2.5 pr-3 text-slate-400 text-xs font-mono">#{c.id}</td>
                         <td className="py-2.5 pr-3 font-medium text-slate-700 whitespace-nowrap">{c.clientName}</td>
@@ -609,7 +609,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
             </div>
           ) : (
             <div className="space-y-2">
-              {lowStockItems.map((item) => (
+              {lowStockItems.map((item: any) => (
                 <div key={item.id} className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50 border border-amber-100">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
