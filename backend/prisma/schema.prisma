@@ -31,6 +31,7 @@ model Company {
   commandes Commande[]
   ventes    Vente[]
   depenses  Depense[]
+  auditLogs AuditLog[]
 
   @@map("companies")
 }
@@ -40,9 +41,10 @@ model User {
   email     String   @unique
   password  String
   name      String
-  role      Role     @default(TRANSPORTEUR)
-  companyId Int?
-  createdAt DateTime @default(now())
+  role        Role      @default(TRANSPORTEUR)
+  companyId   Int?
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
@@ -50,6 +52,7 @@ model User {
   commandes   Commande[] // as transporteur
   ventes      Vente[]
   depenses    Depense[]
+  auditLogs   AuditLog[]
 
   @@map("users")
 }
@@ -161,4 +164,25 @@ model Produit {
   commandeProduits     CommandeProduit[]
 
   @@map("stocks")
+}
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  companyId Int?
+  userId    Int
+  userName  String
+  userRole  String
+  action    String   // CREATE_COMMANDE, UPDATE_CLIENT, DELETE_PRODUIT, LOGIN, etc.
+  entity    String   // Commande, Client, Produit, User, Company, Auth
+  entityId  String?
+  before    Json?    // snapshot before update
+  after     Json?    // snapshot after update / created data
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
 }

@@ -14,6 +14,8 @@ const depenseRoutes = require('./src/routes/depenses');
 const produitRoutes = require('./src/routes/produits');
 const companyRoutes = require('./src/routes/companies');
 const dashboardRoutes = require('./src/routes/dashboard');
+const auditRoutes     = require('./src/routes/audit');
+const { purgeOldLogs } = require('./src/services/auditService');
  
 const { errorHandler } = require('./src/middlewares/errorHandler');
 
@@ -23,7 +25,7 @@ const prisma = new PrismaClient();
 // Security middleware
 app.use(helmet());
 app.use(cors());
-
+app.set('trust proxy', 1);
 
 // Body parsing middleware
 app.use(express.json());
@@ -39,6 +41,21 @@ app.use('/api/depenses', depenseRoutes);
 app.use('/api/produits', produitRoutes);
 app.use('/api/companies', companyRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/audit',    auditRoutes);
+
+// ── Audit log cleanup cron: runs every day at 02:00, deletes logs older than 60 days ──
+const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+const schedulePurge = () => {
+  const now  = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 2, 0, 0);
+  const UntilNext = next - now;
+  setTimeout(async () => {
+    await purgeOldLogs();
+    setInterval(purgeOldLogs, TWENTY_FOUR_HOURS);
+  }, UntilNext);
+  console.log(`[AuditLog] Purge scheduled — next run in ${Math.round(UntilNext / 60000)} minutes`);
+};
+schedulePurge();
 
 // Health check
 app.get('/api/health', (req, res) => {

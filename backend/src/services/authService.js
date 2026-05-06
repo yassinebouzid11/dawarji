@@ -1,43 +1,59 @@
 const prisma = require('../config/database');
 const { hashPassword, comparePassword, generateToken } = require('../utils/auth');
- 
+const { log } = require('./auditService');
+
 const register = async (userData) => {
   const { email, password, name, role, companyId } = userData;
- 
+
   const existingUser = await prisma.user.findUnique({ where: { email } });
-  if (existingUser) {
-    throw new Error('User already exists');
-  }
- 
+  if (existingUser) throw new Error('User already exists');
+
   const hashedPassword = await hashPassword(password);
- 
+
   const user = await prisma.user.create({
     data: {
       email,
-      password: hashedPassword,
+      password    : hashedPassword,
       name,
-      role: role || 'TRANSPORTEUR',
-      companyId: companyId ? parseInt(companyId) : null,
+      role        : role || 'TRANSPORTEUR',
+      companyId   : companyId ? parseInt(companyId) : null,
     },
   });
- 
+
   const token = generateToken(user);
-  return { user: { id: user.id, email: user.email, name: user.name, role: user.role, companyId: user.companyId }, token };
+  return {
+    user : { id: user.id, email: user.email, name: user.name, role: user.role, companyId: user.companyId },
+    token,
+  };
 };
- 
-const login = async (email, password) => {
+
+const login = async (email, password, ip) => {
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    throw new Error('Invalid credentials');
-  }
- 
+  if (!user) throw new Error('Invalid credentials');
+
   const isPasswordValid = await comparePassword(password, user.password);
-  if (!isPasswordValid) {
-    throw new Error('Invalid credentials');
-  }
- 
+  if (!isPasswordValid) throw new Error('Invalid credentials');
+
+  // Update lastLoginAt
+  await prisma.user.update({
+    where: { id: user.id },
+    data : { lastLoginAt: new Date() },
+  });
+
+  // Audit log
+  await log({
+    user  : { id: user.id, name: user.name, role: user.role, companyId: user.companyId },
+    action: 'LOGIN',
+    entity: 'Auth',
+    after : { email: user.email },
+    ip,
+  });
+
   const token = generateToken(user);
-  return { user: { id: user.id, email: user.email, name: user.name, role: user.role, companyId: user.companyId }, token };
+  return {
+    user : { id: user.id, email: user.email, name: user.name, role: user.role, companyId: user.companyId },
+    token,
+  };
 };
- 
+
 module.exports = { register, login };

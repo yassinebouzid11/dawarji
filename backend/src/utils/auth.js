@@ -12,7 +12,7 @@ const comparePassword = async (password, hashedPassword) => {
 
 const generateToken = (user) => {
   return jwt.sign(
-    { id: user.id, email: user.email, role: user.role, companyId: user.companyId },
+    { id: user.id, name: user.name, email: user.email, role: user.role, companyId: user.companyId },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN }
   );
