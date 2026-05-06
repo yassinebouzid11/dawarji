@@ -20,7 +20,7 @@ const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 // ── Stock badge ───────────────────────────────────────────────────────────────
 const StockBadge = ({ qty }: { qty: number }) => {
   if (qty === 0)   return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-100 text-red-600">Out of stock</span>;
-  if (qty <= 10)   return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-600">Low · {qty}</span>;
+  if (qty <= 40)   return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-600">Low · {qty}</span>;
   return               <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-600">In stock · {qty}</span>;
 };
 
