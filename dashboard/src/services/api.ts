@@ -114,4 +114,23 @@ export const deleteProduit = (id: number) => api.delete(`/produits/${id}`);
 // Dashboard endpoints
 export const getDashboard = () => api.get('/dashboard');
 
+// Audit log endpoints
+export const getLogs = (
+  page     = 1,
+  limit    = 15,
+  action?  : string,
+  entity?  : string,
+  startDate?: string,
+  endDate?  : string,
+) => {
+  const params = new URLSearchParams();
+  params.append('page',  page.toString());
+  params.append('limit', limit.toString());
+  if (action)    params.append('action',    action);
+  if (entity)    params.append('entity',    entity);
+  if (startDate) params.append('startDate', startDate);
+  if (endDate)   params.append('endDate',   endDate);
+  return api.get(`/audit?${params.toString()}`);
+};
+
 export default api;

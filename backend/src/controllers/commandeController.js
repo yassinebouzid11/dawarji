@@ -98,7 +98,12 @@ const createCommande = async (req, res, next) => {
       action  : 'CREATE_COMMANDE',
       entity  : 'Commande',
       entityId: commande.id,
-      after   : { clientId, transporteurId, totalPrice, status: commande.status },
+      after   : {
+        client      : commande.client.name,
+        transporteur: commande.transporteur.name,
+        totalPrice,
+        status      : commande.status,
+      },
       ip      : req.ip,
     });
 
@@ -162,7 +167,13 @@ const updateCommande = async (req, res, next) => {
 const deleteCommande = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const commande = await prisma.commande.findUnique({ where: { id: parseInt(id) } });
+    const commande = await prisma.commande.findUnique({
+      where  : { id: parseInt(id) },
+      include: {
+        client      : { select: { name: true } },
+        transporteur: { select: { name: true } },
+      },
+    });
 
     if (!commande) return res.status(404).json({ message: 'Commande not found' });
     if (req.user.role !== 'SUPER_ADMIN' && commande.companyId !== req.user.companyId)
@@ -175,7 +186,12 @@ const deleteCommande = async (req, res, next) => {
       action  : 'DELETE_COMMANDE',
       entity  : 'Commande',
       entityId: id,
-      before  : { clientId: commande.clientId, totalPrice: commande.totalPrice, status: commande.status },
+      before  : {
+        client      : commande.client.name,
+        transporteur: commande.transporteur.name,
+        totalPrice  : commande.totalPrice,
+        status      : commande.status,
+      },
       ip      : req.ip,
     });
 

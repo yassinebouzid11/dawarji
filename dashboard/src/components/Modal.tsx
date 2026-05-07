@@ -35,7 +35,7 @@ const Modal = ({ open, title, onClose, onSubmit, children, loading, hideFooter, 
 
       {/* Panel */}
       <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl shadow-indigo-100
-                      animate-[modalIn_0.2s_ease-out_both]"
+                      flex flex-col max-h-[90vh]"
            style={{ animation: 'modalIn 0.2s cubic-bezier(.22,.68,0,1.2) both' }}>
         <style>{`
           @keyframes modalIn {
@@ -44,8 +44,8 @@ const Modal = ({ open, title, onClose, onSubmit, children, loading, hideFooter, 
           }
         `}</style>
 
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+        {/* Header — fixed */}
+        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 flex-shrink-0">
           <h2 className="text-base font-semibold text-slate-800">{title}</h2>
           <button onClick={onClose}
                   className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
@@ -56,22 +56,25 @@ const Modal = ({ open, title, onClose, onSubmit, children, loading, hideFooter, 
           </button>
         </div>
 
-        {/* Body */}
+        {/* Body — scrollable */}
         {hideFooter ? (
-          <div className="px-6 py-5">
-            {children}
-            <div className="mt-6 flex justify-end">
+          <>
+            <div className="px-6 py-5 overflow-y-auto flex-1">
+              {children}
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 flex-shrink-0 flex justify-end">
               <button onClick={onClose}
                       className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium
                                  text-slate-600 hover:bg-slate-50 transition-colors">
                 Close
               </button>
             </div>
-          </div>
+          </>
         ) : (
-          <form onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit?.(); }}>
-            <div className="px-6 py-5 space-y-4">{children}</div>
-            <div className="flex gap-3 px-6 py-4 border-t border-slate-100">
+          <form onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit?.(); }}
+                className="flex flex-col flex-1 min-h-0">
+            <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">{children}</div>
+            <div className="flex gap-3 px-6 py-4 border-t border-slate-100 flex-shrink-0">
               <button type="submit" disabled={loading}
                       className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white
                                  transition-all disabled:opacity-60 disabled:cursor-not-allowed

@@ -18,6 +18,7 @@ const icons: Record<string, string> = {
   commandes : 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2 M9 5a2 2 0 002 2h2a2 2 0 002-2 M9 5a2 2 0 012-2h2a2 2 0 012 2',
   produits  : 'M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z',
   depenses  : 'M12 1v22 M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6',
+  audit     : 'M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11',
   logout    : 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9',
 };
 
@@ -44,6 +45,12 @@ const navGroups = [
       { path: '/commandes', key: 'commandes', label: 'Commandes', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/produits',  key: 'produits',  label: 'Stock',     roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/depenses',  key: 'depenses',  label: 'Dépenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { path: '/audit', key: 'audit', label: 'Audit Logs', roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
     ],
   },
 ];
@@ -187,7 +194,7 @@ const Sidebar = ({ open, onClose }: SidebarProps) => {
   return (
     <>
       {/* ── Desktop sidebar (always visible ≥ md) ── */}
-      <aside className="hidden md:flex flex-col w-60 min-h-screen bg-white border-r border-slate-100 shadow-sm flex-shrink-0">
+      <aside className="hidden md:flex flex-col w-60 min-h-screen bg-white border-r border-slate-100 shadow-sm flex-shrink-0 sticky top-0 h-screen overflow-y-auto">
         <SidebarContent onClose={onClose} />
       </aside>
 

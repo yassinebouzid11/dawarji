@@ -68,12 +68,16 @@ const createUser = async (req, res, next) => {
       select: { id: true, email: true, name: true, role: true, companyId: true, createdAt: true },
     });
 
+    const company = userCompanyId
+      ? await prisma.company.findUnique({ where: { id: userCompanyId }, select: { name: true } })
+      : null;
+
     await log({
       user    : req.user,
       action  : 'CREATE_USER',
       entity  : 'User',
       entityId: user.id,
-      after   : { name: user.name, email: user.email, role: user.role, companyId: user.companyId },
+      after   : { name: user.name, email: user.email, role: user.role, company: company?.name ?? '—' },
       ip      : req.ip,
     });
 
@@ -102,13 +106,20 @@ const updateUser = async (req, res, next) => {
       select: { id: true, email: true, name: true, role: true, companyId: true, createdAt: true },
     });
 
+    const existingCompany = existing?.companyId
+      ? await prisma.company.findUnique({ where: { id: existing.companyId }, select: { name: true } })
+      : null;
+    const updatedCompany = user.companyId
+      ? await prisma.company.findUnique({ where: { id: user.companyId }, select: { name: true } })
+      : null;
+
     await log({
       user    : req.user,
       action  : 'UPDATE_USER',
       entity  : 'User',
       entityId: id,
-      before  : existing,
-      after   : { name: user.name, email: user.email, role: user.role, companyId: user.companyId },
+      before  : { name: existing?.name, email: existing?.email, role: existing?.role, company: existingCompany?.name ?? '—' },
+      after   : { name: user.name, email: user.email, role: user.role, company: updatedCompany?.name ?? '—' },
       ip      : req.ip,
     });
 
@@ -122,7 +133,14 @@ const deleteUser = async (req, res, next) => {
     if (req.user.id === parseInt(id))
       return res.status(400).json({ message: 'Cannot delete your own account' });
 
-    const existing = await prisma.user.findUnique({ where: { id: parseInt(id) }, select: { name: true, email: true, role: true } });
+    const existing = await prisma.user.findUnique({
+      where  : { id: parseInt(id) },
+      select : { name: true, email: true, role: true, companyId: true },
+    });
+
+    const existingCompany = existing?.companyId
+      ? await prisma.company.findUnique({ where: { id: existing.companyId }, select: { name: true } })
+      : null;
 
     await prisma.user.delete({ where: { id: parseInt(id) } });
 
@@ -131,7 +149,7 @@ const deleteUser = async (req, res, next) => {
       action  : 'DELETE_USER',
       entity  : 'User',
       entityId: id,
-      before  : existing,
+      before  : { name: existing?.name, email: existing?.email, role: existing?.role, company: existingCompany?.name ?? '—' },
       ip      : req.ip,
     });
 
