@@ -20,6 +20,7 @@ const getDashboard = async (req, res, next) => {
       // SUPER_ADMIN dashboard — platform metrics only, no company data
       // ════════════════════════════════════════════════════════════════════════
       const thirtyDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
+      const sevenDaysAgo  = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
       const sixtyDaysAgo  = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60);
       const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       const lastMonthEnd   = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
@@ -32,8 +33,10 @@ const getDashboard = async (req, res, next) => {
         newUsersThisMonth,
         roleBreakdown,
         activeCompanyIds,
-        recentCompaniesRaw,
-        growthData,
+        activeUsersThisWeekRaw,
+        activeUsersTodayRaw,
+        topCompaniesRaw,
+        actionsLast30Raw,
       ] = await Promise.all([
 
         prisma.company.count(),
@@ -52,54 +55,69 @@ const getDashboard = async (req, res, next) => {
           _count: { id: true },
         }),
 
-        // Companies with at least one user who logged in last 30 days
-        // We use lastLoginAt if available, else fallback to updatedAt on user
-        prisma.user.findMany({
-          where: { updatedAt: { gte: thirtyDaysAgo } },
+        // Companies active in last 30 days (via audit logs)
+        prisma.auditLog.findMany({
+          where : { createdAt: { gte: thirtyDaysAgo }, companyId: { not: null } },
           select: { companyId: true },
           distinct: ['companyId'],
         }),
 
-        // 8 most recently registered companies with their manager name + user count
-        prisma.company.findMany({
-          orderBy: { createdAt: 'desc' },
-          take: 8,
-          select: {
-            id       : true,
-            name     : true,
-            createdAt: true,
-            users    : {
-              select: { id: true, name: true, role: true },
-            },
-          },
+        // Distinct users who performed any action in last 7 days
+        prisma.auditLog.findMany({
+          where : { createdAt: { gte: sevenDaysAgo } },
+          select: { userId: true },
+          distinct: ['userId'],
         }),
 
-        // Monthly companies + users registered (last 6 months)
+        // Distinct users who performed any action today
+        prisma.auditLog.findMany({
+          where : { createdAt: { gte: startOfToday } },
+          select: { userId: true },
+          distinct: ['userId'],
+        }),
+
+        // Top 3 most active companies by action count in last 30 days
+        prisma.auditLog.groupBy({
+          by     : ['companyId'],
+          where  : { createdAt: { gte: thirtyDaysAgo }, companyId: { not: null } },
+          _count : { id: true },
+          orderBy: { _count: { id: 'desc' } },
+          take   : 3,
+        }),
+
+        // Daily action count for last 30 days
         Promise.all(
-          Array.from({ length: 6 }, (_, i) => {
-            const d     = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            const start = new Date(d.getFullYear(), d.getMonth(), 1);
-            const end   = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59);
-            const label = d.toLocaleString('fr-TN', { month: 'short', year: '2-digit' });
-            return Promise.all([
-              prisma.company.count({ where: { createdAt: { gte: start, lte: end } } }),
-              prisma.user.count({ where: { createdAt: { gte: start, lte: end } } }),
-            ]).then(([companies, users]) => ({ month: label, companies, users }));
+          Array.from({ length: 30 }, (_, i) => {
+            const d     = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+            const start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const end   = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+            const label = d.toLocaleDateString('fr-TN', { day: '2-digit', month: 'short' });
+            return prisma.auditLog.count({
+              where: { createdAt: { gte: start, lte: end } },
+            }).then(count => ({ day: label, actions: count }));
           })
         ),
       ]);
 
-      // Active = company had a user with recent activity
-      const activeSet        = new Set(activeCompanyIds.map(u => u.companyId).filter(Boolean));
-      const activeCompanies  = activeSet.size;
+      // Active companies from audit logs
+      const activeSet       = new Set(activeCompanyIds.map(u => u.companyId).filter(Boolean));
+      const activeCompanies = activeSet.size;
 
       // Inactive = registered more than 60 days ago and NOT in activeSet
       const inactiveCompanies = await prisma.company.count({
         where: {
-          createdAt : { lt: sixtyDaysAgo },
-          id        : { notIn: [...activeSet] },
+          createdAt: { lt: sixtyDaysAgo },
+          id       : { notIn: [...activeSet] },
         },
       });
+
+      // Hydrate company names for top companies
+      const topCompanyIds  = topCompaniesRaw.map(c => c.companyId).filter(Boolean);
+      const topCompanyList = await prisma.company.findMany({
+        where : { id: { in: topCompanyIds } },
+        select: { id: true, name: true },
+      });
+      const topCompanyMap = Object.fromEntries(topCompanyList.map(c => [c.id, c.name]));
 
       // % growth: companies this month vs last month
       const pct = (cur, prev) => {
@@ -116,22 +134,19 @@ const getDashboard = async (req, res, next) => {
           newCompaniesThisMonth,
           totalUsers,
           newUsersThisMonth,
-          companiesGrowth: pct(newCompaniesThisMonth, newCompaniesLastMonth),
+          companiesGrowth  : pct(newCompaniesThisMonth, newCompaniesLastMonth),
+          activeUsersWeek  : activeUsersThisWeekRaw.length,
+          activeUsersToday : activeUsersTodayRaw.length,
         },
         roleBreakdown: roleBreakdown.map(r => ({
           role : r.role,
           count: r._count.id,
         })),
-        growthChart: growthData.reverse(),
-        recentCompanies: recentCompaniesRaw.map(c => {
-          const manager = c.users.find(u => u.role === 'COMPANY_MANAGER');
-          return {
-            name       : c.name,
-            managerName: manager?.name ?? '—',
-            userCount  : c.users.length,
-            createdAt  : c.createdAt.toLocaleDateString('fr-TN'),
-          };
-        }),
+        topActiveCompanies: topCompaniesRaw.map(c => ({
+          name       : topCompanyMap[c.companyId] ?? '—',
+          actionCount: c._count.id,
+        })),
+        actionsChart: actionsLast30Raw.reverse(),
       });
     }
 
@@ -157,6 +172,7 @@ const getDashboard = async (req, res, next) => {
       recentCommandes,
       ordersByDay,
       topProductsRaw,
+      activityByUserRaw,
     ] = await Promise.all([
 
       // All-time revenue (completed)
@@ -203,9 +219,9 @@ const getDashboard = async (req, res, next) => {
       // Total clients
       prisma.client.count({ where }),
 
-      // Low stock products (qty <= 10) — return the actual items
+      // Low stock products (qty <= 40) — return the actual items
       prisma.produit.findMany({
-        where: { ...where, quantity: { lte: 10 } },
+        where: { ...where, quantity: { lte: 40 } },
         select: { id: true, productName: true, quantity: true },
         orderBy: { quantity: 'asc' },
         take: 5,
@@ -213,12 +229,12 @@ const getDashboard = async (req, res, next) => {
 
       // Orders today
       prisma.commande.count({
-        where: { ...where, date: { gte: startOfToday } },
+        where: { ...where, date: { gte: startOfToday }, status: 'completed' },
       }),
 
       // Orders this month
       prisma.commande.count({
-        where: { ...where, date: { gte: startOfMonth } },
+        where: { ...where, date: { gte: startOfMonth }, status: 'completed' },
       }),
 
       // Team: count REPARTITEURs and TRANSPORTEURs
@@ -295,13 +311,22 @@ const getDashboard = async (req, res, next) => {
         })
       ),
 
-      // Top 7 products by total quantity sold for this company
+      // Top 5 products by total quantity sold for this company
       prisma.commandeProduit.groupBy({
         by: ['produitId'],
         where: { commande: { companyId } },
         _sum: { quantity: true },
         orderBy: { _sum: { quantity: 'desc' } },
-        take: 7,
+        take: 5,
+      }),
+
+      // Activity by user this month (action count per user)
+      prisma.auditLog.groupBy({
+        by     : ['userId', 'userName'],
+        where  : { companyId, createdAt: { gte: startOfMonth } },
+        _count : { id: true },
+        orderBy: { _count: { id: 'desc' } },
+        take   : 5,
       }),
     ]);
 
@@ -385,6 +410,10 @@ const getDashboard = async (req, res, next) => {
         status      : c.status,
         totalPrice  : parseFloat((c.totalPrice || 0).toFixed(3)),
         date        : c.date ? c.date.toLocaleDateString('fr-TN') : '—',
+      })),
+      activityByUser: activityByUserRaw.map(u => ({
+        name       : u.userName,
+        actionCount: u._count.id,
       })),
     });
 

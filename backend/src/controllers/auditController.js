@@ -10,7 +10,7 @@ const getLogs = async (req, res, next) => {
   try {
     const {
       page       = 1,
-      limit      = 20,
+      limit      = 5,
       action,
       entity,
       userId,
@@ -25,8 +25,8 @@ const getLogs = async (req, res, next) => {
     // ── Scope by role ──────────────────────────────────────────────────────
     if (req.user.role === 'COMPANY_MANAGER') {
       where.companyId = req.user.companyId;
-    } else if (req.user.role === 'SUPER_ADMIN' && companyId) {
-      where.companyId = parseInt(companyId);
+    } else if (req.user.role === 'SUPER_ADMIN') {
+      where.userRole = 'SUPER_ADMIN'; 
     }
 
     // ── Optional filters ───────────────────────────────────────────────────

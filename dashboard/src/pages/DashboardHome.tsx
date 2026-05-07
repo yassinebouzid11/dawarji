@@ -273,62 +273,36 @@ const RankBar = ({ items, nameKey, valueKey, format }: {
   );
 };
 
-// ── Growth dual-line chart ────────────────────────────────────────────────────
-const GrowthChart = ({ data }: { data: { month: string; companies: number; users: number }[] }) => {
-  if (!data.length) return <div className="h-40 flex items-center justify-center text-slate-300 text-sm">No data</div>;
-  const maxC = Math.max(...data.map(d => d.companies), 1);
-  const maxU = Math.max(...data.map(d => d.users), 1);
-  const W = 400; const H = 110;
+// ── Actions trend line (30 days) ─────────────────────────────────────────────
+const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }) => {
+  if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">No data</div>;
+  const max = Math.max(...data.map(d => d.actions), 1);
+  const W = 400; const H = 100;
   const xOf = (i: number) => (i / (data.length - 1)) * W;
-  const ptsC = data.map((d, i) => `${xOf(i)},${H - (d.companies / maxC) * H}`).join(' ');
-  const ptsU = data.map((d, i) => `${xOf(i)},${H - (d.users / maxU) * H}`).join(' ');
-  const areaC = `M0,${H} ` + data.map((d, i) => `L${xOf(i)},${H - (d.companies / maxC) * H}`).join(' ') + ` L${W},${H} Z`;
-  const areaU = `M0,${H} ` + data.map((d, i) => `L${xOf(i)},${H - (d.users / maxU) * H}`).join(' ') + ` L${W},${H} Z`;
+  const pts  = data.map((d, i) => `${xOf(i)},${H - (d.actions / max) * H}`).join(' ');
+  const area = `M0,${H} ` + data.map((d, i) => `L${xOf(i)},${H - (d.actions / max) * H}`).join(' ') + ` L${W},${H} Z`;
   return (
     <div className="w-full overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H + 20}`} className="w-full">
+      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full">
         <defs>
-          <linearGradient id="gradC" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6c63ff" stopOpacity="0.25" />
+          <linearGradient id="actGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#6c63ff" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#6c63ff" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="gradU" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0.25, 0.5, 0.75, 1].map(t => (
           <line key={t} x1="0" y1={H - t * H} x2={W} y2={H - t * H} stroke="#f1f5f9" strokeWidth="1" />
         ))}
-        <path d={areaC} fill="url(#gradC)" />
-        <path d={areaU} fill="url(#gradU)" />
-        <polyline points={ptsC} fill="none" stroke="#6c63ff" strokeWidth="2.5"
+        <path d={area} fill="url(#actGrad)" />
+        <polyline points={pts} fill="none" stroke="#6c63ff" strokeWidth="2.5"
                   strokeLinecap="round" strokeLinejoin="round" />
-        <polyline points={ptsU} fill="none" stroke="#10b981" strokeWidth="2.5"
-                  strokeLinecap="round" strokeLinejoin="round" />
-        {data.map((d, i) => (
+        {data.map((d, i) => i % 5 === 0 ? (
           <g key={i}>
-            <circle cx={xOf(i)} cy={H - (d.companies / maxC) * H} r="3.5" fill="#6c63ff" stroke="white" strokeWidth="1.5" />
-            <circle cx={xOf(i)} cy={H - (d.users / maxU) * H} r="3.5" fill="#10b981" stroke="white" strokeWidth="1.5" />
+            <circle cx={xOf(i)} cy={H - (d.actions / max) * H} r="3.5" fill="#6c63ff" stroke="white" strokeWidth="1.5" />
+            <text x={xOf(i)} y={H + 13} textAnchor="middle" fontSize="7.5" fill="#94a3b8">{d.day}</text>
           </g>
-        ))}
-        {data.map((d, i) => (
-          <text key={i} x={xOf(i)} y={H + 14} textAnchor="middle" fontSize="8" fill="#94a3b8">{d.month}</text>
-        ))}
+        ) : null)}
       </svg>
-      <div className="flex items-center justify-between mt-3">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1.5">
-            <div className="w-5 h-0.5 rounded bg-indigo-500" />
-            <span className="text-xs text-slate-500">Companies <span className="font-semibold text-slate-700">(max {maxC})</span></span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-5 h-0.5 rounded bg-emerald-500" />
-            <span className="text-xs text-slate-500">Users <span className="font-semibold text-slate-700">(max {maxU})</span></span>
-          </div>
-        </div>
-        <span className="text-[10px] text-slate-300">each line scaled independently</span>
-      </div>
     </div>
   );
 };
@@ -337,7 +311,7 @@ const GrowthChart = ({ data }: { data: { month: string; companies: number; users
 // SUPER ADMIN DASHBOARD
 // ══════════════════════════════════════════════════════════════════════════════
 const SuperAdminDashboard = ({ data }: { data: any }) => {
-  const { kpis, growthChart, roleBreakdown } = data;
+  const { kpis, actionsChart, roleBreakdown, topActiveCompanies } = data;
 
   const roleColors: Record<string, string> = {
     COMPANY_MANAGER : '#6c63ff',
@@ -358,18 +332,20 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
     color : roleColors[r.role] ?? '#94a3b8',
   }));
 
+  const companyColors = ['#6c63ff', '#10b981', '#f59e0b'];
+
   return (
     <div className="space-y-6">
-      {/* ── Row 1: 5 KPI cards ── */}
+
+      {/* ── Row 1: KPI cards ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <KpiCard label="TOTAL COMPANIES" value={kpis.totalCompanies}
           sub={`+${kpis.newCompaniesThisMonth} this month`}
-          sparkValues={growthChart.map((m: { month: string; companies: number; users: number }) => m.companies)} sparkColor="#6c63ff"
           icon="M3 21h18 M9 8h1m5 0h1M9 12h1m5 0h1M9 16h1m5 0h1 M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16"
           gradient="linear-gradient(135deg,#6c63ff,#8b85ff)" />
 
         <KpiCard label="ACTIVE COMPANIES" value={kpis.activeCompanies}
-          sub="logged in last 30 days"
+          sub="active last 30 days"
           icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
           gradient="linear-gradient(135deg,#10b981,#34d399)" />
 
@@ -380,22 +356,21 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
 
         <KpiCard label="TOTAL USERS" value={kpis.totalUsers}
           sub={`+${kpis.newUsersThisMonth} this month`}
-          sparkValues={growthChart.map((m: { month: string; companies: number; users: number }) => m.users)} sparkColor="#8b5cf6"
           icon="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2 M9 7a4 4 0 100 8 4 4 0 000-8z M23 21v-2a4 4 0 00-3-3.87 M16 3.13a4 4 0 010 7.75"
           gradient="linear-gradient(135deg,#8b5cf6,#a78bfa)" />
 
         <KpiCard label="INACTIVE COMPANIES" value={kpis.inactiveCompanies}
-          sub="no login in 60+ days"
+          sub="no activity in 60+ days"
           icon="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z M12 9v4 M12 17h.01"
           gradient={kpis.inactiveCompanies > 0
             ? 'linear-gradient(135deg,#f43f5e,#fb7185)'
             : 'linear-gradient(135deg,#94a3b8,#cbd5e1)'} />
       </div>
 
-      {/* ── Row 2: Growth chart + Role breakdown ── */}
+      {/* ── Row 2: Actions trend + Role breakdown ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card title="Platform Growth — Companies & Users (Last 6 Months)" className="lg:col-span-2">
-          <GrowthChart data={growthChart} />
+        <Card title="Platform Activity — Actions Last 30 Days" className="lg:col-span-2">
+          <ActionsTrendLine data={actionsChart} />
         </Card>
 
         <Card title="Users by Role">
@@ -420,48 +395,79 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
         </Card>
       </div>
 
-      {/* ── Row 3: Recent companies ── */}
-      <Card title="Recently Registered Companies">
-        {(!data.recentCompanies || data.recentCompanies.length === 0)
-          ? <p className="text-sm text-slate-300 text-center py-6">No companies yet</p>
-          : (
-            <div className="overflow-x-auto -mx-1">
-              <table className="w-full text-sm min-w-[420px]">
-                <thead>
-                  <tr className="border-b border-slate-50">
-                    {['Company', 'Manager', 'Users', 'Registered'].map(h => (
-                      <th key={h} className="text-left text-xs font-medium text-slate-400 pb-2 pr-4 whitespace-nowrap">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {data.recentCompanies.map((c: any, i: number) => {
-                    const initials = c.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
-                    const avatarColors = ['bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
-                      'bg-emerald-100 text-emerald-600','bg-amber-100 text-amber-600','bg-pink-100 text-pink-600'];
-                    return (
-                      <tr key={i} className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-2.5 pr-4">
-                          <div className="flex items-center gap-2.5">
-                            <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold flex-shrink-0 ${avatarColors[i % avatarColors.length]}`}>
-                              {initials}
-                            </div>
-                            <span className="font-medium text-slate-700 text-sm">{c.name}</span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-4 text-slate-500 text-xs whitespace-nowrap">{c.managerName ?? '—'}</td>
-                        <td className="py-2.5 pr-4">
-                          <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">{c.userCount}</span>
-                        </td>
-                        <td className="py-2.5 text-xs text-slate-400 whitespace-nowrap">{c.createdAt}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+      {/* ── Row 3: Most active companies + Active users card ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <Card title="Most Active Companies — Last 30 Days" className="lg:col-span-2">
+          {(!topActiveCompanies || topActiveCompanies.length === 0)
+            ? <p className="text-sm text-slate-300 text-center py-6">No activity recorded yet</p>
+            : (
+              <div className="space-y-4">
+                {topActiveCompanies.map((c: any, i: number) => {
+                  const max = topActiveCompanies[0]?.actionCount || 1;
+                  const pct = (c.actionCount / max) * 100;
+                  const initials = c.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
+                  const avatarCls = ['bg-indigo-100 text-indigo-600','bg-emerald-100 text-emerald-600','bg-amber-100 text-amber-600'];
+                  return (
+                    <div key={i} className="flex items-center gap-4">
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${avatarCls[i % avatarCls.length]}`}>
+                        {initials}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-sm font-medium text-slate-700 truncate">{c.name}</span>
+                          <span className="text-sm font-bold text-slate-800 ml-3 flex-shrink-0">
+                            {c.actionCount} <span className="text-xs font-normal text-slate-400">actions</span>
+                          </span>
+                        </div>
+                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="h-full rounded-full transition-all duration-500"
+                               style={{ width: `${pct}%`, background: companyColors[i % companyColors.length] }} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+        </Card>
+
+        {/* Active users: week + today in one card */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-4">
+          <h2 className="text-sm font-semibold text-slate-700">Active Users</h2>
+
+          <div className="flex-1 flex flex-col gap-3">
+            {/* This week */}
+            <div className="flex-1 rounded-xl bg-indigo-50 border border-indigo-100 p-4 flex flex-col">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-7 h-7 rounded-lg bg-indigo-100 flex items-center justify-center flex-shrink-0">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6c63ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                  </svg>
+                </div>
+                <span className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">This Week</span>
+              </div>
+              <p className="text-3xl font-bold text-indigo-700">{kpis.activeUsersWeek}</p>
+              <p className="text-xs text-indigo-400 mt-1">unique users with activity</p>
             </div>
-          )}
-      </Card>
+
+            {/* Today */}
+            <div className="flex-1 rounded-xl bg-emerald-50 border border-emerald-100 p-4 flex flex-col">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                </div>
+                <span className="text-xs font-semibold text-emerald-500 uppercase tracking-wider">Today</span>
+              </div>
+              <p className="text-3xl font-bold text-emerald-700">{kpis.activeUsersToday}</p>
+              <p className="text-xs text-emerald-400 mt-1">unique users so far</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 };
@@ -627,6 +633,47 @@ const ManagerDashboard = ({ data }: { data: any }) => {
           )}
         </Card>
       </div>
+
+      {/* ── Activity by user ── */}
+      <Card title="Activity by User — This Month">
+        {(!data.activityByUser || data.activityByUser.length === 0)
+          ? <p className="text-sm text-slate-300 text-center py-6">No activity recorded this month</p>
+          : (
+            <div className="space-y-3">
+              {data.activityByUser.map((u: any, i: number) => {
+                const max = data.activityByUser[0]?.actionCount || 1;
+                const pct = (u.actionCount / max) * 100;
+                const colors = ['#6c63ff','#8b5cf6','#10b981','#f59e0b','#f43f5e','#3b82f6','#ec4899','#14b8a6'];
+                const avatarCls = [
+                  'bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
+                  'bg-emerald-100 text-emerald-600','bg-amber-100 text-amber-600',
+                  'bg-pink-100 text-pink-600','bg-blue-100 text-blue-600',
+                  'bg-pink-100 text-pink-600','bg-teal-100 text-teal-600',
+                ];
+                const initials = u.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
+                return (
+                  <div key={i} className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${avatarCls[i % avatarCls.length]}`}>
+                      {initials}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-sm font-medium text-slate-700 truncate">{u.name}</span>
+                        <span className="text-sm font-bold text-slate-800 ml-3 flex-shrink-0">
+                          {u.actionCount} <span className="text-xs font-normal text-slate-400">actions</span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full rounded-full transition-all duration-500"
+                             style={{ width: `${pct}%`, background: colors[i % colors.length] }} />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+      </Card>
     </div>
   );
 };

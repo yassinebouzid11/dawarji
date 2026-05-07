@@ -9,6 +9,12 @@ import Modal from '../components/Modal';
 // ── Action badge colours ──────────────────────────────────────────────────────
 const actionMeta: Record<string, { cls: string; label: string }> = {
   LOGIN            : { cls: 'bg-blue-50   text-blue-600   border-blue-200',    label: 'Login'           },
+  CREATE_USER      : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create User'    },
+  UPDATE_USER      : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update User'     },
+  DELETE_USER      : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete User'     },
+  CREATE_COMPANY   : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Company' },
+  UPDATE_COMPANY   : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Company'  },
+  DELETE_COMPANY   : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Company'  },
   CREATE_COMMANDE  : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Order'   },
   UPDATE_COMMANDE  : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Order'    },
   DELETE_COMMANDE  : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Order'    },
@@ -21,6 +27,9 @@ const actionMeta: Record<string, { cls: string; label: string }> = {
   CREATE_DEPENSE   : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Expense' },
   UPDATE_DEPENSE   : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Expense'  },
   DELETE_DEPENSE   : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Expense'  },
+};
+const actionMetaSuperAdmin: Record<string, { cls: string; label: string }> = {
+  LOGIN            : { cls: 'bg-blue-50   text-blue-600   border-blue-200',    label: 'Login'           },
   CREATE_USER      : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create User'    },
   UPDATE_USER      : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update User'     },
   DELETE_USER      : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete User'     },
@@ -143,7 +152,8 @@ const AuditPage = () => {
   };
 
   const entities = ['Commande','Client','Produit','Depense','User','Company','Auth'];
-  const actions  = Object.keys(actionMeta);
+  const actions  = Object.keys( actionMeta);
+  const actionsSuperAdmin  = Object.keys( actionMetaSuperAdmin);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 min-h-full">
@@ -176,9 +186,13 @@ const AuditPage = () => {
                      outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         >
           <option value="">All actions</option>
-          {actions.map(a => (
-            <option key={a} value={a}>{actionMeta[a].label}</option>
-          ))}
+          {user?.role === 'SUPER_ADMIN'
+            ? actionsSuperAdmin.map(a => (
+                <option key={a} value={a}>{actionMetaSuperAdmin[a].label}</option>
+              ))
+            : actions.map(a => (
+                <option key={a} value={a}>{actionMeta[a].label}</option>
+              ))}
         </select>
 
         {/* Entity filter */}
