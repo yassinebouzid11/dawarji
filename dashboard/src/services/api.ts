@@ -96,8 +96,26 @@ export const updateDepense = (id: number, data: any) => api.put(`/depenses/${id}
 export const deleteDepense = (id: number) => api.delete(`/depenses/${id}`);
 
 // Ventes endpoints
-export const getVentes = (page = 1, limit = 10) => api.get(`/ventes?page=${page}&limit=${limit}`);
-export const createVente = (data: any) => api.post('/ventes', data);
+export const getVentes = (page = 1, limit = 10, clientName?: string, userName?: string, startDate?: string, endDate?: string) => {
+  const params = new URLSearchParams();
+  params.append('page', page.toString());
+  params.append('limit', limit.toString());
+  if (clientName)      params.append('clientName', clientName);
+  if (userName) params.append('userName', userName);
+  if (startDate)       params.append('startDate', startDate);
+  if (endDate)         params.append('endDate', endDate);
+  return api.get(`/ventes?${params.toString()}`);
+};
+export const getVenteById = (id: number) => api.get(`/ventes/${id}`);
+export const createVente = (data: {
+  clientName: string;
+  clientAddress?: string;
+  produits: { produitId: number; quantity: number }[];
+  description?: string;
+  date?: string;
+}) => api.post('/ventes', data);
+export const updateVente = (id: number, data: any) => api.put(`/ventes/${id}`, data);
+export const deleteVente = (id: number) => api.delete(`/ventes/${id}`);
 
 // Produits endpoints
 export const getProduits = (page = 1, limit = 5, name?: string) => {

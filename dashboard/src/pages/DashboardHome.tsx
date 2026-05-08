@@ -1,6 +1,7 @@
 import { getDashboard } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../contexts/AuthContext';
+import { useState } from 'react';
 
 // ── Tiny SVG icon helper ──────────────────────────────────────────────────────
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
@@ -275,34 +276,121 @@ const RankBar = ({ items, nameKey, valueKey, format }: {
 
 // ── Actions trend line (30 days) ─────────────────────────────────────────────
 const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }) => {
+  const [hovered, setHovered] = useState<{ idx: number; x: number; y: number } | null>(null);
+
   if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">No data</div>;
-  const max = Math.max(...data.map(d => d.actions), 1);
-  const W = 400; const H = 100;
-  const xOf = (i: number) => (i / (data.length - 1)) * W;
-  const pts  = data.map((d, i) => `${xOf(i)},${H - (d.actions / max) * H}`).join(' ');
-  const area = `M0,${H} ` + data.map((d, i) => `L${xOf(i)},${H - (d.actions / max) * H}`).join(' ') + ` L${W},${H} Z`;
+
+  const max       = Math.max(...data.map(d => d.actions), 1);
+  const total     = data.reduce((s, d) => s + d.actions, 0);
+  const avgPerDay = (total / data.length).toFixed(1);
+  const peakIdx   = data.reduce((best, d, i) => d.actions > data[best].actions ? i : best, 0);
+  const peak      = data[peakIdx];
+
+  const W = 400; const H = 100; const YAXIS = 28;
+  const xOf = (i: number) => YAXIS + (i / (data.length - 1)) * (W - YAXIS);
+  const yOf = (v: number) => H - (v / max) * H;
+  const pts  = data.map((d, i) => `${xOf(i)},${yOf(d.actions)}`).join(' ');
+  const area = `M${YAXIS},${H} ` + data.map((d, i) => `L${xOf(i)},${yOf(d.actions)}`).join(' ') + ` L${W},${H} Z`;
+
+  const h = hovered !== null ? data[hovered.idx] : null;
+  const tooltipW = 72; const tooltipH = 30;
+  const tooltipX = hovered ? Math.min(Math.max(xOf(hovered.idx) - tooltipW / 2, 0), W - tooltipW) : 0;
+  const tooltipY = hovered ? Math.max(yOf(hovered.x) - tooltipH - 10, 2) : 0;
+
   return (
     <div className="w-full overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full">
+      <svg viewBox={`0 -3 ${W} ${H + 20}`} className="w-full" style={{ cursor: 'crosshair' }}>
         <defs>
           <linearGradient id="actGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#6c63ff" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#6c63ff" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {[0.25, 0.5, 0.75, 1].map(t => (
-          <line key={t} x1="0" y1={H - t * H} x2={W} y2={H - t * H} stroke="#f1f5f9" strokeWidth="1" />
-        ))}
+
+        {/* Y-axis labels + grid lines */}
+        {[0, 0.5, 1].map(t => {
+          const y     = H - t * H;
+          const label = Math.round(t * max);
+          return (
+            <g key={t}>
+              <line x1={YAXIS} y1={y} x2={W} y2={y} stroke="#f1f5f9" strokeWidth="1" />
+              <text x={YAXIS - 4} y={y + 3} textAnchor="end" fontSize="7" fill="#cbd5e1">{label}</text>
+            </g>
+          );
+        })}
+
+        {/* Area + line */}
         <path d={area} fill="url(#actGrad)" />
-        <polyline points={pts} fill="none" stroke="#6c63ff" strokeWidth="2.5"
+        <polyline points={pts} fill="none" stroke="#6c63ff" strokeWidth="2"
                   strokeLinecap="round" strokeLinejoin="round" />
-        {data.map((d, i) => i % 5 === 0 ? (
-          <g key={i}>
-            <circle cx={xOf(i)} cy={H - (d.actions / max) * H} r="3.5" fill="#6c63ff" stroke="white" strokeWidth="1.5" />
-            <text x={xOf(i)} y={H + 13} textAnchor="middle" fontSize="7.5" fill="#94a3b8">{d.day}</text>
+
+        {/* Invisible hover hit areas — one per data point */}
+        {data.map((d, i) => {
+          const slotW = (W - YAXIS) / data.length;
+          return (
+            <rect key={i}
+              x={xOf(i) - slotW / 2} y={0} width={slotW} height={H}
+              fill="transparent"
+              onMouseEnter={() => setHovered({ idx: i, x: d.actions, y: yOf(d.actions) })}
+              onMouseLeave={() => setHovered(null)}
+            />
+          );
+        })}
+
+        {/* Regular dots + x-labels every 5 days */}
+        {data.map((d, i) => i % 5 === 0 && i !== peakIdx ? (
+          <g key={i} style={{ pointerEvents: 'none' }}>
+            <circle cx={xOf(i)} cy={yOf(d.actions)} r="3" fill="#6c63ff" stroke="white" strokeWidth="1.5" />
+            <text x={xOf(i)} y={H + 13} textAnchor="middle" fontSize="7" fill="#94a3b8">{d.day}</text>
           </g>
         ) : null)}
+
+        {/* Peak day — highlighted */}
+        <g style={{ pointerEvents: 'none' }}>
+          <line x1={xOf(peakIdx)} y1={yOf(peak.actions)} x2={xOf(peakIdx)} y2={H}
+                stroke="#f43f5e" strokeWidth="1" strokeDasharray="3 2" opacity="0.4" />
+          <circle cx={xOf(peakIdx)} cy={yOf(peak.actions)} r="3" fill="#f43f5e" stroke="white" strokeWidth="1" />
+          <rect x={xOf(peakIdx) - 14} y={yOf(peak.actions) - 18} width="28" height="13" rx="4" fill="#f43f5e" />
+          <text x={xOf(peakIdx)} y={yOf(peak.actions) - 8}
+                textAnchor="middle" fontSize="7.5" fontWeight="700" fill="white">{peak.actions}</text>
+          <text x={xOf(peakIdx)} y={H + 13} textAnchor="middle" fontSize="7" fontWeight="600" fill="#f43f5e">{peak.day}</text>
+        </g>
+
+        {/* Hover tooltip */}
+        {hovered && h && (
+          <g style={{ pointerEvents: 'none' }}>
+            {/* Vertical guide line */}
+            <line x1={xOf(hovered.idx)} y1={0} x2={xOf(hovered.idx)} y2={H}
+                  stroke="#6c63ff" strokeWidth="1" strokeDasharray="3 2" opacity="0.3" />
+            {/* Dot on hovered point */}
+            <circle cx={xOf(hovered.idx)} cy={yOf(h.actions)} r="4"
+                    fill="white" stroke="#6c63ff" strokeWidth="2" />
+            {/* Tooltip box */}
+            <rect x={tooltipX} y={tooltipY} width={tooltipW} height={tooltipH}
+                  rx="5" fill="#1e293b" opacity="0.9" />
+            <text x={tooltipX + tooltipW / 2} y={tooltipY + 11}
+                  textAnchor="middle" fontSize="7.5" fontWeight="600" fill="white">{h.day}</text>
+            <text x={tooltipX + tooltipW / 2} y={tooltipY + 23}
+                  textAnchor="middle" fontSize="9" fontWeight="700" fill="#a5b4fc">{h.actions} actions</text>
+          </g>
+        )}
       </svg>
+
+      {/* Stats row */}
+      <div className="flex items-center gap-6 mt-3 pt-3 border-t border-slate-50">
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full bg-rose-400 flex-shrink-0" />
+          <span className="text-xs text-slate-500">Peak: <span className="font-semibold text-slate-700">{peak.day} — {peak.actions} actions</span></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full bg-indigo-400 flex-shrink-0" />
+          <span className="text-xs text-slate-500">Total: <span className="font-semibold text-slate-700">{total}</span></span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 rounded-full bg-slate-300 flex-shrink-0" />
+          <span className="text-xs text-slate-500">Avg/day: <span className="font-semibold text-slate-700">{avgPerDay}</span></span>
+        </div>
+      </div>
     </div>
   );
 };

@@ -1,187 +1,211 @@
 const prisma = require('../config/database');
+const { log } = require('../services/auditService');
 
 const getVentes = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10, commandeId, transporteurId } = req.query;
-    const skip = (page - 1) * limit;
-
+    const { page = 1, limit = 10, userName, clientName, startDate, endDate } = req.query;
+    const skip  = (page - 1) * limit;
     const where = {};
 
-    // Add company filter for non-SUPER_ADMIN users
-    if (req.user.role !== 'SUPER_ADMIN') {
-      where.companyId = req.user.companyId;
+    if (req.user.role !== 'SUPER_ADMIN') where.companyId = req.user.companyId;
+    if (req.user.role === 'TRANSPORTEUR') where.userId = req.user.id;
+
+    if (clientName) where.clientName = { contains: clientName };
+    if (userName) where.user = { name: { contains: userName } };
+
+    if (startDate || endDate) {
+      where.date = {};
+      if (startDate) where.date.gte = new Date(new Date(startDate).getTime() - 60 * 60 * 1000);
+      if (endDate)   where.date.lt  = new Date(new Date(endDate).getTime() + 24 * 60 * 60 * 1000);
     }
 
-    if (commandeId) where.commandeId = parseInt(commandeId);
-    if (transporteurId) where.transporteurId = parseInt(transporteurId);
-
-    // Role-based filtering
-    if (req.user.role === 'TRANSPORTEUR') {
-      where.transporteurId = req.user.id;
-    }
-
-    const ventes = await prisma.vente.findMany({
-      where,
-      skip: parseInt(skip),
-      take: parseInt(limit),
-      include: {
-        commande: true,
-        transporteur: { select: { id: true, name: true, email: true } },
-      },
-    });
-
-    const total = await prisma.vente.count({ where });
+    const [ventes, total] = await Promise.all([
+      prisma.vente.findMany({
+        where,
+        skip    : parseInt(skip),
+        take    : parseInt(limit),
+        orderBy : { date: 'desc' },
+        include : {
+          user : { select: { id: true, name: true } },
+          venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
+        },
+      }),
+      prisma.vente.count({ where }),
+    ]);
 
     res.status(200).json({
-      ventes,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total,
-        pages: Math.ceil(total / limit),
-      },
+      ventes: ventes.map(v => ({
+        ...v,
+        date     : v.date?.toLocaleDateString('fr-TN'),
+        createdAt: v.createdAt?.toLocaleDateString('fr-TN'),
+      })),
+      pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / limit) },
     });
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 const getVenteById = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const vente = await prisma.vente.findUnique({
-      where: { id: parseInt(id) },
+      where  : { id: parseInt(req.params.id) },
       include: {
-        commande: true,
-        transporteur: { select: { id: true, name: true, email: true } },
+        user : { select: { id: true, name: true } },
+        venteProduits: { include: { produit: true } },
       },
     });
 
-    if (!vente) {
-      return res.status(404).json({ message: 'Vente not found' });
-    }
-
-    // Check permissions
-    if (req.user.role === 'TRANSPORTEUR' && vente.transporteurId !== req.user.id) {
+    if (!vente) return res.status(404).json({ message: 'Vente not found' });
+    if (req.user.role === 'TRANSPORTEUR' && vente.userId !== req.user.id)
       return res.status(403).json({ message: 'Access denied' });
-    }
-
-    // Check company isolation for non-SUPER_ADMIN users
-    if (req.user.role !== 'SUPER_ADMIN' && vente.companyId !== req.user.companyId) {
+    if (req.user.role !== 'SUPER_ADMIN' && vente.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
-    }
 
     res.status(200).json(vente);
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 const createVente = async (req, res, next) => {
   try {
-    const { commandeId, ...data } = req.body;
+    const { clientName, clientAddress, produits, description, date } = req.body;
 
-    // Check if commande exists and user has access
-    const commande = await prisma.commande.findUnique({ where: { id: parseInt(commandeId) } });
-    if (!commande) {
-      return res.status(404).json({ message: 'Commande not found' });
-    }
+    if (!produits?.length) return res.status(400).json({ message: 'At least one product is required' });
 
-    if (req.user.role === 'TRANSPORTEUR' && commande.transporteurId !== req.user.id) {
-      return res.status(403).json({ message: 'Cannot add vente to this commande' });
+    // Fetch product prices and compute total
+    let totalPrice = 0;
+    const lineVente = [];
+    for (const item of produits) {
+      const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
+      if (!produit) return res.status(400).json({ message: `Produit ${item.produitId} not found` });
+      totalPrice += produit.unitPrice * item.quantity;
+      lineVente.push({ produitId: item.produitId, quantity: item.quantity, unitPrice: produit.unitPrice });
     }
-
-    // Check company isolation for non-SUPER_ADMIN users
-    if (req.user.role !== 'SUPER_ADMIN' && commande.companyId !== req.user.companyId) {
-      return res.status(403).json({ message: 'Cannot add vente to this commande' });
-    }
+    totalPrice = parseFloat(totalPrice.toFixed(3));
 
     const venteData = {
-      commandeId: parseInt(commandeId),
-      transporteurId: req.user.id,
-      ...data
+      clientName,
+      clientAddress : clientAddress ?? null,
+      userId: req.user.id,
+      totalPrice,
+      description   : description ?? null,
+      date          : date ? new Date(date) : new Date(),
     };
-
-    // Set companyId for non-SUPER_ADMIN users
-    if (req.user.role !== 'SUPER_ADMIN') {
-      venteData.companyId = req.user.companyId;
-    } else if (!data.companyId) {
-      return res.status(400).json({ message: "companyId is required for SUPER_ADMIN" });
-    }
+    if (req.user.role !== 'SUPER_ADMIN') venteData.companyId = req.user.companyId;
+    else if (!req.body.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
+    else venteData.companyId = req.body.companyId;
 
     const vente = await prisma.vente.create({
-      data: venteData,
+      data   : {
+        ...venteData,
+        venteProduits: { create: lineVente },
+      },
       include: {
-        commande: true,
-        transporteur: { select: { id: true, name: true, email: true } },
+        user : { select: { id: true, name: true } },
+        venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
       },
     });
+ 
+    await log({
+      user    : req.user,
+      action  : 'CREATE_VENTE',
+      entity  : 'Vente',
+      entityId: vente.id,
+      after   : {
+        clientName,
+        user: vente.user.name,
+        totalPrice,
+        products    : lineVente.map(e => ({ produitId: e.produitId, quantity: e.quantity })),
+      },
+      ip: req.ip,
+    });
+
     res.status(201).json(vente);
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 const updateVente = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const { clientName, clientAddress, produits, description, date } = req.body;
 
-    // Verify vente exists
-    const existingVente = await prisma.vente.findUnique({
-      where: { id: parseInt(id) }
-    });
-
-    if (!existingVente) {
-      return res.status(404).json({ message: 'Vente not found' });
-    }
-
-    // Check company isolation for non-SUPER_ADMIN users
-    if (req.user.role !== 'SUPER_ADMIN' && existingVente.companyId !== req.user.companyId) {
+    const existing = await prisma.vente.findUnique({ where: { id: parseInt(id) } });
+    if (!existing) return res.status(404).json({ message: 'Vente not found' });
+    if (req.user.role !== 'SUPER_ADMIN' && existing.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
-    }
-
-    // Prevent non-SUPER_ADMIN from changing companyId
-    if (req.user.role !== 'SUPER_ADMIN' && req.body.companyId) {
+    if (req.user.role !== 'SUPER_ADMIN' && req.body.companyId)
       return res.status(403).json({ message: 'Cannot change company assignment' });
+
+    const before = { clientName: existing.clientName, totalPrice: existing.totalPrice, description: existing.description };
+    const updateData = {};
+    if (clientName !== undefined)   updateData.clientName    = clientName;
+    if (clientAddress !== undefined) updateData.clientAddress = clientAddress;
+    if (description !== undefined)  updateData.description   = description;
+    if (date !== undefined)         updateData.date          = new Date(date);
+
+    if (produits?.length) {
+      let totalPrice = 0;
+      const lineVente = [];
+      for (const item of produits) {
+        const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
+        if (!produit) return res.status(400).json({ message: `Produit ${item.produitId} not found` });
+        totalPrice += produit.unitPrice * item.quantity;
+        lineVente.push({ produitId: item.produitId, quantity: item.quantity, unitPrice: produit.unitPrice });
+      }
+      updateData.totalPrice    = parseFloat(totalPrice.toFixed(3));
+      updateData.venteProduits = { deleteMany: {}, create: lineVente };
     }
 
     const vente = await prisma.vente.update({
-      where: { id: parseInt(id) },
-      data: req.body,
+      where  : { id: parseInt(id) },
+      data   : updateData,
       include: {
-        commande: true,
-        transporteur: { select: { id: true, name: true, email: true } },
+        user : { select: { id: true, name: true } },
+        venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
       },
     });
+
+    await log({
+      user    : req.user,
+      action  : 'UPDATE_VENTE',
+      entity  : 'Vente',
+      entityId: id,
+      before,
+      after   : { clientName: vente.clientName, totalPrice: vente.totalPrice, description: vente.description },
+      ip      : req.ip,
+    });
+
     res.status(200).json(vente);
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 const deleteVente = async (req, res, next) => {
   try {
     const { id } = req.params;
-
-    // Verify vente exists
-    const existingVente = await prisma.vente.findUnique({
-      where: { id: parseInt(id) }
+    const existing = await prisma.vente.findUnique({
+      where  : { id: parseInt(id) },
+      include: { user: { select: { name: true } } },
     });
 
-    if (!existingVente) {
-      return res.status(404).json({ message: 'Vente not found' });
-    }
-
-    // Check company isolation for non-SUPER_ADMIN users
-    if (req.user.role !== 'SUPER_ADMIN' && existingVente.companyId !== req.user.companyId) {
+    if (!existing) return res.status(404).json({ message: 'Vente not found' });
+    if (req.user.role !== 'SUPER_ADMIN' && existing.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
-    }
 
     await prisma.vente.delete({ where: { id: parseInt(id) } });
+
+    await log({
+      user    : req.user,
+      action  : 'DELETE_VENTE',
+      entity  : 'Vente',
+      entityId: id,
+      before  : {
+        clientName  : existing.clientName,
+        user: existing.user.name,
+        totalPrice  : existing.totalPrice,
+      },
+      ip: req.ip,
+    });
+
     res.status(200).json({ message: 'Vente deleted successfully' });
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 module.exports = { getVentes, getVenteById, createVente, updateVente, deleteVente };

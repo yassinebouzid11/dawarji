@@ -27,6 +27,9 @@ const actionMeta: Record<string, { cls: string; label: string }> = {
   CREATE_DEPENSE   : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Expense' },
   UPDATE_DEPENSE   : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Expense'  },
   DELETE_DEPENSE   : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Expense'  },
+  CREATE_VENTE     : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Vente'   },
+  UPDATE_VENTE     : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Vente'   },
+  DELETE_VENTE     : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Vente'   },
 };
 const actionMetaSuperAdmin: Record<string, { cls: string; label: string }> = {
   LOGIN            : { cls: 'bg-blue-50   text-blue-600   border-blue-200',    label: 'Login'           },
@@ -151,7 +154,7 @@ const AuditPage = () => {
     setPage(1);
   };
 
-  const entities = ['Commande','Client','Produit','Depense','User','Company','Auth'];
+  const entities = ['Commande','Client','Produit','Depense','User','Company','Vente','Auth'];
   const actions  = Object.keys( actionMeta);
   const actionsSuperAdmin  = Object.keys( actionMetaSuperAdmin);
 

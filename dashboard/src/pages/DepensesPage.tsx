@@ -212,10 +212,10 @@ const DepensesPage = () => {
             ),
           },
           {
-            key: 'transporteur.name', label: 'Spender', mobileLabel: 'Spender',
+            key: 'user.name', label: 'Spender', mobileLabel: 'Spender',
             render: (d: any) => (
               <span className="text-sm text-slate-600">
-                {d.transporteur?.name ?? <span className="text-slate-300">—</span>}
+                {d.user?.name ?? <span className="text-slate-300">—</span>}
               </span>
             ),
           },

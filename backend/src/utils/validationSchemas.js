@@ -43,11 +43,17 @@ const commandeSchema = Joi.object({
 });
 
 const venteSchema = Joi.object({
-  commandeId: Joi.number().integer().required(),
-  companyId: Joi.number().integer(),
-  amount: Joi.number().min(0).required(),
-  date: Joi.date().default(() => new Date()),
-  description: Joi.string().allow(null, ''),
+  clientName    : Joi.string().required(),
+  clientAddress : Joi.string().allow(null, ''),
+  companyId     : Joi.number().integer(),
+  date          : Joi.date().default(() => new Date()),
+  description   : Joi.string().allow(null, ''),
+  produits      : Joi.array().items(
+    Joi.object({
+      produitId: Joi.number().integer().required(),
+      quantity : Joi.number().integer().min(1).required(),
+    })
+  ).min(1).required(),
 });
 
 const depenseSchema = Joi.object({

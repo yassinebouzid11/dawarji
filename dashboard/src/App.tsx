@@ -8,6 +8,7 @@ import UsersPage from './pages/UsersPage';
 import ClientsPage from './pages/ClientsPage';
 import CommandesPage from './pages/CommandesPage';
 import DepensesPage from './pages/DepensesPage';
+import VentesPage from './pages/VentesPage';
 import LoginPage from './pages/Login';
 import ProduitsPage from './pages/ProduitsPage';
 import CompaniesPage from './pages/CompaniesPage';
@@ -88,6 +89,9 @@ const ProtectedLayout = () => {
             </Route>
             <Route path="depenses" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR']} />}>
               <Route index element={<DepensesPage />} />
+            </Route>
+            <Route path="ventes" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR','TRANSPORTEUR']} />}>
+              <Route index element={<VentesPage />} />
             </Route>
             <Route path="audit" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN','COMPANY_MANAGER']} />}>
               <Route index element={<AuditPage />} />

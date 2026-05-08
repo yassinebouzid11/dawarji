@@ -24,7 +24,6 @@ const getCommandes = async (req, res, next) => {
       include: {
         client      : true,
         transporteur: { select: { id: true, name: true, email: true } },
-        ventes      : true,
         commandeProduits: { include: { produit: true } },
       },
     });
@@ -45,7 +44,6 @@ const getCommandeById = async (req, res, next) => {
       include: {
         client      : true,
         transporteur: { select: { id: true, name: true, email: true } },
-        ventes      : true,
         commandeProduits: { include: { produit: true } },
       },
     });
