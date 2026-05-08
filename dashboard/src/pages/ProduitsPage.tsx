@@ -24,21 +24,6 @@ const StockBadge = ({ qty }: { qty: number }) => {
   return               <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-600">In stock · {qty}</span>;
 };
 
-// ── Product icon avatar ───────────────────────────────────────────────────────
-const ProductAvatar = ({ name }: { name: string }) => {
-  const initials = name.slice(0, 2).toUpperCase();
-  const colors = [
-    'bg-indigo-100 text-indigo-600', 'bg-violet-100 text-violet-600',
-    'bg-pink-100 text-pink-600',     'bg-amber-100 text-amber-600',
-    'bg-emerald-100 text-emerald-600',
-  ];
-  const color = colors[name.charCodeAt(0) % colors.length];
-  return (
-    <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${color}`}>
-      {initials}
-    </div>
-  );
-};
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const ProduitsPage = () => {
@@ -198,13 +183,10 @@ console.log(produits);
             key: 'productName', label: 'Product',
             render: (p: any) => (
               <div className="flex items-center gap-3">
-                <ProductAvatar name={p.productName} />
-                <div>
                   <p className="font-medium text-slate-800 text-sm">{p.productName}</p>
                   {p.description && (
                     <p className="text-xs text-slate-400 truncate max-w-[180px]">{p.description}</p>
                   )}
-                </div>
               </div>
             ),
           },

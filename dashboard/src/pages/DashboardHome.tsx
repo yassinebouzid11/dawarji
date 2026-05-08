@@ -584,7 +584,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
           gradient="linear-gradient(135deg,#f43f5e,#fb7185)"
           sparkValues={monthlyChart.map((m: any) => m.expenses)} sparkColor="#f43f5e" />
         <KpiCard label="ACTIVE ORDERS" value={kpis.activeOrders}
-          sub={`${kpis.ordersToday} today · ${kpis.ordersThisMonth} this month`}
+          sub={`${kpis.ordersToday} today · ${kpis.ordersThisMonth} delivered this month`}
           icon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2 M9 5a2 2 0 002 2h2a2 2 0 002-2 M9 5a2 2 0 012-2h2a2 2 0 012 2"
           gradient="linear-gradient(135deg,#f59e0b,#fbbf24)" />
         <KpiCard label="TOTAL CLIENTS" value={kpis.totalClients}
@@ -617,9 +617,28 @@ const ManagerDashboard = ({ data }: { data: any }) => {
         <Card title="Top Products by Quantity Sold" className="lg:col-span-2">
           <TopProductsChart data={data.topProducts ?? []} />
         </Card>
-        <Card title="Orders — Last 30 Days">
-          <OrdersTrendLine data={ordersByDay} />
-        </Card>
+
+        {/* Direct Ventes this month */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white flex-shrink-0"
+                 style={{ background: 'linear-gradient(135deg,#8b5cf6,#a78bfa)' }}>
+              <Icon d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" size={15} />
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold tracking-widest text-slate-400 uppercase">Direct Ventes</p>
+              <p className="text-xs text-slate-400">This month</p>
+            </div>
+          </div>
+          <div>
+            <p className="text-3xl font-bold text-slate-800">{kpis.thisMonthVentesCount ?? 0}</p>
+            <p className="text-xs text-slate-400 mt-1">ventes recorded</p>
+          </div>
+          <div className="pt-3 border-t border-slate-50">
+            <p className="text-sm font-semibold text-violet-600">{fmt(kpis.thisMonthVentesRevenue ?? 0)}</p>
+            <p className="text-xs text-slate-400 mt-0.5">revenue from direct sales</p>
+          </div>
+        </div>
       </div>
 
       {/* Rankings */}
@@ -629,13 +648,13 @@ const ManagerDashboard = ({ data }: { data: any }) => {
             ? <p className="text-sm text-slate-300 text-center py-6">No data yet</p>
             : <RankBar items={topClients} nameKey="name" valueKey="revenue" format={fmt} />}
         </Card>
-        <Card title="Top Transporteurs by Orders">
+        <Card title="Top Transporteurs">
           {topTransporteurs.length === 0
             ? <p className="text-sm text-slate-300 text-center py-6">No data yet</p>
             : (
               <div className="space-y-2">
                 {topTransporteurs.map((t: any, i: number) => {
-                  const max = topTransporteurs[0]?.orderCount || 1;
+                  const max = topTransporteurs[0]?.totalCount || 1;
                   const initials = t.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
                   return (
                     <div key={i} className="flex items-center gap-3">
@@ -645,11 +664,18 @@ const ManagerDashboard = ({ data }: { data: any }) => {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between mb-0.5">
                           <span className="text-sm font-medium text-slate-700 truncate">{t.name}</span>
-                          <span className="text-xs font-semibold text-slate-600 ml-2 flex-shrink-0">{t.orderCount} orders</span>
+                          <span className="text-xs font-semibold text-slate-600 ml-2 flex-shrink-0 text-right">
+                            <span className="text-indigo-600">{t.orderCount}</span>
+                            <span className="text-slate-400 font-normal"> orders</span>
+                            {t.venteCount > 0 && (
+                              <> · <span className="text-violet-600">{t.venteCount}</span>
+                              <span className="text-slate-400 font-normal"> ventes</span></>
+                            )}
+                          </span>
                         </div>
                         <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                           <div className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-violet-400"
-                               style={{ width: `${(t.orderCount / max) * 100}%` }} />
+                               style={{ width: `${(t.totalCount / max) * 100}%` }} />
                         </div>
                       </div>
                     </div>
@@ -670,7 +696,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
                 <table className="w-full text-sm min-w-[480px]">
                   <thead>
                     <tr className="border-b border-slate-50">
-                      {['#', 'Client', 'Transporteur', 'Status', 'Amount', 'Date'].map(h => (
+                      {['Client', 'Transporteur', 'Status', 'Amount', 'Date'].map(h => (
                         <th key={h} className="text-left text-xs font-medium text-slate-400 pb-2 pr-3 whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -678,7 +704,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
                   <tbody className="divide-y divide-slate-50">
                     {recentCommandes.map((c: any) => (
                       <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">
-                        <td className="py-2.5 pr-3 text-slate-400 text-xs font-mono">#{c.id}</td>
+                        
                         <td className="py-2.5 pr-3 font-medium text-slate-700 whitespace-nowrap">{c.clientName}</td>
                         <td className="py-2.5 pr-3 text-slate-500 whitespace-nowrap">{c.transporteur}</td>
                         <td className="py-2.5 pr-3"><StatusBadge status={c.status} /></td>
@@ -722,46 +748,55 @@ const ManagerDashboard = ({ data }: { data: any }) => {
         </Card>
       </div>
 
-      {/* ── Activity by user ── */}
-      <Card title="Activity by User — This Month">
-        {(!data.activityByUser || data.activityByUser.length === 0)
-          ? <p className="text-sm text-slate-300 text-center py-6">No activity recorded this month</p>
-          : (
-            <div className="space-y-3">
-              {data.activityByUser.map((u: any, i: number) => {
-                const max = data.activityByUser[0]?.actionCount || 1;
-                const pct = (u.actionCount / max) * 100;
-                const colors = ['#6c63ff','#8b5cf6','#10b981','#f59e0b','#f43f5e','#3b82f6','#ec4899','#14b8a6'];
-                const avatarCls = [
-                  'bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
-                  'bg-emerald-100 text-emerald-600','bg-amber-100 text-amber-600',
-                  'bg-pink-100 text-pink-600','bg-blue-100 text-blue-600',
-                  'bg-pink-100 text-pink-600','bg-teal-100 text-teal-600',
-                ];
-                const initials = u.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
-                return (
-                  <div key={i} className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${avatarCls[i % avatarCls.length]}`}>
-                      {initials}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-medium text-slate-700 truncate">{u.name}</span>
-                        <span className="text-sm font-bold text-slate-800 ml-3 flex-shrink-0">
-                          {u.actionCount} <span className="text-xs font-normal text-slate-400">actions</span>
-                        </span>
+      {/* ── Orders trend + Activity by user ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <Card title="Orders — Last 30 Days">
+          <OrdersTrendLine data={ordersByDay} />
+        </Card>
+
+        {/* Activity by user */}
+        <Card title="Activity by User — This Month" className="lg:col-span-2">
+          {(!data.activityByUser || data.activityByUser.length === 0)
+            ? <p className="text-sm text-slate-300 text-center py-6">No activity recorded this month</p>
+            : (
+              <div className="space-y-3">
+                {data.activityByUser.map((u: any, i: number) => {
+                  const max = data.activityByUser[0]?.actionCount || 1;
+                  const pct = (u.actionCount / max) * 100;
+                  const colors = ['#6c63ff','#8b5cf6','#10b981','#f59e0b','#f43f5e','#3b82f6','#ec4899','#14b8a6'];
+                  const avatarCls = [
+                    'bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
+                    'bg-emerald-100 text-emerald-600','bg-amber-100 text-amber-600',
+                    'bg-pink-100 text-pink-600','bg-blue-100 text-blue-600',
+                    'bg-pink-100 text-pink-600','bg-teal-100 text-teal-600',
+                  ];
+                  const initials = u.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
+                  return (
+                    <div key={i} className="flex items-center gap-3">
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${avatarCls[i % avatarCls.length]}`}>
+                        {initials}
                       </div>
-                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full rounded-full transition-all duration-500"
-                             style={{ width: `${pct}%`, background: colors[i % colors.length] }} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm font-medium text-slate-700 truncate">{u.name}</span>
+                          <span className="text-sm font-bold text-slate-800 ml-3 flex-shrink-0">
+                            {u.actionCount} <span className="text-xs font-normal text-slate-400">actions</span>
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="h-full rounded-full transition-all duration-500"
+                               style={{ width: `${pct}%`, background: colors[i % colors.length] }} />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-      </Card>
+                  );
+                })}
+              </div>
+            )}
+        </Card>
+
+      </div>
     </div>
   );
 };

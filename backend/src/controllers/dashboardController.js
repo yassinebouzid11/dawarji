@@ -155,8 +155,8 @@ const getDashboard = async (req, res, next) => {
     // ══════════════════════════════════════════════════════════════════════════
     const [
       totalRevenue,
-      lastMonthRevenue,
-      thisMonthRevenue,
+      lastMonthCommandeRevenue,
+      thisMonthCommandeRevenue,
       totalExpenses,
       lastMonthExpenses,
       thisMonthExpenses,
@@ -171,23 +171,27 @@ const getDashboard = async (req, res, next) => {
       monthlyData,
       recentCommandes,
       ordersByDay,
-      topProductsRaw,
+      topCommandeProductsRaw,
       activityByUserRaw,
+      thisMonthVentesRevenueRaw,
+      lastMonthVentesRevenueRaw,
+      ventesTopProductsRaw,
+      thisMonthVentesCount,
     ] = await Promise.all([
 
-      // All-time revenue (completed)
+      // All-time revenue (completed commandes)
       prisma.commande.aggregate({
         where: { ...where, status: 'completed' },
         _sum: { totalPrice: true },
       }),
 
-      // Last month revenue
+      // Last month commande revenue
       prisma.commande.aggregate({
         where: { ...where, status: 'completed', date: { gte: startOfLastMonth, lte: endOfLastMonth } },
         _sum: { totalPrice: true },
       }),
 
-      // This month revenue
+      // This month commande revenue
       prisma.commande.aggregate({
         where: { ...where, status: 'completed', date: { gte: startOfMonth } },
         _sum: { totalPrice: true },
@@ -263,7 +267,7 @@ const getDashboard = async (req, res, next) => {
         take: 5,
       }),
 
-      // Monthly revenue + expenses (last 6 months)
+      // Monthly revenue + expenses (last 6 months) — revenue includes ventes
       Promise.all(
         Array.from({ length: 6 }, (_, i) => {
           const d     = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -279,10 +283,14 @@ const getDashboard = async (req, res, next) => {
               where: { ...where, date: { gte: start, lte: end } },
               _sum: { amount: true },
             }),
-          ]).then(([rev, exp]) => ({
+            prisma.vente.aggregate({
+              where: { companyId, date: { gte: start, lte: end } },
+              _sum: { totalPrice: true },
+            }),
+          ]).then(([rev, exp, ven]) => ({
             month   : label,
-            revenue : parseFloat((rev._sum.totalPrice || 0).toFixed(3)),
-            expenses: parseFloat((exp._sum.amount     || 0).toFixed(3)),
+            revenue : parseFloat(((rev._sum.totalPrice || 0) + (ven._sum.totalPrice || 0)).toFixed(3)),
+            expenses: parseFloat((exp._sum.amount || 0).toFixed(3)),
           }));
         })
       ),
@@ -311,13 +319,13 @@ const getDashboard = async (req, res, next) => {
         })
       ),
 
-      // Top 5 products by total quantity sold for this company
+      // Top products from commandes
       prisma.commandeProduit.groupBy({
         by: ['produitId'],
         where: { commande: { companyId } },
         _sum: { quantity: true },
         orderBy: { _sum: { quantity: 'desc' } },
-        take: 5,
+        take: 10,
       }),
 
       // Activity by user this month (action count per user)
@@ -327,6 +335,32 @@ const getDashboard = async (req, res, next) => {
         _count : { id: true },
         orderBy: { _count: { id: 'desc' } },
         take   : 5,
+      }),
+
+      // Ventes revenue this month
+      prisma.vente.aggregate({
+        where: { companyId, date: { gte: startOfMonth } },
+        _sum: { totalPrice: true },
+      }),
+
+      // Ventes revenue last month
+      prisma.vente.aggregate({
+        where: { companyId, date: { gte: startOfLastMonth, lte: endOfLastMonth } },
+        _sum: { totalPrice: true },
+      }),
+
+      // Top products from ventes (take more to allow proper merge)
+      prisma.venteProduit.groupBy({
+        by: ['produitId'],
+        where: { vente: { companyId } },
+        _sum: { quantity: true },
+        orderBy: { _sum: { quantity: 'desc' } },
+        take: 10,
+      }),
+
+      // Ventes count this month
+      prisma.vente.count({
+        where: { companyId, date: { gte: startOfMonth } },
       }),
     ]);
 
@@ -346,13 +380,41 @@ const getDashboard = async (req, res, next) => {
     });
     const transporteurMap = Object.fromEntries(transporteurList.map(u => [u.id, u.name]));
 
-    // Hydrate product names for top products
-    const topProdIds  = topProductsRaw.map(p => p.produitId).filter(Boolean);
-    const topProdList = await prisma.produit.findMany({
-      where: { id: { in: topProdIds } },
-      select: { id: true, productName: true },
-    });
-    const topProdMap = Object.fromEntries(topProdList.map(p => [p.id, p.productName]));
+    // Vente counts per transporteur (for combined chart)
+    const ventesByTransporteur = transporteurIds.length
+      ? await prisma.vente.groupBy({
+          by: ['userId'],
+          where: { companyId, userId: { in: transporteurIds } },
+          _count: { id: true },
+        })
+      : [];
+    const venteTransporteurMap = Object.fromEntries(
+      ventesByTransporteur.map(v => [v.userId, v._count.id])
+    );
+
+    // Merge top products from commandes + ventes
+    const prodQtyMap = {};
+    for (const p of topCommandeProductsRaw) {
+      if (!p.produitId) continue;
+      prodQtyMap[p.produitId] = (prodQtyMap[p.produitId] || 0) + (p._sum.quantity || 0);
+    }
+    for (const p of ventesTopProductsRaw) {
+      if (!p.produitId) continue;
+      prodQtyMap[p.produitId] = (prodQtyMap[p.produitId] || 0) + (p._sum.quantity || 0);
+    }
+    const allMergedProdIds = Object.keys(prodQtyMap).map(Number);
+    const allProdList = allMergedProdIds.length
+      ? await prisma.produit.findMany({
+          where: { id: { in: allMergedProdIds } },
+          select: { id: true, productName: true },
+        })
+      : [];
+    const allProdMap = Object.fromEntries(allProdList.map(p => [p.id, p.productName]));
+
+    const mergedTopProducts = Object.entries(prodQtyMap)
+      .map(([id, qty]) => ({ name: allProdMap[parseInt(id)] ?? '—', quantity: qty }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5);
 
     // Team breakdown
     const teamMap = Object.fromEntries(teamCounts.map(t => [t.role, t._count.id]));
@@ -363,10 +425,13 @@ const getDashboard = async (req, res, next) => {
       return parseFloat((((current - previous) / previous) * 100).toFixed(1));
     };
 
-    const thisMonthRev  = parseFloat((thisMonthRevenue._sum.totalPrice  || 0).toFixed(3));
-    const lastMonthRev  = parseFloat((lastMonthRevenue._sum.totalPrice  || 0).toFixed(3));
-    const thisMonthExp  = parseFloat((thisMonthExpenses._sum.amount     || 0).toFixed(3));
-    const lastMonthExp  = parseFloat((lastMonthExpenses._sum.amount     || 0).toFixed(3));
+    // Combined revenue (commandes + ventes)
+    const thisMonthVentesRev   = parseFloat((thisMonthVentesRevenueRaw._sum.totalPrice || 0).toFixed(3));
+    const lastMonthVentesRev   = parseFloat((lastMonthVentesRevenueRaw._sum.totalPrice || 0).toFixed(3));
+    const thisMonthRev         = parseFloat(((thisMonthCommandeRevenue._sum.totalPrice || 0) + thisMonthVentesRev).toFixed(3));
+    const lastMonthRev         = parseFloat(((lastMonthCommandeRevenue._sum.totalPrice || 0) + lastMonthVentesRev).toFixed(3));
+    const thisMonthExp         = parseFloat((thisMonthExpenses._sum.amount || 0).toFixed(3));
+    const lastMonthExp         = parseFloat((lastMonthExpenses._sum.amount || 0).toFixed(3));
 
     return res.status(200).json({
       role: 'COMPANY_MANAGER',
@@ -383,6 +448,8 @@ const getDashboard = async (req, res, next) => {
         totalClients,
         ordersToday,
         ordersThisMonth,
+        thisMonthVentesCount,
+        thisMonthVentesRevenue: thisMonthVentesRev,
         repartiteurs       : teamMap['REPARTITEUR']  || 0,
         transporteurs      : teamMap['TRANSPORTEUR'] || 0,
         lowStockCount      : lowStockItems.length,
@@ -396,13 +463,12 @@ const getDashboard = async (req, res, next) => {
       topTransporteurs: topTransporteurs.map(t => ({
         name      : transporteurMap[t.transporteurId] ?? '—',
         orderCount: t._count.id,
+        venteCount: venteTransporteurMap[t.transporteurId] || 0,
+        totalCount: t._count.id + (venteTransporteurMap[t.transporteurId] || 0),
       })),
       monthlyChart : monthlyData.reverse(),
       ordersByDay  : ordersByDay.reverse(),
-      topProducts: topProductsRaw.map(p => ({
-        name    : topProdMap[p.produitId] ?? '—',
-        quantity: p._sum.quantity || 0,
-      })),
+      topProducts  : mergedTopProducts,
       recentCommandes: recentCommandes.map(c => ({
         id          : c.id,
         clientName  : c.client?.name       ?? '—',

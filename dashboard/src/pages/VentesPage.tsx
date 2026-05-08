@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { getVentes, createVente, updateVente, deleteVente, getProduits } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../contexts/AuthContext';
@@ -7,124 +7,115 @@ import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 
-// ── Shared styles ─────────────────────────────────────────────────────────────
+// ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
   placeholder:text-slate-400`;
-
+const textareaCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
+  text-sm text-slate-800 outline-none transition resize-none
+  focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
+  placeholder:text-slate-400`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// ── Avatar initials ───────────────────────────────────────────────────────────
-const Avatar = ({ name }: { name: string }) => {
-  const initials = name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
-  const colors = ['bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
-                  'bg-pink-100 text-pink-600','bg-amber-100 text-amber-600',
-                  'bg-emerald-100 text-emerald-600'];
-  const color = colors[name.charCodeAt(0) % colors.length];
+// ── Searchable dropdown ───────────────────────────────────────────────────────
+interface SearchDropdownProps {
+  value: string;
+  onChange: (val: string) => void;
+  options: { id: number; label: string }[];
+  placeholder: string;
+}
+
+const SearchDropdown = ({ value, onChange, options, placeholder }: SearchDropdownProps) => {
+  const [query, setQuery] = useState('');
+  const [open, setOpen]   = useState(false);
+  const ref               = useRef<HTMLDivElement>(null);
+  const selected          = options.find(o => String(o.id) === value);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const filtered = options.filter(o => o.label.toLowerCase().includes(query.toLowerCase()));
+
   return (
-    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${color}`}>
-      {initials}
+    <div className="relative" ref={ref}>
+      <input
+        type="text"
+        className={inputCls}
+        placeholder={placeholder}
+        value={open ? query : (selected?.label ?? '')}
+        onFocus={() => { setQuery(''); setOpen(true); }}
+        onChange={e => { setQuery(e.target.value); setOpen(true); }}
+      />
+      {open && (
+        <div className="absolute top-full left-0 right-0 z-20 mt-1.5 max-h-44 overflow-y-auto
+                        rounded-xl border border-slate-200 bg-white shadow-lg">
+          {filtered.length === 0
+            ? <p className="px-4 py-3 text-sm text-slate-400">No results</p>
+            : filtered.map(o => (
+              <button key={o.id} type="button"
+                      onClick={() => { onChange(String(o.id)); setOpen(false); setQuery(''); }}
+                      className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-indigo-50
+                        ${String(o.id) === value ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-slate-700'}`}>
+                {o.label}
+              </button>
+            ))
+          }
+        </div>
+      )}
     </div>
   );
 };
 
-// ── Currency format ───────────────────────────────────────────────────────────
-const fmt = (n: number) =>
-  n.toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' TND';
+// ── Product line item ─────────────────────────────────────────────────────────
+interface ProduitLine { produitId: number; quantity: number; }
 
-// ── Product row in form ───────────────────────────────────────────────────────
-interface ProduitLine { produitId: number; quantity: number; name: string; unitPrice: number; }
-
-const ProduitSelector = ({
-  lines, produits, onChange,
+const ProduitLineItem = ({
+  item, index, produits, onChange, onRemove,
 }: {
-  lines    : ProduitLine[];
-  produits : any[];
-  onChange : (lines: ProduitLine[]) => void;
+  item: ProduitLine; index: number;
+  produits: any[]; onChange: (i: number, val: ProduitLine) => void; onRemove: (i: number) => void;
 }) => {
-  const addLine = () => {
-    const first = produits[0];
-    if (!first) return;
-    onChange([...lines, { produitId: first.id, quantity: 1, name: first.productName, unitPrice: first.unitPrice }]);
-  };
-
-  const removeLine = (i: number) => onChange(lines.filter((_, idx) => idx !== i));
-
-  const updateLine = (i: number, field: 'produitId' | 'quantity', value: number) => {
-    const updated = lines.map((l, idx) => {
-      if (idx !== i) return l;
-      if (field === 'produitId') {
-        const p = produits.find(p => p.id === value);
-        return { ...l, produitId: value, name: p?.productName ?? '', unitPrice: p?.unitPrice ?? 0 };
-      }
-      return { ...l, quantity: value };
-    });
-    onChange(updated);
-  };
-
-  const total = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const selected = produits.find(p => p.id === item.produitId);
+  const options  = produits.map(p => ({ id: p.id, label: `${p.productName} — ${Number(p.unitPrice).toFixed(3)} DT` }));
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-1.5">
-        <label className={labelCls.replace('mb-1.5', '')}>Products *</label>
-        <button type="button" onClick={addLine}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
-          Add product
-        </button>
+    <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100">
+      <div className="flex-1 min-w-0">
+        <SearchDropdown
+          value={item.produitId ? String(item.produitId) : ''}
+          onChange={val => onChange(index, { ...item, produitId: parseInt(val) })}
+          options={options}
+          placeholder="Search product…"
+        />
       </div>
-      <div className="space-y-2">
-        {lines.map((l, i) => (
-          <div key={i} className="flex items-center gap-2 bg-slate-50 rounded-xl p-2.5">
-            {/* Product select */}
-            <select
-              value={l.produitId}
-              onChange={e => updateLine(i, 'produitId', parseInt(e.target.value))}
-              className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700
-                         outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 min-w-0"
-            >
-              {produits.map(p => (
-                <option key={p.id} value={p.id}>{p.productName} — {fmt(p.unitPrice)}</option>
-              ))}
-            </select>
-            {/* Quantity */}
-            <input
-              type="number" min={1} value={l.quantity}
-              onChange={e => updateLine(i, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
-              className="w-16 px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700
-                         outline-none text-center focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-            />
-            {/* Line total */}
-            <span className="text-xs font-semibold text-slate-700 w-24 text-right flex-shrink-0">
-              {fmt(l.unitPrice * l.quantity)}
-            </span>
-            {/* Remove */}
-            <button type="button" onClick={() => removeLine(i)}
-                    className="text-slate-300 hover:text-red-400 transition-colors flex-shrink-0">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          </div>
-        ))}
-
-        {lines.length === 0 && (
-          <div className="text-center py-4 rounded-xl border-2 border-dashed border-slate-200">
-            <p className="text-xs text-slate-400">No products added yet</p>
-          </div>
-        )}
-
-        {lines.length > 0 && (
-          <div className="flex justify-between items-center pt-1 px-1">
-            <span className="text-xs text-slate-400">{lines.length} product{lines.length !== 1 ? 's' : ''}</span>
-            <span className="text-sm font-bold text-slate-800">Total: {fmt(total)}</span>
-          </div>
-        )}
+      <div className="w-20 flex-shrink-0">
+        <input
+          type="number" min={1}
+          value={item.quantity}
+          onChange={e => onChange(index, { ...item, quantity: parseInt(e.target.value) || 1 })}
+          className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                     text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 text-center"
+          placeholder="Qty"
+        />
       </div>
+      {selected && (
+        <div className="flex-shrink-0 text-xs text-slate-500 pt-3 min-w-[60px] text-right">
+          {(Number(selected.unitPrice) * item.quantity).toFixed(3)} DT
+        </div>
+      )}
+      <button type="button" onClick={() => onRemove(index)}
+              className="flex-shrink-0 p-2 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors mt-0.5">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
     </div>
   );
 };
@@ -133,21 +124,23 @@ const ProduitSelector = ({
 const VentesPage = () => {
   const { user } = useAuth();
 
-  const [page, setPage]     = useState(1);
-  const [limit, setLimit]   = useState(10);
-  const [searchClient, setSearchClient]           = useState('');
-  const [searchUser, setSearchUser] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate]     = useState('');
+  const [page, setPage]         = useState(1);
+  const [limit, setLimit]       = useState(5);
+  const [searchClient, setSearchClient] = useState('');
+  const [searchUser, setSearchUser]     = useState('');
+  const [startDate, setStartDate]       = useState('');
+  const [endDate, setEndDate]           = useState('');
 
-  const [modalOpen, setModalOpen]     = useState(false);
-  const [editingVente, setEditing]    = useState<any>(null);
-  const [formLoading, setFormLoading] = useState(false);
+  const [modalOpen, setModalOpen]         = useState(false);
+  const [detailsOpen, setDetailsOpen]     = useState(false);
+  const [editingVente, setEditing]        = useState<any>(null);
+  const [detailsVente, setDetailsVente]   = useState<any>(null);
+  const [formLoading, setFormLoading]     = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
-  const [toast, setToast]             = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
   const emptyForm = { clientName: '', clientAddress: '', description: '', date: '' };
-  const [formData, setFormData] = useState(emptyForm);
+  const [formData, setFormData]       = useState(emptyForm);
   const [produitLines, setProduitLines] = useState<ProduitLine[]>([]);
 
   const { data, loading, error, refetch } = useFetch(
@@ -155,13 +148,11 @@ const VentesPage = () => {
     [page, limit, searchClient, searchUser, startDate, endDate]
   );
 
-  // Fetch all products for the selector
-  const { data: produitsData } = useFetch(() => getProduits(1, 100), []);
+  const { data: produitsData } = useFetch(() => getProduits(1, 10000), []);
   const allProduits = produitsData?.produits ?? [];
 
   const ventes     = data?.ventes     ?? [];
   const pagination = data?.pagination ?? { page: 1, pages: 1, total: 0 };
-
   const hasFilters = searchClient || searchUser || startDate || endDate;
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
@@ -169,15 +160,27 @@ const VentesPage = () => {
     setTimeout(() => setToast(null), 3000);
   };
 
+  const totalPrice = produitLines.reduce((sum, item) => {
+    const p = allProduits.find((p: any) => p.id === item.produitId);
+    return sum + (p ? Number(p.unitPrice) * item.quantity : 0);
+  }, 0);
+
+  const updateProduitLine = (i: number, val: ProduitLine) => {
+    const next = [...produitLines];
+    next[i] = val;
+    setProduitLines(next);
+  };
+
+  const removeProduitLine = (i: number) =>
+    setProduitLines(produitLines.filter((_, idx) => idx !== i));
+
+  const addProduitLine = () =>
+    setProduitLines([...produitLines, { produitId: 0, quantity: 1 }]);
+
   const openAdd = () => {
     setEditing(null);
     setFormData(emptyForm);
-    setProduitLines(allProduits.length ? [{
-      produitId: allProduits[0].id,
-      quantity : 1,
-      name     : allProduits[0].productName,
-      unitPrice: allProduits[0].unitPrice,
-    }] : []);
+    setProduitLines([]);
     setModalOpen(true);
   };
 
@@ -193,8 +196,6 @@ const VentesPage = () => {
       (vente.venteProduits ?? []).map((vp: any) => ({
         produitId: vp.produitId,
         quantity : vp.quantity,
-        name     : vp.produit?.productName ?? '',
-        unitPrice: vp.unitPrice,
       }))
     );
     setModalOpen(true);
@@ -203,6 +204,7 @@ const VentesPage = () => {
   const handleSubmit = async () => {
     if (!formData.clientName.trim()) return showToast('Client name is required', 'error');
     if (!produitLines.length) return showToast('Add at least one product', 'error');
+    if (produitLines.some(p => !p.produitId)) return showToast('All product lines must have a product selected', 'error');
 
     setFormLoading(true);
     try {
@@ -264,120 +266,112 @@ const VentesPage = () => {
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white
                            hover:opacity-90 active:scale-[0.98] transition-all self-start sm:self-auto"
                 style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.3)' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
           New Vente
         </button>
       </div>
 
-      {/* ── Filters ── */}
-      <div className="flex flex-wrap gap-3 mb-5">
-        {/* Client search */}
-        <div className="relative">
-          <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width="14" height="14"
-               viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-          </svg>
-          <input type="text" placeholder="Search client…" value={searchClient}
-                 onChange={e => { setSearchClient(e.target.value); setPage(1); }}
-                 className="pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
-                            text-slate-700 placeholder:text-slate-400 outline-none transition
-                            focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 w-44" />
-        </div>
-
-        {/* User search — hidden for TRANSPORTEUR role */}
-        {isManager && (
-          <div className="relative">
-            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" width="14" height="14"
-                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-            </svg>
-            <input type="text" placeholder="Search user…" value={searchUser}
-                   onChange={e => { setSearchUser(e.target.value); setPage(1); }}
-                   className="pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
-                              text-slate-700 placeholder:text-slate-400 outline-none transition
-                              focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 w-48" />
-          </div>
-        )}
-
-        {/* Date range */}
-        <input type="date" value={startDate}
-               onChange={e => { setStartDate(e.target.value); setPage(1); }}
-               className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700
-                          outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
-        <input type="date" value={endDate}
-               onChange={e => { setEndDate(e.target.value); setPage(1); }}
-               className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700
-                          outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
-
-        {hasFilters && (
-          <button onClick={() => { setSearchClient(''); setSearchUser(''); setStartDate(''); setEndDate(''); setPage(1); }}
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200
-                             text-sm text-slate-500 hover:bg-slate-50 transition-colors">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-            Clear
-          </button>
-        )}
-      </div>
-
-      {/* ── Error ── */}
       {error && (
         <div className="mb-5 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600">{error}</div>
       )}
+
+      {/* ── Filters ── */}
+      <div className="flex flex-col gap-3 mb-5 overflow-hidden">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 z-10" width="15" height="15"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input type="text" placeholder="Filter by client…" value={searchClient}
+                   onChange={e => { setSearchClient(e.target.value); setPage(1); }}
+                   className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                              text-slate-700 placeholder:text-slate-400 outline-none transition
+                              focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          </div>
+          {isManager && (
+            <div className="relative flex-1">
+              <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 z-10" width="15" height="15"
+                   viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+              </svg>
+              <input type="text" placeholder="Filter by user…" value={searchUser}
+                     onChange={e => { setSearchUser(e.target.value); setPage(1); }}
+                     className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                                text-slate-700 placeholder:text-slate-400 outline-none transition
+                                focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 pr-1">
+          <input type="date" value={startDate}
+                 onChange={e => { setStartDate(e.target.value); setPage(1); }}
+                 className="min-w-0 flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                            text-slate-600 outline-none transition cursor-pointer
+                            focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          <span className="text-slate-300 flex-shrink-0">→</span>
+          <input type="date" value={endDate}
+                 onChange={e => { setEndDate(e.target.value); setPage(1); }}
+                 className="min-w-0 flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
+                            text-slate-600 outline-none transition cursor-pointer
+                            focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          {hasFilters && (
+            <button onClick={() => { setSearchClient(''); setSearchUser(''); setStartDate(''); setEndDate(''); setPage(1); }}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200
+                               text-sm text-slate-500 hover:bg-slate-50 transition-colors">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* ── Table ── */}
       <Table
         data={ventes}
         loading={loading}
+        onDetails={(v) => { setDetailsVente(v); setDetailsOpen(true); }}
         onEdit={openEdit}
         onDelete={(id) => setDeleteConfirm(ventes.find((v: any) => v.id === id))}
         columns={[
           {
             key: 'clientName', label: 'Client',
             render: (v: any) => (
-              <div className="flex items-center gap-3">
-                <Avatar name={v.clientName} />
-                <div>
-                  <p className="font-medium text-slate-800 text-sm">{v.clientName}</p>
-                  {v.clientAddress && <p className="text-xs text-slate-400">{v.clientAddress}</p>}
-                </div>
+              <div>
+                <p className="font-medium text-slate-800 text-sm">{v.clientName}</p>
+                <p className="text-xs text-slate-400">{v.user?.name ?? '—'}</p>
               </div>
             ),
           },
           {
-            key: 'user', label: 'User',
+            key: 'totalPrice', label: 'Total', mobileLabel: 'Total',
             render: (v: any) => (
-              <span className="text-sm text-slate-600">{v.user?.name ?? '—'}</span>
+              <span className="text-sm font-semibold text-slate-700">
+                {Number(v.totalPrice ?? 0).toFixed(3)}
+                <span className="text-xs font-normal text-slate-400 ml-1">DT</span>
+              </span>
             ),
           },
           {
-            key: 'venteProduits', label: 'Products',
+            key: 'venteProduits', label: 'Items', mobileLabel: 'Items',
+            hiddenOnMobile: true,
             render: (v: any) => (
-              <div className="flex flex-wrap gap-1">
-                {(v.venteProduits ?? []).slice(0, 3).map((vp: any, i: number) => (
-                  <span key={i} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 whitespace-nowrap">
-                    {vp.produit?.productName ?? '—'} ×{vp.quantity}
-                  </span>
-                ))}
-                {(v.venteProduits ?? []).length > 3 && (
-                  <span className="text-[10px] text-slate-400">+{v.venteProduits.length - 3} more</span>
-                )}
-              </div>
+              <span className="text-xs text-slate-500">
+                {v.venteProduits?.length ?? 0} product{v.venteProduits?.length !== 1 ? 's' : ''}
+              </span>
             ),
           },
           {
-            key: 'totalPrice', label: 'Total',
+            key: 'date', label: 'Date', mobileLabel: 'Date',
+            hiddenOnMobile: true,
             render: (v: any) => (
-              <span className="text-sm font-semibold text-slate-800 whitespace-nowrap">{fmt(v.totalPrice ?? 0)}</span>
-            ),
-          },
-          {
-            key: 'date', label: 'Date',
-            render: (v: any) => (
-              <span className="text-xs text-slate-400 whitespace-nowrap">{v.date ?? '—'}</span>
+              <span className="text-xs text-slate-400">{v.date ?? '—'}</span>
             ),
           },
         ]}
@@ -389,6 +383,62 @@ const VentesPage = () => {
         total={pagination.total} limit={limit}
         onChange={setPage} onLimitChange={(l) => { setLimit(l); setPage(1); }}
       />
+
+      {/* ── Details Modal ── */}
+      <Modal open={detailsOpen} title="Vente Details"
+             onClose={() => setDetailsOpen(false)} hideFooter>
+        {detailsVente && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { label: 'Client',  value: detailsVente.clientName },
+                { label: 'User',    value: detailsVente.user?.name },
+                { label: 'Date',    value: detailsVente.date },
+                { label: 'Address', value: detailsVente.clientAddress },
+              ].map(({ label, value }) => (
+                <div key={label} className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{label}</p>
+                  <div className="text-sm font-medium text-slate-800">{value ?? '—'}</div>
+                </div>
+              ))}
+            </div>
+            {detailsVente.description && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+                <p className="text-sm text-slate-700">{detailsVente.description}</p>
+              </div>
+            )}
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Products</p>
+              <div className="space-y-2">
+                {detailsVente.venteProduits?.length > 0
+                  ? detailsVente.venteProduits.map((item: any) => (
+                    <div key={item.id} className="flex items-center justify-between px-3 py-2.5
+                                                  rounded-xl border border-slate-100 bg-slate-50">
+                      <div>
+                        <p className="text-sm font-medium text-slate-800">{item.produit?.productName ?? '—'}</p>
+                        <p className="text-xs text-slate-400">
+                          {Number(item.unitPrice ?? 0).toFixed(3)} DT × {item.quantity}
+                        </p>
+                      </div>
+                      <span className="text-sm font-semibold text-slate-700">
+                        {(Number(item.unitPrice ?? 0) * item.quantity).toFixed(3)} DT
+                      </span>
+                    </div>
+                  ))
+                  : <p className="text-sm text-slate-400 text-center py-4">No products</p>
+                }
+              </div>
+            </div>
+            <div className="flex items-center justify-between px-4 py-3 rounded-xl border border-indigo-100 bg-indigo-50">
+              <span className="text-sm font-semibold text-indigo-700">Total</span>
+              <span className="text-base font-bold text-indigo-700">
+                {Number(detailsVente.totalPrice ?? 0).toFixed(3)} DT
+              </span>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* ── Add / Edit Modal ── */}
       <Modal open={modalOpen} title={editingVente ? 'Edit Vente' : 'New Vente'}
@@ -406,15 +456,45 @@ const VentesPage = () => {
           <label className={labelCls}>Date</label>
           <input type="date" className={inputCls} {...field('date')} />
         </div>
+
+        {/* Products */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className={`${labelCls} mb-0`}>Products *</label>
+            {produitLines.length > 0 && (
+              <span className="text-xs font-semibold text-indigo-600">
+                Total: {totalPrice.toFixed(3)} DT
+              </span>
+            )}
+          </div>
+          <div className="space-y-2 mb-2">
+            {produitLines.map((item, i) => (
+              <ProduitLineItem
+                key={i} item={item} index={i}
+                produits={allProduits}
+                onChange={updateProduitLine}
+                onRemove={removeProduitLine}
+              />
+            ))}
+          </div>
+          <button type="button" onClick={addProduitLine}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-dashed
+                             border-indigo-300 text-indigo-600 text-xs font-medium w-full justify-center
+                             hover:bg-indigo-50 transition-colors">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Add Product
+          </button>
+        </div>
+
         <div>
           <label className={labelCls}>Description</label>
-          <input type="text" className={inputCls} placeholder="Optional note" {...field('description')} />
+          <textarea className={textareaCls} rows={2} placeholder="Optional notes…"
+                    value={formData.description}
+                    onChange={e => setFormData({ ...formData, description: e.target.value })} />
         </div>
-        <ProduitSelector
-          lines={produitLines}
-          produits={allProduits}
-          onChange={setProduitLines}
-        />
       </Modal>
 
       {/* ── Delete confirm Modal ── */}
@@ -423,7 +503,8 @@ const VentesPage = () => {
              submitLabel="Delete">
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
+                 strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
               <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
