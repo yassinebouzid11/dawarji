@@ -10,7 +10,12 @@ const getProduits = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN') where.companyId = req.user.companyId;
     if (name) where.productName = { contains: name };
 
-    const produits = await prisma.produit.findMany({ where, skip: parseInt(skip), take: parseInt(limit) });
+    const produits = await prisma.produit.findMany({
+      where,
+      skip   : parseInt(skip),
+      take   : parseInt(limit),
+      orderBy: { createdAt: 'desc' },
+    });
     const total    = await prisma.produit.count({ where });
 
     res.status(200).json({

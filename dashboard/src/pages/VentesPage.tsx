@@ -6,6 +6,7 @@ import Table from '../components/Table';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import { diff } from '../utils/diff';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -141,7 +142,9 @@ const VentesPage = () => {
 
   const emptyForm = { clientName: '', clientAddress: '', description: '' };
   const [formData, setFormData]       = useState(emptyForm);
+  const originalFormData              = useRef(emptyForm);
   const [produitLines, setProduitLines] = useState<ProduitLine[]>([]);
+  const originalProduitLines          = useRef<ProduitLine[]>([]);
 
   const { data, loading, error, refetch } = useFetch(
     () => getVentes(page, limit, searchClient || undefined, searchUser || undefined, startDate || undefined, endDate || undefined),
@@ -180,23 +183,27 @@ const VentesPage = () => {
   const openAdd = () => {
     setEditing(null);
     setFormData(emptyForm);
+    originalFormData.current = emptyForm;
     setProduitLines([]);
+    originalProduitLines.current = [];
     setModalOpen(true);
   };
 
   const openEdit = (vente: any) => {
     setEditing(vente);
-    setFormData({
+    const data = {
       clientName   : vente.clientName ?? '',
       clientAddress: vente.clientAddress ?? '',
       description  : vente.description ?? '',
-    });
-    setProduitLines(
-      (vente.venteProduits ?? []).map((vp: any) => ({
-        produitId: vp.produitId,
-        quantity : vp.quantity,
-      }))
-    );
+    };
+    setFormData(data);
+    originalFormData.current = data;
+    const lines = (vente.venteProduits ?? []).map((vp: any) => ({
+      produitId: vp.produitId,
+      quantity : vp.quantity,
+    }));
+    setProduitLines(lines);
+    originalProduitLines.current = lines;
     setModalOpen(true);
   };
 
@@ -207,21 +214,29 @@ const VentesPage = () => {
 
     setFormLoading(true);
     try {
-      const payload = {
-        ...formData,
-        produits: produitLines.map(l => ({ produitId: l.produitId, quantity: l.quantity })),
-      };
+      const currentProduits = produitLines.map(l => ({ produitId: l.produitId, quantity: l.quantity }));
+
       if (editingVente) {
-        await updateVente(editingVente.id, payload);
+        const changes: any = diff(originalFormData.current, formData);
+        // Only include `produits` if the line items actually changed.
+        if (JSON.stringify(currentProduits) !== JSON.stringify(originalProduitLines.current)) {
+          changes.produits = currentProduits;
+        }
+        if (Object.keys(changes).length === 0) {
+          showToast('No changes to save');
+          setModalOpen(false);
+          return;
+        }
+        await updateVente(editingVente.id, changes);
         showToast('Vente updated successfully');
       } else {
-        await createVente(payload);
+        await createVente({ ...formData, produits: currentProduits });
         showToast('Vente created successfully');
       }
       refetch();
       setModalOpen(false);
-    } catch {
-      showToast('Failed to save vente', 'error');
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to save vente', 'error');
     } finally {
       setFormLoading(false);
     }
@@ -256,7 +271,7 @@ const VentesPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Ventes</h1>
+          <h1 className="text-xl font-bold text-slate-800">Direct Sales</h1>
           <p className="text-sm text-slate-400 mt-0.5">
             {pagination.total ?? 0} vente{(pagination.total ?? 0) !== 1 ? 's' : ''} total
           </p>

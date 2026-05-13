@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { getDepenses, createDepense, updateDepense, deleteDepense } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import { diff } from '../utils/diff';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -32,9 +33,9 @@ const DepensesPage = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
   const [toast, setToast]             = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const [formData, setFormData] = useState({
-    description: '', localisation: '', amount: '',
-  });
+  const emptyForm = { description: '', localisation: '', amount: '' };
+  const [formData, setFormData] = useState(emptyForm);
+  const originalFormData = useRef(emptyForm);
 
   const { data, loading, error, refetch } = useFetch(
     () => getDepenses(page, limit, startDate || undefined, endDate || undefined, search || undefined),
@@ -57,29 +58,44 @@ const DepensesPage = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setFormData({ description: '', localisation: '', amount: '' });
+    setFormData(emptyForm);
+    originalFormData.current = emptyForm;
     setModalOpen(true);
   };
 
   const openEdit = (d: any) => {
     setEditing(d);
-    setFormData({
+    const data = {
       description : d.description  || '',
       localisation: d.localisation || '',
       amount      : String(d.amount ?? ''),
-    });
+    };
+    setFormData(data);
+    originalFormData.current = data;
     setModalOpen(true);
   };
 
   const handleSubmit = async () => {
     setFormLoading(true);
     try {
-      const payload = { ...formData, amount: parseFloat(formData.amount) || 0 };
       if (editingDepense) {
-        await updateDepense(editingDepense.id, payload);
+        // Compute diff against original. amount needs special handling — compare
+        // by numeric value, not string, so "10" vs "10.0" doesn't count as a change.
+        const changes: any = diff(originalFormData.current, formData);
+        if ('amount' in changes) {
+          const parsed = parseFloat(formData.amount);
+          if (!isNaN(parsed)) changes.amount = parsed;
+          else delete changes.amount;
+        }
+        if (Object.keys(changes).length === 0) {
+          showToast('No changes to save');
+          setModalOpen(false);
+          return;
+        }
+        await updateDepense(editingDepense.id, changes);
         showToast('Expense updated successfully');
       } else {
-        await createDepense(payload);
+        await createDepense({ ...formData, amount: parseFloat(formData.amount) || 0 });
         showToast('Expense added successfully');
       }
       refetch();

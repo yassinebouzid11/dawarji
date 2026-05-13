@@ -8,6 +8,7 @@ import Table from '../components/Table';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import { diff } from '../utils/diff';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -158,11 +159,13 @@ const CommandesPage = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
   const [toast, setToast]             = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const [formData, setFormData] = useState({
+  const emptyForm = {
     clientId: '', transporteurId: '',
     produits: [] as ProduitLine[],
     description: '', status: 'pending',
-  });
+  };
+  const [formData, setFormData] = useState(emptyForm);
+  const originalFormData = useRef(emptyForm);
 
   // Data fetches
   const { data: commandesData, loading, error, refetch } = useFetch(
@@ -193,19 +196,22 @@ const CommandesPage = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setFormData({ clientId: '', transporteurId: '', produits: [], description: '', status: 'pending' });
+    setFormData(emptyForm);
+    originalFormData.current = emptyForm;
     setModalOpen(true);
   };
 
   const openEdit = (c: any) => {
     setEditing(c);
-    setFormData({
+    const data = {
       clientId      : String(c.clientId),
       transporteurId: String(c.transporteurId),
       produits      : c.commandeProduits?.map((cp: any) => ({ produitId: cp.produitId, quantity: cp.quantity })) || [],
       description   : c.description || '',
       status        : c.status,
-    });
+    };
+    setFormData(data);
+    originalFormData.current = data;
     setModalOpen(true);
   };
 
@@ -238,18 +244,27 @@ const CommandesPage = () => {
     }
     setFormLoading(true);
     try {
-      const payload = {
-        clientId      : parseInt(formData.clientId),
-        transporteurId: parseInt(formData.transporteurId),
-        produits      : formData.produits,
-        description   : formData.description,
-        status        : formData.status,
-      };
       if (editingCommande) {
-        await updateCommande(editingCommande.id, payload);
+        // diff against original. clientId / transporteurId need to be sent as
+        // numbers when included (backend expects parseInt'd values).
+        const changes: any = diff(originalFormData.current, formData);
+        if ('clientId'      in changes) changes.clientId      = parseInt(changes.clientId);
+        if ('transporteurId' in changes) changes.transporteurId = parseInt(changes.transporteurId);
+        if (Object.keys(changes).length === 0) {
+          showToast('No changes to save');
+          setModalOpen(false);
+          return;
+        }
+        await updateCommande(editingCommande.id, changes);
         showToast('Order updated successfully');
       } else {
-        await createCommande(payload);
+        await createCommande({
+          clientId      : parseInt(formData.clientId),
+          transporteurId: parseInt(formData.transporteurId),
+          produits      : formData.produits,
+          description   : formData.description,
+          status        : formData.status,
+        });
         showToast('Order created successfully');
       }
       refetch();

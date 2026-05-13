@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, ActivityIndicator,
+  TouchableOpacity, Linking, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -88,6 +89,21 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
           {commande.client?.phone ? <Row icon="call-outline" label={commande.client.phone} /> : null}
           {commande.client?.address ? <Row icon="location-outline" label={commande.client.address} /> : null}
           {commande.client?.email ? <Row icon="mail-outline" label={commande.client.email} /> : null}
+
+          {commande.client?.latitude != null && commande.client?.longitude != null ? (
+            <TouchableOpacity
+              style={styles.navigateBtn}
+              activeOpacity={0.85}
+              onPress={() => openNavigation(
+                commande.client!.latitude!,
+                commande.client!.longitude!,
+                commande.client!.name,
+              )}
+            >
+              <Ionicons name="navigate" size={16} color="#fff" />
+              <Text style={styles.navigateText}>Navigate to client</Text>
+            </TouchableOpacity>
+          ) : null}
         </Card>
 
         {/* Products */}
@@ -176,6 +192,22 @@ const Row = ({ icon, label }: { icon: any; label: string }) => (
   </View>
 );
 
+// Opens the device's preferred map app with driving directions to (lat, lng).
+// Uses Apple Maps on iOS and Google Maps on Android — both via standard URL schemes,
+// which the OS routes to whatever map app the user has installed.
+const openNavigation = (lat: number, lng: number, label?: string) => {
+  const enc = encodeURIComponent(label || 'Client');
+  const url = Platform.select({
+    ios    : `maps://?daddr=${lat},${lng}&q=${enc}`,
+    android: `geo:${lat},${lng}?q=${lat},${lng}(${enc})`,
+  }) || `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+
+  Linking.openURL(url).catch(() => {
+    // Fallback to a universal web URL if the device has no map app handler.
+    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`);
+  });
+};
+
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },
   center: { alignItems: 'center', justifyContent: 'center' },
@@ -194,6 +226,13 @@ const styles = StyleSheet.create({
 
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   rowText: { flex: 1, fontSize: 14, color: colors.slate700 },
+
+  navigateBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, marginTop: 10, paddingVertical: 10,
+    borderRadius: 12, backgroundColor: colors.primary,
+  },
+  navigateText: { color: '#fff', fontWeight: '700', fontSize: 13 },
 
   itemRow: {
     flexDirection: 'row', alignItems: 'center',

@@ -19,8 +19,9 @@ const getDepenses = async (req, res, next) => {
 
     const depenses = await prisma.depense.findMany({
       where,
-      skip: parseInt(skip),
-      take: parseInt(limit),
+      skip   : parseInt(skip),
+      take   : parseInt(limit),
+      orderBy: { createdAt: 'desc' },
       include: { user: { select: { id: true, name: true, email: true } } },
     });
     const total = await prisma.depense.count({ where });

@@ -7,6 +7,7 @@ const getCompanies = async (req, res) => {
       return res.status(403).json({ error: 'Access denied. Only SUPER_ADMIN can view all companies.' });
 
     const companies = await prisma.company.findMany({
+      orderBy: { createdAt: 'desc' },
       include: {
         users: { select: { id: true, name: true, email: true, role: true } },
         _count: { select: { users: true, clients: true, commandes: true, ventes: true, depenses: true, produits: true } },

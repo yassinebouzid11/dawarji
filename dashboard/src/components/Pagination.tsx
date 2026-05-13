@@ -29,7 +29,7 @@ const Pagination = ({
       {/* Left: count + per-page */}
       <div className="flex items-center gap-3 text-sm text-slate-400">
         <div className="flex items-center gap-1.5">
-          <span className="text-xs">Per page:</span>
+          <span className="text-xs">each page:</span>
           <select
             value={limit}
             onChange={e => { onLimitChange(Number(e.target.value)); onChange(1); }}
@@ -39,7 +39,7 @@ const Pagination = ({
             {limitOptions.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
-        <span>{`Trouvée ${total} resultats`}</span>
+        <span>{`found ${total} results`}</span>
       </div>
 
       {/* Right: page buttons */}

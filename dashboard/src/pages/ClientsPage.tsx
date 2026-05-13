@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getClients, createClient, updateClient, deleteClient } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import MapPicker from '../components/MapPicker';
+import { diff } from '../utils/diff';
 
 // ── Shared field style ────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -37,7 +39,19 @@ const ClientsPage = () => {
   const [editingClient, setEditing] = useState<any>(null);
   const [formLoading, setFormLoading] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
-  const [formData, setFormData]     = useState({ name: '', email: '', phone: '', address: '' });
+  type FormData = {
+    name: string; email: string; phone: string; address: string;
+    latitude: number | null; longitude: number | null;
+  };
+  const emptyForm: FormData = { name: '', email: '', phone: '', address: '', latitude: null, longitude: null };
+  const [formData, setFormData]     = useState<FormData>(emptyForm);
+  // Snapshot of the data when the edit modal opened — used to compute the
+  // diff so we only PUT the fields the user actually changed.
+  const originalFormData            = useRef<FormData>(emptyForm);
+  const [geocoding, setGeocoding]   = useState(false);
+  // Track the address the lat/lng was last derived from, so we don't re-geocode
+  // when the user opens an existing client whose address hasn't changed.
+  const lastGeocodedAddress         = useRef<string>('');
   const [toast, setToast]           = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
   const { data, loading, error, refetch } = useFetch(
@@ -55,21 +69,72 @@ const ClientsPage = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setFormData({ name: '', email: '', phone: '', address: '' });
+    setFormData(emptyForm);
+    originalFormData.current = emptyForm;
+    lastGeocodedAddress.current = '';
     setModalOpen(true);
   };
 
   const openEdit = (client: any) => {
     setEditing(client);
-    setFormData({ name: client.name, email: client.email || '', phone: client.phone || '', address: client.address || '' });
+    const data: FormData = {
+      name     : client.name,
+      email    : client.email   || '',
+      phone    : client.phone   || '',
+      address  : client.address || '',
+      latitude : client.latitude  ?? null,
+      longitude: client.longitude ?? null,
+    };
+    setFormData(data);
+    originalFormData.current = data;
+    // Treat the saved address as already geocoded so we don't overwrite the user's
+    // possibly hand-tuned pin just because they opened the modal.
+    lastGeocodedAddress.current = client.address || '';
     setModalOpen(true);
   };
+
+  // Auto-geocode whenever the address changes. Debounced 700ms so we don't
+  // hammer Nominatim on every keystroke. Pin is overwritten only if the address
+  // differs from the one we last resolved.
+  useEffect(() => {
+    if (!modalOpen) return;
+    const addr = formData.address.trim();
+    if (!addr || addr === lastGeocodedAddress.current) return;
+
+    const t = setTimeout(async () => {
+      setGeocoding(true);
+      try {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(addr)}`,
+          { headers: { 'Accept-Language': 'fr,en' } },
+        );
+        if (r.ok) {
+          const arr = await r.json();
+          if (arr.length > 0) {
+            const lat = parseFloat(arr[0].lat);
+            const lng = parseFloat(arr[0].lon);
+            setFormData(prev => ({ ...prev, latitude: lat, longitude: lng }));
+            lastGeocodedAddress.current = addr;
+          }
+        }
+      } catch { /* network errors are non-fatal */ }
+      finally { setGeocoding(false); }
+    }, 700);
+
+    return () => clearTimeout(t);
+  }, [formData.address, modalOpen]);
 
   const handleSubmit = async () => {
     setFormLoading(true);
     try {
       if (editingClient) {
-        await updateClient(editingClient.id, formData);
+        const changes = diff(originalFormData.current, formData);
+        if (Object.keys(changes).length === 0) {
+          showToast('No changes to save');
+          setModalOpen(false);
+          return;
+        }
+        await updateClient(editingClient.id, changes);
         showToast('Client updated successfully');
       } else {
         await createClient(formData);
@@ -77,8 +142,8 @@ const ClientsPage = () => {
       }
       refetch();
       setModalOpen(false);
-    } catch {
-      showToast('Failed to save client', 'error');
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Failed to save client', 'error');
     } finally {
       setFormLoading(false);
     }
@@ -98,7 +163,9 @@ const ClientsPage = () => {
     }
   };
 
-  const field = (key: keyof typeof formData) => ({
+  // String-only fields (name/email/phone/address) — lat/lng are bound via the map picker.
+  type StringKey = 'name' | 'email' | 'phone' | 'address';
+  const field = (key: StringKey) => ({
     value: formData[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, [key]: e.target.value }),
   });
@@ -232,6 +299,57 @@ const ClientsPage = () => {
         <div>
           <label className={labelCls}>Address</label>
           <input type="text" className={inputCls} placeholder="City, Region" {...field('address')} />
+        </div>
+
+        {/* Map picker — only show if we have something to anchor on, or after the user types an address */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className={`${labelCls} mb-0`}>Pin location on map</label>
+            <div className="flex items-center gap-2">
+              {geocoding && (
+                <span className="flex items-center gap-1 text-[11px] font-medium text-indigo-500">
+                  <svg className="animate-spin" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                    <path d="M21 12a9 9 0 11-6.219-8.56"/>
+                  </svg>
+                  Resolving address…
+                </span>
+              )}
+              {formData.latitude != null && formData.longitude != null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormData(prev => ({ ...prev, latitude: null, longitude: null }));
+                    // Stop the useEffect from re-geocoding the same address back in.
+                    lastGeocodedAddress.current = formData.address;
+                  }}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-red-500
+                             hover:text-red-600 hover:underline transition-colors"
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                  Remove pin
+                </button>
+              )}
+            </div>
+          </div>
+          <MapPicker
+            lat={formData.latitude}
+            lng={formData.longitude}
+            onChange={(lat, lng) => setFormData(prev => ({ ...prev, latitude: lat, longitude: lng }))}
+          />
+          <p className="text-[11px] text-slate-400 mt-1.5">
+            {formData.latitude != null && formData.longitude != null ? (
+              <>
+                <span className="font-mono text-slate-500">
+                  {formData.latitude.toFixed(5)}, {formData.longitude.toFixed(5)}
+                </span>
+                <span className="ml-2">— click or drag the pin to fine-tune.</span>
+              </>
+            ) : (
+              <>Type an address above to auto-locate, or click on the map to drop a pin.</>
+            )}
+          </p>
         </div>
       </Modal>
 

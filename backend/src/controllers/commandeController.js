@@ -19,8 +19,9 @@ const getCommandes = async (req, res, next) => {
 
     const commandes = await prisma.commande.findMany({
       where,
-      skip: parseInt(skip),
-      take: parseInt(limit),
+      skip   : parseInt(skip),
+      take   : parseInt(limit),
+      orderBy: { createdAt: 'desc' },
       include: {
         client      : true,
         transporteur: { select: { id: true, name: true, email: true } },

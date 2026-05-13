@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { getProduits, createProduit, updateProduit, deleteProduit } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import Table from '../components/Table';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import { diff } from '../utils/diff';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -36,9 +37,9 @@ const ProduitsPage = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
   const [toast, setToast]             = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const [formData, setFormData] = useState({
-    productName: '', quantity: '', unitPrice: '', description: '',
-  });
+  const emptyForm = { productName: '', quantity: '', unitPrice: '', description: '' };
+  const [formData, setFormData] = useState(emptyForm);
+  const originalFormData = useRef(emptyForm);
 
   const { data, loading, error, refetch } = useFetch(
     () => getProduits(page, limit, search || undefined),
@@ -55,34 +56,44 @@ const ProduitsPage = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setFormData({ productName: '', quantity: '', unitPrice: '', description: '' });
+    setFormData(emptyForm);
+    originalFormData.current = emptyForm;
     setModalOpen(true);
   };
 
   const openEdit = (p: any) => {
     setEditing(p);
-    setFormData({
+    const data = {
       productName: p.productName || '',
       quantity   : String(p.quantity ?? ''),
       unitPrice  : String(p.unitPrice ?? ''),
       description: p.description || '',
-    });
+    };
+    setFormData(data);
+    originalFormData.current = data;
     setModalOpen(true);
   };
 
   const handleSubmit = async () => {
     setFormLoading(true);
     try {
-      const payload = {
-        ...formData,
-        quantity : parseInt(formData.quantity, 10)   || 0,
-        unitPrice: parseFloat(formData.unitPrice)    || 0,
-      };
       if (editingProduit) {
-        await updateProduit(editingProduit.id, payload);
+        const changes: any = diff(originalFormData.current, formData);
+        if ('quantity'  in changes) changes.quantity  = parseInt(formData.quantity, 10) || 0;
+        if ('unitPrice' in changes) changes.unitPrice = parseFloat(formData.unitPrice)  || 0;
+        if (Object.keys(changes).length === 0) {
+          showToast('No changes to save');
+          setModalOpen(false);
+          return;
+        }
+        await updateProduit(editingProduit.id, changes);
         showToast('Product updated successfully');
       } else {
-        await createProduit(payload);
+        await createProduit({
+          ...formData,
+          quantity : parseInt(formData.quantity, 10) || 0,
+          unitPrice: parseFloat(formData.unitPrice)  || 0,
+        });
         showToast('Product added successfully');
       }
       refetch();

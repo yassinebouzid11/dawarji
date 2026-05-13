@@ -10,7 +10,12 @@ const getClients = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN') where.companyId = req.user.companyId;
     if (name) where.name = { contains: name };
 
-    const clients = await prisma.client.findMany({ where, skip: parseInt(skip), take: parseInt(limit) });
+    const clients = await prisma.client.findMany({
+      where,
+      skip   : parseInt(skip),
+      take   : parseInt(limit),
+      orderBy: { createdAt: 'desc' },
+    });
     const total   = await prisma.client.count({ where });
 
     res.status(200).json({

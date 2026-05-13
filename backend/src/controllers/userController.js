@@ -17,7 +17,8 @@ const getUsers = async (req, res, next) => {
 
     const users = await prisma.user.findMany({
       where,
-      select: { id: true, email: true, name: true, role: true, companyId: true, createdAt: true, company: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+      select : { id: true, email: true, name: true, role: true, companyId: true, createdAt: true, company: { select: { name: true } } },
     });
 
     res.status(200).json({ users });

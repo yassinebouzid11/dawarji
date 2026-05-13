@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getUsers, createUser, updateUser, deleteUser, getCompanies } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../contexts/AuthContext';
@@ -6,6 +6,7 @@ import Table from '../components/Table';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import { diff } from '../utils/diff';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -75,9 +76,9 @@ const UsersPage = () => {
   const allowedRoles = user ? roleMap[user.role] || [] : [];
   const defaultRole  = allowedRoles[0] || 'TRANSPORTEUR';
 
-  const [formData, setFormData] = useState({
-    name: '', email: '', password: '', role: defaultRole, companyId: '',
-  });
+  const emptyForm = { name: '', email: '', password: '', role: defaultRole, companyId: '' };
+  const [formData, setFormData] = useState(emptyForm);
+  const originalFormData = useRef(emptyForm);
 
   // Fetch companies for SUPER_ADMIN dropdown
   useEffect(() => {
@@ -109,13 +110,17 @@ const UsersPage = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setFormData({ name: '', email: '', password: '', role: defaultRole, companyId: '' });
+    const data = { ...emptyForm, role: defaultRole };
+    setFormData(data);
+    originalFormData.current = data;
     setModalOpen(true);
   };
 
   const openEdit = (u: any) => {
     setEditing(u);
-    setFormData({ name: u.name, email: u.email, password: '', role: u.role, companyId: u.companyId?.toString() || '' });
+    const data = { name: u.name, email: u.email, password: '', role: u.role, companyId: u.companyId?.toString() || '' };
+    setFormData(data);
+    originalFormData.current = data;
     setModalOpen(true);
   };
 
@@ -123,7 +128,13 @@ const UsersPage = () => {
     setFormLoading(true);
     try {
       if (editingUser) {
-        await updateUser(editingUser.id, formData);
+        const changes = diff(originalFormData.current, formData);
+        if (Object.keys(changes).length === 0) {
+          showToast('No changes to save');
+          setModalOpen(false);
+          return;
+        }
+        await updateUser(editingUser.id, changes);
         showToast('User updated successfully');
       } else {
         await createUser(formData);

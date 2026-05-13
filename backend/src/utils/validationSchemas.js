@@ -25,6 +25,8 @@ const clientSchema = Joi.object({
   email: Joi.string().email().allow(null, ''),
   phone: Joi.string().allow(null, ''),
   address: Joi.string().allow(null, ''),
+  latitude: Joi.number().min(-90).max(90).allow(null),
+  longitude: Joi.number().min(-180).max(180).allow(null),
   companyId: Joi.number().integer(),
 });
 

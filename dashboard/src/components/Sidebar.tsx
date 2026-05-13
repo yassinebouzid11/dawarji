@@ -45,8 +45,8 @@ const navGroups = [
       { path: '/clients',   key: 'clients',   label: 'Clients',   roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/commandes', key: 'commandes', label: 'Commandes', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/produits',  key: 'produits',  label: 'Stock',     roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/depenses',  key: 'depenses',  label: 'Dépenses',  roles: ['COMPANY_MANAGER','REPARTITEUR','TRANSPORTEUR'] },
-      { path: '/ventes',    key: 'ventes',    label: 'Ventes',    roles: ['COMPANY_MANAGER','REPARTITEUR','TRANSPORTEUR'] },
+      { path: '/depenses',  key: 'depenses',  label: 'Dépenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/ventes',    key: 'ventes',    label: 'Direct Sales',    roles: ['COMPANY_MANAGER','REPARTITEUR'] },
     ],
   },
   {

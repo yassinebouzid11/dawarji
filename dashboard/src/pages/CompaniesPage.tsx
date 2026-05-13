@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { getCompanies, createCompany, updateCompany, deleteCompany } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../contexts/AuthContext';
@@ -6,6 +6,7 @@ import Table from '../components/Table';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import { diff } from '../utils/diff';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -48,7 +49,9 @@ const CompaniesPage = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
   const [toast, setToast]                 = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const [formData, setFormData] = useState({ name: '', email: '', phone: '', address: '' });
+  const emptyForm = { name: '', email: '', phone: '', address: '' };
+  const [formData, setFormData] = useState(emptyForm);
+  const originalFormData = useRef(emptyForm);
 
   const allCompanies = data?.companies || [];
 
@@ -71,13 +74,16 @@ const CompaniesPage = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setFormData({ name: '', email: '', phone: '', address: '' });
+    setFormData(emptyForm);
+    originalFormData.current = emptyForm;
     setModalOpen(true);
   };
 
   const openEdit = (company: any) => {
     setEditing(company);
-    setFormData({ name: company.name, email: company.email, phone: company.phone || '', address: company.address || '' });
+    const data = { name: company.name, email: company.email, phone: company.phone || '', address: company.address || '' };
+    setFormData(data);
+    originalFormData.current = data;
     setModalOpen(true);
   };
 
@@ -85,7 +91,13 @@ const CompaniesPage = () => {
     setFormLoading(true);
     try {
       if (editingCompany) {
-        await updateCompany(editingCompany.id, formData);
+        const changes = diff(originalFormData.current, formData);
+        if (Object.keys(changes).length === 0) {
+          showToast('No changes to save');
+          setModalOpen(false);
+          return;
+        }
+        await updateCompany(editingCompany.id, changes);
         showToast('Company updated successfully');
       } else {
         await createCompany(formData);
