@@ -62,6 +62,8 @@ const depenseSchema = Joi.object({
   date: Joi.date().default(() => new Date()),
   description: Joi.string().allow(null, ''),
   localisation: Joi.string().allow(null, '').default(''),
+  latitude: Joi.number().min(-90).max(90).allow(null),
+  longitude: Joi.number().min(-180).max(180).allow(null),
 });
 
 const produitSchema = Joi.object({

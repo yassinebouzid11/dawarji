@@ -39,8 +39,10 @@ export const getUsers = () => api.get('/users');
 export const getUserById = (id: number) => api.get(`/users/${id}`);
 export const createUser = (data: { name: string; email: string; password: string; role: string; companyId?: number }) =>
   api.post('/users', data);
-export const updateUser = (id: number, data: Partial<{ name: string; email: string; role: string }>) =>
-  api.put(`/users/${id}`, data);
+export const updateUser = (
+  id: number,
+  data: Partial<{ name: string; email: string; role: string; password: string; companyId: number | string }>,
+) => api.put(`/users/${id}`, data);
 export const deleteUser = (id: number) => api.delete(`/users/${id}`);
 
 // Companies endpoints

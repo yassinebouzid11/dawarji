@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Dawarji Transporteur",
+    "slug": "dawarji-transporteur",
+    "version": "1.0.0",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTabletMode": true,
+      "bundleIdentifier": "com.dawarji.transporteur"
+    },
+    "android": {
+      "package": "com.dawarji.transporteur"
+    },
+    "web": {},
+    "plugins": [
+      "expo-asset",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Dawarji uses your location to auto-fill where your expenses are logged."
+        }
+      ]
+    ]
+  }
+}

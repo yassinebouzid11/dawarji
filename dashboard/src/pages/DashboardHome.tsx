@@ -833,7 +833,7 @@ const DashboardHome = () => {
     <div className="p-4 sm:p-6 lg:p-8 min-h-full">
       <div className="mb-6">
         <h1 className="text-xl font-bold text-slate-800">
-          {greeting()}, {user?.name?.split(' ')[0]} 👋
+          {greeting()}, {user?.name?.split(' ')[0]}
         </h1>
         <p className="text-sm text-slate-400 mt-0.5">
           {new Date().toLocaleDateString('fr-TN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}

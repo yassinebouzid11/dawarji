@@ -314,6 +314,19 @@ const UsersPage = () => {
             <input type="password" className={inputCls} placeholder="Min. 6 characters" required {...field('password')} />
           </div>
         )}
+        {editingUser && (user?.role === 'SUPER_ADMIN' || user?.role === 'COMPANY_MANAGER' || user?.role === 'REPARTITEUR') && (
+          <div>
+            <label className={labelCls}>New password</label>
+            <input
+              type="password"
+              className={inputCls}
+              placeholder="Leave blank to keep current password"
+              minLength={6}
+              {...field('password')}
+            />
+            <p className="text-[11px] text-slate-400 mt-1.5">Min. 6 characters. Only fill in to reset.</p>
+          </div>
+        )}
         <div>
           <label className={labelCls}>Role</label>
           <select className={selectCls} disabled={allowedRoles.length === 0} {...field('role')}>

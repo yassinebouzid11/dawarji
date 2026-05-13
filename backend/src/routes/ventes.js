@@ -12,6 +12,6 @@ router.get('/',    authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'T
 router.get('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'), getVenteById);
 router.post('/',   authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'), validate(venteSchema), createVente);
 router.put('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'), updateVente);
-router.delete('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER'), deleteVente);
+router.delete('/:id', authorize('SUPER_ADMIN', 'COMPANY_MANAGER','REPARTITEUR', 'TRANSPORTEUR'), deleteVente);
 
 module.exports = router;

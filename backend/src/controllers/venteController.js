@@ -188,6 +188,8 @@ const deleteVente = async (req, res, next) => {
     if (!existing) return res.status(404).json({ message: 'Vente not found' });
     if (req.user.role !== 'SUPER_ADMIN' && existing.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
+    if (req.user.role === 'TRANSPORTEUR' && existing.userId !== req.user.id)
+      return res.status(403).json({ message: 'You can only delete your own sales' });
 
     await prisma.vente.delete({ where: { id: parseInt(id) } });
 

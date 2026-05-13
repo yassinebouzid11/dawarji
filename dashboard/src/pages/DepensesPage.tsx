@@ -25,6 +25,8 @@ const DepensesPage = () => {
   const [startDate, setStartDate]     = useState('');
   const [endDate, setEndDate]         = useState('');
   const [modalOpen, setModalOpen]     = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsDepense, setDetails]  = useState<any>(null);
   const [editingDepense, setEditing]  = useState<any>(null);
   const [formLoading, setFormLoading] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
@@ -190,6 +192,7 @@ const DepensesPage = () => {
       <Table
         data={depenses}
         loading={loading}
+        onDetails={(d) => { setDetails(d); setDetailsOpen(true); }}
         onEdit={openEdit}
         onDelete={(id) => setDeleteConfirm(depenses.find((d: any) => d.id === id))}
         columns={[
@@ -249,6 +252,77 @@ const DepensesPage = () => {
         onChange={setPage}
         onLimitChange={(l) => { setLimit(l); setPage(1); }}
       />
+
+      {/* ── Details Modal ── */}
+      <Modal open={detailsOpen} title="Expense Details"
+             onClose={() => setDetailsOpen(false)} hideFooter>
+        {detailsDepense && (
+          <div className="space-y-4">
+            {/* Meta grid */}
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { label: 'Spender', value: detailsDepense.user?.name },
+                { label: 'Date',    value: detailsDepense.date },
+                { label: 'Amount',  value: (
+                  <span>
+                    {Number(detailsDepense.amount).toFixed(3)}
+                    <span className="text-xs font-normal text-slate-400 ml-1">DT</span>
+                  </span>
+                ) },
+                { label: 'Location', value: detailsDepense.localisation },
+              ].map(({ label, value }) => (
+                <div key={label} className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{label}</p>
+                  <div className="text-sm font-medium text-slate-800">{value ?? '—'}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Description */}
+            {detailsDepense.description && (
+              <div className="bg-slate-50 rounded-xl p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+                <p className="text-sm text-slate-700 whitespace-pre-wrap">{detailsDepense.description}</p>
+              </div>
+            )}
+
+            {/* GPS coordinates with map link */}
+            {detailsDepense.latitude != null && detailsDepense.longitude != null && (
+              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-indigo-100 bg-indigo-50">
+                <div className="flex items-center gap-2 min-w-0">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6366f1"
+                       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
+                    <circle cx="12" cy="10" r="3"/>
+                  </svg>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-500">GPS</p>
+                    <p className="text-xs font-mono text-indigo-700 truncate">
+                      {Number(detailsDepense.latitude).toFixed(5)}, {Number(detailsDepense.longitude).toFixed(5)}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={`https://www.google.com/maps?q=${detailsDepense.latitude},${detailsDepense.longitude}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold
+                             text-white hover:opacity-90 active:scale-[0.98] transition-all"
+                  style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)' }}
+                >
+                  View on map
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
+                    <polyline points="15 3 21 3 21 9"/>
+                    <line x1="10" y1="14" x2="21" y2="3"/>
+                  </svg>
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* ── Add / Edit Modal ── */}
       <Modal

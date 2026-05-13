@@ -139,7 +139,7 @@ const VentesPage = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const emptyForm = { clientName: '', clientAddress: '', description: '', date: '' };
+  const emptyForm = { clientName: '', clientAddress: '', description: '' };
   const [formData, setFormData]       = useState(emptyForm);
   const [produitLines, setProduitLines] = useState<ProduitLine[]>([]);
 
@@ -190,7 +190,6 @@ const VentesPage = () => {
       clientName   : vente.clientName ?? '',
       clientAddress: vente.clientAddress ?? '',
       description  : vente.description ?? '',
-      date         : vente.date ?? '',
     });
     setProduitLines(
       (vente.venteProduits ?? []).map((vp: any) => ({
@@ -451,10 +450,6 @@ const VentesPage = () => {
         <div>
           <label className={labelCls}>Client Address</label>
           <input type="text" className={inputCls} placeholder="City, Region" {...field('clientAddress')} />
-        </div>
-        <div>
-          <label className={labelCls}>Date</label>
-          <input type="date" className={inputCls} {...field('date')} />
         </div>
 
         {/* Products */}

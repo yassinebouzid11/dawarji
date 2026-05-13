@@ -88,17 +88,31 @@ const createUser = async (req, res, next) => {
 const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, email, role, companyId } = req.body;
+    const { name, email, role, companyId, password } = req.body;
 
-    if (companyId !== undefined && req.user.role !== 'SUPER_ADMIN')
+    if (companyId !== undefined && !['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'].includes(req.user.role))
       return res.status(403).json({ message: 'Only SUPER_ADMIN can assign companies' });
     if (req.user.id !== parseInt(id) && !['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'].includes(req.user.role))
       return res.status(403).json({ message: 'Insufficient permissions' });
+
+    // Password reset: only SUPER_ADMIN and COMPANY_MANAGER may change other users' passwords.
+    if (password !== undefined && password !== '' &&
+        !['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'].includes(req.user.role)) {
+      return res.status(403).json({ message: 'Insufficient permissions' });
+    }
 
     const existing = await prisma.user.findUnique({ where: { id: parseInt(id) }, select: { name: true, email: true, role: true, companyId: true } });
 
     const updateData = { name, email, role };
     if (companyId !== undefined) updateData.companyId = companyId ? parseInt(companyId) : null;
+
+    let passwordChanged = false;
+    if (password !== undefined && password !== '') {
+      if (password.length < 6) return res.status(400).json({ message: 'Password must be at least 6 characters' });
+      const { hashPassword } = require('../utils/auth');
+      updateData.password = await hashPassword(password);
+      passwordChanged = true;
+    }
 
     const user = await prisma.user.update({
       where : { id: parseInt(id) },
@@ -119,7 +133,11 @@ const updateUser = async (req, res, next) => {
       entity  : 'User',
       entityId: id,
       before  : { name: existing?.name, email: existing?.email, role: existing?.role, company: existingCompany?.name ?? '—' },
-      after   : { name: user.name, email: user.email, role: user.role, company: updatedCompany?.name ?? '—' },
+      after   : {
+        name: user.name, email: user.email, role: user.role,
+        company: updatedCompany?.name ?? '—',
+        ...(passwordChanged ? { passwordChanged: true } : {}),
+      },
       ip      : req.ip,
     });
 

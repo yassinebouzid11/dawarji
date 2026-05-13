@@ -1,0 +1,164 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  View, Text, StyleSheet, FlatList, TextInput, RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import { api } from '../api';
+import { Produit } from '../types';
+import { useToast } from '../contexts/ToastContext';
+import { colors, radius } from '../theme';
+import { ScreenHeader } from '../ui/ScreenHeader';
+import { Card } from '../ui/Card';
+import { EmptyState } from '../ui/EmptyState';
+
+const stockTone = (qty: number) =>
+  qty <= 5  ? { bg: '#fee2e2', text: '#b91c1c', label: 'Critical' } :
+  qty <= 15 ? { bg: '#fef3c7', text: '#b45309', label: 'Low'      } :
+              { bg: '#d1fae5', text: '#047857', label: 'OK'       };
+
+export const StockScreen = () => {
+  const { show } = useToast();
+  const [items, setItems] = useState<Produit[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async (q?: string) => {
+    try {
+      const data = await api.getProduits(1, 100, q);
+      setItems(data.data);
+    } catch {
+      show('Failed to load products', 'error');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(search || undefined); }, [load]));
+
+  // Live search — debounce 350ms so we don't hit the API on every keystroke
+  useEffect(() => {
+    const t = setTimeout(() => load(search.trim() || undefined), 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const onRefresh = () => { setRefreshing(true); load(search || undefined); };
+
+  if (loading) {
+    return (
+      <View style={[styles.flex, styles.center]}>
+        <ActivityIndicator color={colors.primary} size="large" />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.flex}>
+      <ScreenHeader
+        title="Stock"
+        subtitle={`${items.length} product${items.length !== 1 ? 's' : ''} available`}
+      />
+
+      <View style={styles.searchWrap}>
+        <Ionicons name="search" size={16} color={colors.slate400} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search products"
+          placeholderTextColor={colors.slate400}
+          returnKeyType="search"
+          style={styles.searchInput}
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+      </View>
+
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={({ item }) => {
+          const tone = stockTone(item.quantity);
+          return (
+            <Card style={styles.itemCard} padding={14}>
+              <View style={styles.itemTop}>
+                <Text style={styles.name}>{item.productName}</Text>
+                <View style={[styles.qtyBadge, { backgroundColor: tone.bg }]}>
+                  <Text style={[styles.qtyText, { color: tone.text }]}>{item.quantity} units</Text>
+                </View>
+              </View>
+              {item.description ? (
+                <Text style={styles.desc} numberOfLines={2}>{item.description}</Text>
+              ) : null}
+              <View style={styles.priceRow}>
+                <View style={styles.priceLeft}>
+                  <Text style={styles.priceLabel}>Unit price</Text>
+                  <Text style={styles.price}>{Number(item.unitPrice).toFixed(3)} TND</Text>
+                </View>
+                <View style={[styles.toneTag, { borderColor: tone.text }]}>
+                  <View style={[styles.toneDot, { backgroundColor: tone.text }]} />
+                  <Text style={[styles.toneTagText, { color: tone.text }]}>{tone.label}</Text>
+                </View>
+              </View>
+            </Card>
+          );
+        }}
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+        }
+        ListEmptyComponent={
+          <EmptyState icon="cube-outline" title="No products" subtitle="No items match your search" />
+        }
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  center: { alignItems: 'center', justifyContent: 'center' },
+
+  searchWrap: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    marginHorizontal: 16, marginBottom: 12,
+    paddingHorizontal: 12, paddingVertical: 10,
+    backgroundColor: colors.white, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.slate200,
+  },
+  searchInput: {
+    flex: 1, fontSize: 14, color: colors.slate800, paddingVertical: 0,
+  },
+
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  itemCard: { marginBottom: 10 },
+  itemTop: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', marginBottom: 6,
+  },
+  name: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.slate800 },
+  qtyBadge: {
+    paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, marginLeft: 8,
+  },
+  qtyText: { fontSize: 11, fontWeight: '700' },
+
+  desc: { fontSize: 12, color: colors.slate500, marginBottom: 10 },
+
+  priceRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.slate100,
+  },
+  priceLeft: {},
+  priceLabel: { fontSize: 10, color: colors.slate400, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
+  price: { fontSize: 16, fontWeight: '700', color: colors.success, marginTop: 2 },
+
+  toneTag: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 8, paddingVertical: 3,
+    borderWidth: 1, borderRadius: 999,
+  },
+  toneDot: { width: 6, height: 6, borderRadius: 3 },
+  toneTagText: { fontSize: 10, fontWeight: '700' },
+});
