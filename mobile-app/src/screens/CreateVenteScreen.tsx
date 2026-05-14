@@ -18,9 +18,7 @@ interface SelectedItem {
   quantity: number;
 }
 
-// Fully uncontrolled quantity input. Uses defaultValue + a ref so the parent's
-// re-renders never overwrite what the user is typing. We push the parent's
-// `value` into the native input only when it actually changes from outside.
+
 const QtyInput = ({
   value, onCommit, editable,
 }: { value: number; onCommit: (n: number) => void; editable: boolean }) => {
