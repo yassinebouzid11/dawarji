@@ -129,10 +129,18 @@ export const getProduits = (page = 1, limit = 5, name?: string) => {
 };
 export const createProduit = (data: any) => api.post('/produits', data);
 export const updateProduit = (id: number, data: any) => api.put(`/produits/${id}`, data);
+export const restockProduit = (id: number, delta: number) => api.patch(`/produits/${id}/restock`, { delta });
 export const deleteProduit = (id: number) => api.delete(`/produits/${id}`);
 
 // Dashboard endpoints
 export const getDashboard = () => api.get('/dashboard');
+
+// Reports — daily transporteur summary
+export const getTransporteursDaily = (date: string) =>
+  api.get(`/reports/transporteurs-daily?date=${encodeURIComponent(date)}`);
+
+export const getTransporteurDailyDetails = (userId: number, date: string) =>
+  api.get(`/reports/transporteur-daily/${userId}?date=${encodeURIComponent(date)}`);
 
 // Audit log endpoints
 export const getLogs = (

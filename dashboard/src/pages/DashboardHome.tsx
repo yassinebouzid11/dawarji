@@ -618,7 +618,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
           <TopProductsChart data={data.topProducts ?? []} />
         </Card>
 
-        {/* Direct Ventes this month */}
+        {/* Direct sales this month */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white flex-shrink-0"
@@ -626,13 +626,13 @@ const ManagerDashboard = ({ data }: { data: any }) => {
               <Icon d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" size={15} />
             </div>
             <div>
-              <p className="text-[10px] font-semibold tracking-widest text-slate-400 uppercase">Direct Ventes</p>
+              <p className="text-[10px] font-semibold tracking-widest text-slate-400 uppercase">Direct Sales</p>
               <p className="text-xs text-slate-400">This month</p>
             </div>
           </div>
           <div>
             <p className="text-3xl font-bold text-slate-800">{kpis.thisMonthVentesCount ?? 0}</p>
-            <p className="text-xs text-slate-400 mt-1">ventes recorded</p>
+            <p className="text-xs text-slate-400 mt-1">sales recorded</p>
           </div>
           <div className="pt-3 border-t border-slate-50">
             <p className="text-sm font-semibold text-violet-600">{fmt(kpis.thisMonthVentesRevenue ?? 0)}</p>
@@ -836,7 +836,7 @@ const DashboardHome = () => {
           {greeting()}, {user?.name?.split(' ')[0]}
         </h1>
         <p className="text-sm text-slate-400 mt-0.5">
-          {new Date().toLocaleDateString('fr-TN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          {new Date().toLocaleDateString('en-TN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
         </p>
       </div>
 

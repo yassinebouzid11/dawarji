@@ -298,10 +298,7 @@ const CommandesPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Commandes</h1>
-          <p className="text-sm text-slate-400 mt-0.5">
-            {pagination.total} order{pagination.total !== 1 ? 's' : ''} total
-          </p>
+          <h1 className="text-xl font-bold text-slate-800">Orders</h1>
         </div>
         <button onClick={openAdd}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white

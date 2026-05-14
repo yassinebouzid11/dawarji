@@ -14,6 +14,7 @@ interface TableProps<T> {
   onEdit?: (item: T) => void;
   onDelete?: (id: any) => void;
   onDetails?: (item: T) => void;
+  onRestock?: (item: T) => void;
   loading?: boolean;
 }
 
@@ -55,11 +56,12 @@ const SkeletonCard = () => (
 
 // ── Action buttons (shared) ───────────────────────────────────────────────────
 const Actions = <T extends { id: any }>({
-  item, onDetails, onEdit, onDelete,
+  item, onDetails, onEdit, onRestock, onDelete,
 }: {
   item: T;
   onDetails?: (item: T) => void;
   onEdit?: (item: T) => void;
+  onRestock?: (item: T) => void;
   onDelete?: (id: any) => void;
 }) => (
   <div className="flex items-center gap-2">
@@ -72,6 +74,17 @@ const Actions = <T extends { id: any }>({
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
         </svg>
         View
+      </button>
+    )}
+    {onRestock && (
+      <button onClick={() => onRestock(item)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
+                         bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Restock
       </button>
     )}
     {onEdit && (
@@ -117,9 +130,9 @@ const EmptyState = () => (
 
 // ── Table ─────────────────────────────────────────────────────────────────────
 const Table = <T extends { id: any }>({
-  data, columns, onEdit, onDelete, onDetails, loading,
+  data, columns, onEdit, onDelete, onDetails, onRestock, loading,
 }: TableProps<T>) => {
-  const hasActions = !!(onDetails || onEdit || onDelete);
+  const hasActions = !!(onDetails || onEdit || onRestock || onDelete);
   const visibleCols = columns.filter(c => !c.hiddenOnMobile);
 
   return (
@@ -169,7 +182,7 @@ const Table = <T extends { id: any }>({
                   {hasActions && (
                     <td className="px-5 py-4">
                       <div className="flex justify-end">
-                        <Actions item={item} onDetails={onDetails} onEdit={onEdit} onDelete={onDelete} />
+                        <Actions item={item} onDetails={onDetails} onEdit={onEdit} onRestock={onRestock} onDelete={onDelete} />
                       </div>
                     </td>
                   )}

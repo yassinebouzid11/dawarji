@@ -20,6 +20,7 @@ const icons: Record<string, string> = {
   depenses  : 'M12 1v22 M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6',
   ventes    : 'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z',
   audit     : 'M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11',
+  daily     : 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z M9 16l2 2 4-4',
   logout    : 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9',
 };
 
@@ -43,10 +44,16 @@ const navGroups = [
     items: [
       { path: '/users',     key: 'users',     label: 'Users',     roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/clients',   key: 'clients',   label: 'Clients',   roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/commandes', key: 'commandes', label: 'Commandes', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/commandes', key: 'commandes', label: 'orders', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/produits',  key: 'produits',  label: 'Stock',     roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/depenses',  key: 'depenses',  label: 'Dépenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/depenses',  key: 'depenses',  label: 'Expenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/ventes',    key: 'ventes',    label: 'Direct Sales',    roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+    ],
+  },
+  {
+    label: 'Reports',
+    items: [
+      { path: '/daily-summary', key: 'daily', label: 'Daily Summary', roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR'] },
     ],
   },
   {

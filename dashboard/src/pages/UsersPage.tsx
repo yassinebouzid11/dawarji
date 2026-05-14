@@ -179,7 +179,7 @@ const UsersPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-xl font-bold text-slate-800">Users</h1>
-          <p className="text-sm text-slate-400 mt-0.5">{total} user{total !== 1 ? 's' : ''} total</p>
+
         </div>
         {allowedRoles.length > 0 && (
           <button onClick={openAdd}

@@ -13,6 +13,7 @@ import LoginPage from './pages/Login';
 import ProduitsPage from './pages/ProduitsPage';
 import CompaniesPage from './pages/CompaniesPage';
 import AuditPage from './pages/AuditPage';
+import DailySummaryPage from './pages/DailySummaryPage';
 
 const App = () => (
   <AuthProvider>
@@ -95,6 +96,9 @@ const ProtectedLayout = () => {
             </Route>
             <Route path="audit" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN','COMPANY_MANAGER']} />}>
               <Route index element={<AuditPage />} />
+            </Route>
+            <Route path="daily-summary" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR','SUPER_ADMIN']} />}>
+              <Route index element={<DailySummaryPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
