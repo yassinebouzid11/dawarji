@@ -1,5 +1,19 @@
 const prisma = require('../config/database');
 const { log } = require('../services/auditService');
+const { accumulate, assertStockDeltas, applyStockDeltas } = require('../utils/stock');
+const { dayRange, fmtDay } = require('../utils/dayRange');
+
+// Per-line signed delta to apply to the produit counters for a given commande status.
+// `sign` is +1 when applying, -1 when reversing.
+const lineDelta = (status, qty, sign) => {
+  if (status === 'pending' || status === 'in_progress') {
+    return { quantityInProgress: sign * qty };
+  }
+  if (status === 'completed') {
+    return { quantity: -sign * qty, quantityDelivered: sign * qty };
+  }
+  return {}; // cancelled
+};
 
 const getCommandes = async (req, res, next) => {
   try {
@@ -12,8 +26,8 @@ const getCommandes = async (req, res, next) => {
     if (transporteurName) where.transporteur = { name: { contains: transporteurName } };
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(new Date(startDate).getTime() - 60 * 60 * 1000);
-      if (endDate)   where.date.lt  = new Date(new Date(endDate).getTime() + 24 * 60 * 60 * 1000);
+      if (startDate) where.date.gte = dayRange(startDate).start;
+      if (endDate)   where.date.lt  = dayRange(endDate).end;
     }
     if (req.user.role === 'TRANSPORTEUR') where.transporteurId = req.user.id;
 
@@ -32,7 +46,11 @@ const getCommandes = async (req, res, next) => {
     const total = await prisma.commande.count({ where });
 
     res.status(200).json({
-      commandes: commandes.map(c => ({ ...c, date: c.date?.toLocaleDateString() })),
+      commandes: commandes.map(c => ({
+        ...c,
+        dateISO: c.date ? fmtDay(c.date) : null,
+        date   : c.date?.toLocaleDateString(),
+      })),
       pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / limit) },
     });
   } catch (error) { next(error); }
@@ -55,7 +73,11 @@ const getCommandeById = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN' && commande.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
 
-    res.status(200).json({ ...commande, date: commande.date?.toLocaleDateString() });
+    res.status(200).json({
+      ...commande,
+      dateISO: commande.date ? fmtDay(commande.date) : null,
+      date   : commande.date?.toLocaleDateString(),
+    });
   } catch (error) { next(error); }
 };
 
@@ -66,30 +88,57 @@ const createCommande = async (req, res, next) => {
     if (!clientId || !transporteurId || !produits?.length)
       return res.status(400).json({ message: 'Missing required fields' });
 
-    let totalPrice = 0;
+    const produitIds = produits.map(p => p.produitId);
+    const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+    const priceMap   = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
     for (const item of produits) {
-      const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
-      if (!produit) return res.status(400).json({ message: `Produit ${item.produitId} not found` });
-      totalPrice += produit.unitPrice * item.quantity;
+      if (!priceMap.has(item.produitId))
+        return res.status(400).json({ message: `Produit ${item.produitId} not found` });
     }
-    totalPrice = parseFloat(totalPrice.toFixed(3));
+    const totalPrice = parseFloat(
+      produits.reduce((sum, item) => sum + priceMap.get(item.produitId) * item.quantity, 0).toFixed(3),
+    );
 
     const commandeData = { clientId, transporteurId, totalPrice, ...data };
+    if (commandeData.date) commandeData.date = new Date(commandeData.date);
     if (req.user.role !== 'SUPER_ADMIN') commandeData.companyId = req.user.companyId;
     else if (!data.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
 
-    const commande = await prisma.commande.create({
-      data: {
-        ...commandeData,
-        commandeProduits: {
-          create: produits.map(item => ({ produitId: item.produitId, quantity: item.quantity })),
+    const status = commandeData.status || 'pending';
+    if (status === 'completed') commandeData.completedAt = new Date();
+
+    const commande = await prisma.$transaction(async (tx) => {
+      const deltas = new Map();
+      for (const item of produits) {
+        accumulate(deltas, item.produitId, lineDelta(status, item.quantity, +1));
+      }
+      await assertStockDeltas(tx, deltas);
+
+      const c = await tx.commande.create({
+        data: {
+          ...commandeData,
+          commandeProduits: {
+            create: produits.map(item => ({
+              produitId: item.produitId,
+              quantity : item.quantity,
+              unitPrice: priceMap.get(item.produitId),
+            })),
+          },
         },
-      },
-      include: {
-        client      : true,
-        transporteur: { select: { id: true, name: true, email: true } },
-        commandeProduits: { include: { produit: true } },
-      },
+        include: {
+          client      : true,
+          transporteur: { select: { id: true, name: true, email: true } },
+          commandeProduits: { include: { produit: true } },
+        },
+      });
+
+      await applyStockDeltas(tx, deltas, {
+        user : req.user,
+        ip   : req.ip,
+        cause: { entity: 'Commande', entityId: c.id, status, op: 'CREATE' },
+      });
+
+      return c;
     });
 
     await log({
@@ -113,40 +162,81 @@ const createCommande = async (req, res, next) => {
 const updateCommande = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const cid    = parseInt(id);
     const { produits, ...data } = req.body;
 
-    const existing = await prisma.commande.findUnique({ where: { id: parseInt(id) } });
+    const existing = await prisma.commande.findUnique({
+      where  : { id: cid },
+      include: { commandeProduits: true },
+    });
     if (!existing) return res.status(404).json({ message: 'Commande not found' });
     if (req.user.role !== 'SUPER_ADMIN' && existing.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
     if (req.user.role !== 'SUPER_ADMIN' && data.companyId)
       return res.status(403).json({ message: 'Cannot change company assignment' });
 
-    const before = { status: existing.status, totalPrice: existing.totalPrice, description: existing.description };
-    let updateData = { ...data };
+    const before     = { status: existing.status, totalPrice: existing.totalPrice, description: existing.description };
+    const updateData = { ...data };
+    if (updateData.date) updateData.date = new Date(updateData.date);
 
-    if (produits) {
-      let totalPrice = 0;
+    const oldStatus = existing.status;
+    const newStatus = data.status !== undefined ? data.status : oldStatus;
+    const oldLines  = existing.commandeProduits.map(l => ({ produitId: l.produitId, quantity: l.quantity }));
+    let   newLines  = oldLines;
+    let   priceMap  = null;
+
+    if (produits?.length) {
+      const produitIds = produits.map(p => p.produitId);
+      const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+      priceMap         = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
       for (const item of produits) {
-        const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
-        if (!produit) return res.status(400).json({ message: `Produit ${item.produitId} not found` });
-        totalPrice += produit.unitPrice * item.quantity;
+        if (!priceMap.has(item.produitId))
+          return res.status(400).json({ message: `Produit ${item.produitId} not found` });
       }
-      updateData.totalPrice = parseFloat(totalPrice.toFixed(3));
-      await prisma.commandeProduit.deleteMany({ where: { commandeId: parseInt(id) } });
-      updateData.commandeProduits = {
-        create: produits.map(item => ({ produitId: item.produitId, quantity: item.quantity })),
-      };
+      updateData.totalPrice = parseFloat(
+        produits.reduce((sum, item) => sum + priceMap.get(item.produitId) * item.quantity, 0).toFixed(3),
+      );
+      newLines = produits.map(p => ({ produitId: p.produitId, quantity: p.quantity }));
     }
 
-    const commande = await prisma.commande.update({
-      where: { id: parseInt(id) },
-      data : updateData,
-      include: {
-        client      : true,
-        transporteur: { select: { id: true, name: true, email: true } },
-        commandeProduits: { include: { produit: true } },
-      },
+    // Track completedAt on status transitions in/out of 'completed'.
+    if (oldStatus !== 'completed' && newStatus === 'completed') updateData.completedAt = new Date();
+    if (oldStatus === 'completed' && newStatus !== 'completed') updateData.completedAt = null;
+
+    const commande = await prisma.$transaction(async (tx) => {
+      const deltas = new Map();
+      for (const l of oldLines) accumulate(deltas, l.produitId, lineDelta(oldStatus, l.quantity, -1));
+      for (const l of newLines) accumulate(deltas, l.produitId, lineDelta(newStatus, l.quantity, +1));
+      await assertStockDeltas(tx, deltas);
+
+      if (produits?.length) {
+        await tx.commandeProduit.deleteMany({ where: { commandeId: cid } });
+        updateData.commandeProduits = {
+          create: produits.map(item => ({
+            produitId: item.produitId,
+            quantity : item.quantity,
+            unitPrice: priceMap.get(item.produitId),
+          })),
+        };
+      }
+
+      const c = await tx.commande.update({
+        where  : { id: cid },
+        data   : updateData,
+        include: {
+          client      : true,
+          transporteur: { select: { id: true, name: true, email: true } },
+          commandeProduits: { include: { produit: true } },
+        },
+      });
+
+      await applyStockDeltas(tx, deltas, {
+        user : req.user,
+        ip   : req.ip,
+        cause: { entity: 'Commande', entityId: cid, op: 'UPDATE', oldStatus, newStatus },
+      });
+
+      return c;
     });
 
     await log({
@@ -166,11 +256,13 @@ const updateCommande = async (req, res, next) => {
 const deleteCommande = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const cid    = parseInt(id);
     const commande = await prisma.commande.findUnique({
-      where  : { id: parseInt(id) },
+      where  : { id: cid },
       include: {
-        client      : { select: { name: true } },
-        transporteur: { select: { name: true } },
+        client          : { select: { name: true } },
+        transporteur    : { select: { name: true } },
+        commandeProduits: true,
       },
     });
 
@@ -178,7 +270,18 @@ const deleteCommande = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN' && commande.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
 
-    await prisma.commande.delete({ where: { id: parseInt(id) } });
+    await prisma.$transaction(async (tx) => {
+      const deltas = new Map();
+      for (const l of commande.commandeProduits) {
+        accumulate(deltas, l.produitId, lineDelta(commande.status, l.quantity, -1));
+      }
+      await applyStockDeltas(tx, deltas, {
+        user : req.user,
+        ip   : req.ip,
+        cause: { entity: 'Commande', entityId: cid, op: 'DELETE', status: commande.status },
+      });
+      await tx.commande.delete({ where: { id: cid } });
+    });
 
     await log({
       user    : req.user,

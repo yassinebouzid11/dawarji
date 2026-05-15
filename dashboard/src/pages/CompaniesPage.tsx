@@ -41,7 +41,7 @@ const CompaniesPage = () => {
   const { data, loading, error, refetch } = useFetch(getCompanies);
 
   const [page, setPage]                   = useState(1);
-  const [limit, setLimit]                 = useState(5);
+  const [limit, setLimit]                 = useState(10);
   const [search, setSearch]               = useState('');
   const [modalOpen, setModalOpen]         = useState(false);
   const [editingCompany, setEditing]      = useState<any>(null);

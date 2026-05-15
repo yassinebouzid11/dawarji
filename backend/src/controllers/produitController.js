@@ -1,6 +1,12 @@
 const prisma = require('../config/database');
 const { log } = require('../services/auditService');
 
+const shape = (p) => ({
+  ...p,
+  available: Math.max(p.quantity - p.quantityInProgress, 0),
+  createdAt: p.createdAt?.toLocaleDateString(),
+});
+
 const getProduits = async (req, res, next) => {
   try {
     const { page = 1, limit = 5, name } = req.query;
@@ -10,16 +16,18 @@ const getProduits = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN') where.companyId = req.user.companyId;
     if (name) where.productName = { contains: name };
 
-    const produits = await prisma.produit.findMany({
-      where,
-      skip   : parseInt(skip),
-      take   : parseInt(limit),
-      orderBy: { createdAt: 'desc' },
-    });
-    const total    = await prisma.produit.count({ where });
+    const [produits, total] = await Promise.all([
+      prisma.produit.findMany({
+        where,
+        skip   : parseInt(skip),
+        take   : parseInt(limit),
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.produit.count({ where }),
+    ]);
 
     res.status(200).json({
-      produits: produits.map(p => ({ ...p, createdAt: p.createdAt?.toLocaleDateString() })),
+      produits  : produits.map(shape),
       pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / limit) },
     });
   } catch (error) { next(error); }
@@ -32,13 +40,17 @@ const getProduitById = async (req, res, next) => {
 
     const produit = await prisma.produit.findUnique({ where });
     if (!produit) return res.status(404).json({ message: 'Produit not found' });
-    res.status(200).json(produit);
+    res.status(200).json(shape(produit));
   } catch (error) { next(error); }
 };
 
 const createProduit = async (req, res, next) => {
   try {
     const produitData = { ...req.body };
+    // Internal counters cannot be set directly.
+    delete produitData.quantityInProgress;
+    delete produitData.quantityDelivered;
+
     if (req.user.role !== 'SUPER_ADMIN') produitData.companyId = req.user.companyId;
     else if (!produitData.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
 
@@ -53,7 +65,7 @@ const createProduit = async (req, res, next) => {
       ip      : req.ip,
     });
 
-    res.status(201).json(produit);
+    res.status(201).json(shape(produit));
   } catch (error) { next(error); }
 };
 
@@ -68,7 +80,12 @@ const updateProduit = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN' && req.body.companyId)
       return res.status(403).json({ message: 'Cannot change company assignment' });
 
-    const produit = await prisma.produit.update({ where: { id: parseInt(id) }, data: req.body });
+    const data = { ...req.body };
+    // Internal counters are maintained by commande/vente transitions, not by user edits.
+    delete data.quantityInProgress;
+    delete data.quantityDelivered;
+
+    const produit = await prisma.produit.update({ where: { id: parseInt(id) }, data });
 
     await log({
       user    : req.user,
@@ -80,7 +97,41 @@ const updateProduit = async (req, res, next) => {
       ip      : req.ip,
     });
 
-    res.status(200).json(produit);
+    res.status(200).json(shape(produit));
+  } catch (error) { next(error); }
+};
+
+/**
+ * Atomically adds `delta` units to a produit's on-hand stock.
+ */
+const restockProduit = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const delta = parseInt(req.body?.delta, 10);
+    if (!Number.isInteger(delta) || delta <= 0)
+      return res.status(400).json({ message: '`delta` must be a positive integer' });
+
+    const existing = await prisma.produit.findUnique({ where: { id: parseInt(id) } });
+    if (!existing) return res.status(404).json({ message: 'Produit not found' });
+    if (req.user.role !== 'SUPER_ADMIN' && existing.companyId !== req.user.companyId)
+      return res.status(403).json({ message: 'Access denied' });
+
+    const produit = await prisma.produit.update({
+      where: { id: parseInt(id) },
+      data : { quantity: { increment: delta } },
+    });
+
+    await log({
+      user    : req.user,
+      action  : 'RESTOCK_PRODUIT',
+      entity  : 'Produit',
+      entityId: id,
+      before  : { quantity: existing.quantity },
+      after   : { quantity: produit.quantity, added: delta },
+      ip      : req.ip,
+    });
+
+    res.status(200).json(shape(produit));
   } catch (error) { next(error); }
 };
 
@@ -108,4 +159,4 @@ const deleteProduit = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-module.exports = { getProduits, getProduitById, createProduit, updateProduit, deleteProduit };
+module.exports = { getProduits, getProduitById, createProduit, updateProduit, restockProduit, deleteProduit };

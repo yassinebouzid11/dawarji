@@ -63,7 +63,7 @@ const UsersPage = () => {
   const { data, loading, error, refetch } = useFetch(getUsers);
 
   const [page, setPage]               = useState(1);
-  const [limit, setLimit]             = useState(5);
+  const [limit, setLimit]             = useState(10);
   const [search, setSearch]           = useState('');
   const [roleFilter, setRoleFilter]   = useState('');
   const [modalOpen, setModalOpen]     = useState(false);

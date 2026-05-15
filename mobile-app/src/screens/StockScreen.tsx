@@ -13,10 +13,14 @@ import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 
+// Thresholds mirror dashboard/src/pages/ProduitsPage.tsx — keep them in sync.
+const STOCK_CRITICAL = 5;
+const STOCK_LOW      = 40;
+
 const stockTone = (qty: number) =>
-  qty <= 5  ? { bg: '#fee2e2', text: '#b91c1c', label: 'Critical' } :
-  qty <= 15 ? { bg: '#fef3c7', text: '#b45309', label: 'Low'      } :
-              { bg: '#d1fae5', text: '#047857', label: 'OK'       };
+  qty <= STOCK_CRITICAL ? { bg: '#fee2e2', text: '#b91c1c', label: 'Critical' } :
+  qty <= STOCK_LOW      ? { bg: '#fef3c7', text: '#b45309', label: 'Low'      } :
+                          { bg: '#d1fae5', text: '#047857', label: 'OK'       };
 
 export const StockScreen = () => {
   const { show } = useToast();
@@ -80,18 +84,37 @@ export const StockScreen = () => {
         data={items}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => {
-          const tone = stockTone(item.quantity);
+          const available = Math.max(item.quantity - item.quantityInProgress, 0);
+          const tone = stockTone(available);
           return (
             <Card style={styles.itemCard} padding={14}>
               <View style={styles.itemTop}>
                 <Text style={styles.name}>{item.productName}</Text>
                 <View style={[styles.qtyBadge, { backgroundColor: tone.bg }]}>
-                  <Text style={[styles.qtyText, { color: tone.text }]}>{item.quantity} units</Text>
+                  <Text style={[styles.qtyText, { color: tone.text }]}>{available} avail.</Text>
                 </View>
               </View>
               {item.description ? (
                 <Text style={styles.desc} numberOfLines={2}>{item.description}</Text>
               ) : null}
+
+              <View style={styles.statsRow}>
+                <View style={styles.stat}>
+                  <Text style={styles.statLabel}>On hand</Text>
+                  <Text style={styles.statValue}>{item.quantity}</Text>
+                </View>
+                <View style={styles.stat}>
+                  <Text style={styles.statLabel}>In progress</Text>
+                  <Text style={[styles.statValue, item.quantityInProgress > 0 && { color: '#2563eb' }]}>
+                    {item.quantityInProgress}
+                  </Text>
+                </View>
+                <View style={styles.stat}>
+                  <Text style={styles.statLabel}>Delivered</Text>
+                  <Text style={styles.statValue}>{item.quantityDelivered}</Text>
+                </View>
+              </View>
+
               <View style={styles.priceRow}>
                 <View style={styles.priceLeft}>
                   <Text style={styles.priceLabel}>Unit price</Text>
@@ -145,6 +168,18 @@ const styles = StyleSheet.create({
   qtyText: { fontSize: 11, fontWeight: '700' },
 
   desc: { fontSize: 12, color: colors.slate500, marginBottom: 10 },
+
+  statsRow: {
+    flexDirection: 'row', justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderTopWidth: 1, borderTopColor: colors.slate100,
+  },
+  stat: { flex: 1, alignItems: 'center' },
+  statLabel: {
+    fontSize: 9, color: colors.slate400, fontWeight: '700',
+    letterSpacing: 0.6, textTransform: 'uppercase',
+  },
+  statValue: { fontSize: 14, fontWeight: '700', color: colors.slate800, marginTop: 2 },
 
   priceRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',

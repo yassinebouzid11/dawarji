@@ -10,7 +10,7 @@ interface PaginationProps {
 
 const Pagination = ({
   page, pages, total, limit, onChange, onLimitChange,
-  limitOptions = [5, 10, 20],
+  limitOptions = [10, 20, 50, 100],
 }: PaginationProps) => {
   const getPages = (): (number | '...')[] => {
     if (pages <= 5) return Array.from({ length: Math.max(pages, 1) }, (_, i) => i + 1);

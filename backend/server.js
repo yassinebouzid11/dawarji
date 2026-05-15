@@ -15,6 +15,7 @@ const produitRoutes = require('./src/routes/produits');
 const companyRoutes = require('./src/routes/companies');
 const dashboardRoutes = require('./src/routes/dashboard');
 const auditRoutes     = require('./src/routes/audit');
+const reportRoutes    = require('./src/routes/reports');
 const { purgeOldLogs } = require('./src/services/auditService');
  
 const { errorHandler } = require('./src/middlewares/errorHandler');
@@ -42,8 +43,8 @@ app.use('/api/produits', produitRoutes);
 app.use('/api/companies', companyRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/audit',    auditRoutes);
+app.use('/api/reports',  reportRoutes);
 
-// ── Audit log cleanup cron: runs every day at 02:00, deletes logs older than 60 days ──
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 const schedulePurge = () => {
   const now  = new Date();

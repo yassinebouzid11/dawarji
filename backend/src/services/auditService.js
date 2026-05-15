@@ -36,10 +36,7 @@ const log = async ({ user, action, entity, entityId, before, after, ip }) => {
   }
 };
 
-/**
- * Delete audit logs older than 60 days.
- * Called by the cleanup cron job.
- */
+
 const purgeOldLogs = async () => {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 60);

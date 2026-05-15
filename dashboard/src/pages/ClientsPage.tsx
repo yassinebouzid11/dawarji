@@ -33,7 +33,7 @@ const Avatar = ({ name }: { name: string }) => {
 // ── Page ──────────────────────────────────────────────────────────────────────
 const ClientsPage = () => {
   const [page, setPage]             = useState(1);
-  const [limit, setLimit]           = useState(5);
+  const [limit, setLimit]           = useState(10);
   const [search, setSearch]         = useState('');
   const [modalOpen, setModalOpen]   = useState(false);
   const [editingClient, setEditing] = useState<any>(null);

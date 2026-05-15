@@ -162,7 +162,7 @@ const getDashboard = async (req, res, next) => {
       thisMonthExpenses,
       activeOrders,
       totalClients,
-      lowStockItems,
+      lowStockRaw,
       ordersToday,
       ordersThisMonth,
       teamCounts,
@@ -223,12 +223,10 @@ const getDashboard = async (req, res, next) => {
       // Total clients
       prisma.client.count({ where }),
 
-      // Low stock products (qty <= 40) — return the actual items
+      // Low stock products (available <= 40) — filtered in JS since `available` is derived.
       prisma.produit.findMany({
-        where: { ...where, quantity: { lte: 40 } },
-        select: { id: true, productName: true, quantity: true },
-        orderBy: { quantity: 'asc' },
-        take: 5,
+        where : { ...where },
+        select: { id: true, productName: true, quantity: true, quantityInProgress: true, quantityDelivered: true },
       }),
 
       // Orders today
@@ -363,6 +361,19 @@ const getDashboard = async (req, res, next) => {
         where: { companyId, date: { gte: startOfMonth } },
       }),
     ]);
+
+    // Derive low-stock list from `available = quantity - quantityInProgress`
+    const lowStockItems = lowStockRaw
+      .map(p => ({
+        id                : p.id,
+        productName       : p.productName,
+        quantity          : p.quantity,
+        quantityInProgress: p.quantityInProgress,
+        available         : Math.max(p.quantity - p.quantityInProgress, 0),
+      }))
+      .filter(p => p.available <= 40)
+      .sort((a, b) => a.available - b.available)
+      .slice(0, 5);
 
     // Hydrate client names
     const clientIds  = topClients.map(c => c.clientId).filter(Boolean);

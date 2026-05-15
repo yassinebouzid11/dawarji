@@ -21,7 +21,7 @@ const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 // ── Page ──────────────────────────────────────────────────────────────────────
 const DepensesPage = () => {
   const [page, setPage]               = useState(1);
-  const [limit, setLimit]             = useState(5);
+  const [limit, setLimit]             = useState(10);
   const [search, setSearch]           = useState('');
   const [startDate, setStartDate]     = useState('');
   const [endDate, setEndDate]         = useState('');

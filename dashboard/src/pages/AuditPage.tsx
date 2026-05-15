@@ -30,6 +30,12 @@ const actionMeta: Record<string, { cls: string; label: string }> = {
   CREATE_VENTE     : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Vente'   },
   UPDATE_VENTE     : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Vente'   },
   DELETE_VENTE     : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Vente'   },
+  RESTOCK_PRODUIT  : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Restock'        },
+  STOCK_RESERVE    : { cls: 'bg-blue-50    text-blue-600    border-blue-200',     label: 'Reserve Stock'  },
+  STOCK_RELEASE    : { cls: 'bg-slate-50   text-slate-600   border-slate-200',    label: 'Release Stock'  },
+  STOCK_CONSUME    : { cls: 'bg-violet-50  text-violet-600  border-violet-200',   label: 'Deliver Stock'  },
+  STOCK_RETURN     : { cls: 'bg-amber-50   text-amber-600   border-amber-200',    label: 'Return Stock'   },
+  STOCK_ADJUST     : { cls: 'bg-slate-50   text-slate-600   border-slate-200',    label: 'Adjust Stock'   },
 };
 const actionMetaSuperAdmin: Record<string, { cls: string; label: string }> = {
   LOGIN            : { cls: 'bg-blue-50   text-blue-600   border-blue-200',    label: 'Login'           },
@@ -129,7 +135,7 @@ const AuditPage = () => {
   const { user } = useAuth();
 
   const [page, setPage]         = useState(1);
-  const [limit, setLimit]       = useState(5);
+  const [limit, setLimit]       = useState(10);
   const [filterAction, setFilterAction] = useState('');
   const [filterEntity, setFilterEntity] = useState('');
   const [startDate, setStartDate] = useState('');

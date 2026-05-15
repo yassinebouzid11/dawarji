@@ -1,5 +1,13 @@
 const prisma = require('../config/database');
 const { log } = require('../services/auditService');
+const { accumulate, assertStockDeltas, applyStockDeltas } = require('../utils/stock');
+const { dayRange } = require('../utils/dayRange');
+
+// Ventes are immediate deliveries: each line moves on-hand stock into delivered.
+const venteLineDelta = (qty, sign) => ({
+  quantity         : -sign * qty,
+  quantityDelivered: sign * qty,
+});
 
 const getVentes = async (req, res, next) => {
   try {
@@ -15,8 +23,8 @@ const getVentes = async (req, res, next) => {
 
     if (startDate || endDate) {
       where.date = {};
-      if (startDate) where.date.gte = new Date(new Date(startDate).getTime() - 60 * 60 * 1000);
-      if (endDate)   where.date.lt  = new Date(new Date(endDate).getTime() + 24 * 60 * 60 * 1000);
+      if (startDate) where.date.gte = dayRange(startDate).start;
+      if (endDate)   where.date.lt  = dayRange(endDate).end;
     }
 
     const [ventes, total] = await Promise.all([
@@ -70,21 +78,26 @@ const createVente = async (req, res, next) => {
 
     if (!produits?.length) return res.status(400).json({ message: 'At least one product is required' });
 
-    // Fetch product prices and compute total
-    let totalPrice = 0;
-    const lineVente = [];
+    const produitIds = produits.map(p => p.produitId);
+    const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+    const priceMap   = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
     for (const item of produits) {
-      const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
-      if (!produit) return res.status(400).json({ message: `Produit ${item.produitId} not found` });
-      totalPrice += produit.unitPrice * item.quantity;
-      lineVente.push({ produitId: item.produitId, quantity: item.quantity, unitPrice: produit.unitPrice });
+      if (!priceMap.has(item.produitId))
+        return res.status(400).json({ message: `Produit ${item.produitId} not found` });
     }
-    totalPrice = parseFloat(totalPrice.toFixed(3));
+    const lineVente = produits.map(item => ({
+      produitId: item.produitId,
+      quantity : item.quantity,
+      unitPrice: priceMap.get(item.produitId),
+    }));
+    const totalPrice = parseFloat(
+      lineVente.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0).toFixed(3),
+    );
 
     const venteData = {
       clientName,
       clientAddress : clientAddress ?? null,
-      userId: req.user.id,
+      userId        : req.user.id,
       totalPrice,
       description   : description ?? null,
       date          : date ? new Date(date) : new Date(),
@@ -93,17 +106,31 @@ const createVente = async (req, res, next) => {
     else if (!req.body.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
     else venteData.companyId = req.body.companyId;
 
-    const vente = await prisma.vente.create({
-      data   : {
-        ...venteData,
-        venteProduits: { create: lineVente },
-      },
-      include: {
-        user : { select: { id: true, name: true } },
-        venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
-      },
+    const vente = await prisma.$transaction(async (tx) => {
+      const deltas = new Map();
+      for (const item of produits) accumulate(deltas, item.produitId, venteLineDelta(item.quantity, +1));
+      await assertStockDeltas(tx, deltas);
+
+      const v = await tx.vente.create({
+        data   : {
+          ...venteData,
+          venteProduits: { create: lineVente },
+        },
+        include: {
+          user : { select: { id: true, name: true } },
+          venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
+        },
+      });
+
+      await applyStockDeltas(tx, deltas, {
+        user : req.user,
+        ip   : req.ip,
+        cause: { entity: 'Vente', entityId: v.id, op: 'CREATE' },
+      });
+
+      return v;
     });
- 
+
     await log({
       user    : req.user,
       action  : 'CREATE_VENTE',
@@ -111,9 +138,9 @@ const createVente = async (req, res, next) => {
       entityId: vente.id,
       after   : {
         clientName,
-        user: vente.user.name,
+        user    : vente.user.name,
         totalPrice,
-        products    : lineVente.map(e => ({ produitId: e.produitId, quantity: e.quantity })),
+        products: lineVente.map(e => ({ produitId: e.produitId, quantity: e.quantity })),
       },
       ip: req.ip,
     });
@@ -125,42 +152,74 @@ const createVente = async (req, res, next) => {
 const updateVente = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const vid    = parseInt(id);
     const { clientName, clientAddress, produits, description, date } = req.body;
 
-    const existing = await prisma.vente.findUnique({ where: { id: parseInt(id) } });
+    const existing = await prisma.vente.findUnique({
+      where  : { id: vid },
+      include: { venteProduits: true },
+    });
     if (!existing) return res.status(404).json({ message: 'Vente not found' });
     if (req.user.role !== 'SUPER_ADMIN' && existing.companyId !== req.user.companyId)
       return res.status(403).json({ message: 'Access denied' });
     if (req.user.role !== 'SUPER_ADMIN' && req.body.companyId)
       return res.status(403).json({ message: 'Cannot change company assignment' });
 
-    const before = { clientName: existing.clientName, totalPrice: existing.totalPrice, description: existing.description };
+    const before     = { clientName: existing.clientName, totalPrice: existing.totalPrice, description: existing.description };
     const updateData = {};
-    if (clientName !== undefined)   updateData.clientName    = clientName;
+    if (clientName !== undefined)    updateData.clientName    = clientName;
     if (clientAddress !== undefined) updateData.clientAddress = clientAddress;
-    if (description !== undefined)  updateData.description   = description;
-    if (date !== undefined)         updateData.date          = new Date(date);
+    if (description !== undefined)   updateData.description   = description;
+    if (date !== undefined)          updateData.date          = new Date(date);
+
+    let oldLines = existing.venteProduits.map(l => ({ produitId: l.produitId, quantity: l.quantity }));
+    let newLines = oldLines;
+    let newLineVente = null;
 
     if (produits?.length) {
-      let totalPrice = 0;
-      const lineVente = [];
+      const produitIds = produits.map(p => p.produitId);
+      const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+      const priceMap   = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
       for (const item of produits) {
-        const produit = await prisma.produit.findUnique({ where: { id: item.produitId } });
-        if (!produit) return res.status(400).json({ message: `Produit ${item.produitId} not found` });
-        totalPrice += produit.unitPrice * item.quantity;
-        lineVente.push({ produitId: item.produitId, quantity: item.quantity, unitPrice: produit.unitPrice });
+        if (!priceMap.has(item.produitId))
+          return res.status(400).json({ message: `Produit ${item.produitId} not found` });
       }
-      updateData.totalPrice    = parseFloat(totalPrice.toFixed(3));
-      updateData.venteProduits = { deleteMany: {}, create: lineVente };
+      newLineVente = produits.map(item => ({
+        produitId: item.produitId,
+        quantity : item.quantity,
+        unitPrice: priceMap.get(item.produitId),
+      }));
+      updateData.totalPrice = parseFloat(
+        newLineVente.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0).toFixed(3),
+      );
+      newLines = newLineVente.map(l => ({ produitId: l.produitId, quantity: l.quantity }));
     }
 
-    const vente = await prisma.vente.update({
-      where  : { id: parseInt(id) },
-      data   : updateData,
-      include: {
-        user : { select: { id: true, name: true } },
-        venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
-      },
+    const vente = await prisma.$transaction(async (tx) => {
+      const deltas = new Map();
+      for (const l of oldLines) accumulate(deltas, l.produitId, venteLineDelta(l.quantity, -1));
+      for (const l of newLines) accumulate(deltas, l.produitId, venteLineDelta(l.quantity, +1));
+      await assertStockDeltas(tx, deltas);
+
+      if (newLineVente) {
+        updateData.venteProduits = { deleteMany: {}, create: newLineVente };
+      }
+      const v = await tx.vente.update({
+        where  : { id: vid },
+        data   : updateData,
+        include: {
+          user : { select: { id: true, name: true } },
+          venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
+        },
+      });
+
+      await applyStockDeltas(tx, deltas, {
+        user : req.user,
+        ip   : req.ip,
+        cause: { entity: 'Vente', entityId: vid, op: 'UPDATE' },
+      });
+
+      return v;
     });
 
     await log({
@@ -180,9 +239,13 @@ const updateVente = async (req, res, next) => {
 const deleteVente = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const vid    = parseInt(id);
     const existing = await prisma.vente.findUnique({
-      where  : { id: parseInt(id) },
-      include: { user: { select: { name: true } } },
+      where  : { id: vid },
+      include: {
+        user         : { select: { name: true } },
+        venteProduits: true,
+      },
     });
 
     if (!existing) return res.status(404).json({ message: 'Vente not found' });
@@ -191,7 +254,16 @@ const deleteVente = async (req, res, next) => {
     if (req.user.role === 'TRANSPORTEUR' && existing.userId !== req.user.id)
       return res.status(403).json({ message: 'You can only delete your own sales' });
 
-    await prisma.vente.delete({ where: { id: parseInt(id) } });
+    await prisma.$transaction(async (tx) => {
+      const deltas = new Map();
+      for (const l of existing.venteProduits) accumulate(deltas, l.produitId, venteLineDelta(l.quantity, -1));
+      await applyStockDeltas(tx, deltas, {
+        user : req.user,
+        ip   : req.ip,
+        cause: { entity: 'Vente', entityId: vid, op: 'DELETE' },
+      });
+      await tx.vente.delete({ where: { id: vid } });
+    });
 
     await log({
       user    : req.user,
@@ -199,9 +271,9 @@ const deleteVente = async (req, res, next) => {
       entity  : 'Vente',
       entityId: id,
       before  : {
-        clientName  : existing.clientName,
-        user: existing.user.name,
-        totalPrice  : existing.totalPrice,
+        clientName: existing.clientName,
+        user      : existing.user.name,
+        totalPrice: existing.totalPrice,
       },
       ip: req.ip,
     });

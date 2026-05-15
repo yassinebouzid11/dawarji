@@ -79,8 +79,8 @@ export const getCommandes = (page = 1, limit = 10, startDate?: string, endDate?:
   return api.get(`/commandes?${params.toString()}`);
 };
 export const getCommandeById = (id: number) => api.get(`/commandes/${id}`);
-export const createCommande = (data: { clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string }) => api.post('/commandes', data);
-export const updateCommande = (id: number, data: Partial<{ clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string }>) => api.put(`/commandes/${id}`, data);
+export const createCommande = (data: { clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string; date?: string }) => api.post('/commandes', data);
+export const updateCommande = (id: number, data: Partial<{ clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string; date?: string }>) => api.put(`/commandes/${id}`, data);
 export const deleteCommande = (id: number) => api.delete(`/commandes/${id}`);
 
 // Depenses endpoints

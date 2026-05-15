@@ -24,6 +24,11 @@ const textareaCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-
   placeholder:text-slate-400`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 // ── Status badge ──────────────────────────────────────────────────────────────
 const statusMeta: Record<string, { label: string; cls: string }> = {
   pending     : { label: 'Pending',     cls: 'bg-amber-100  text-amber-700'  },
@@ -146,7 +151,7 @@ const ProduitLineItem = ({
 // ── Page ──────────────────────────────────────────────────────────────────────
 const CommandesPage = () => {
   const [page, setPage]               = useState(1);
-  const [limit, setLimit]             = useState(5);
+  const [limit, setLimit]             = useState(10);
   const [startDate, setStartDate]     = useState('');
   const [endDate, setEndDate]         = useState('');
   const [clientFilter, setClientFilter]           = useState('');
@@ -163,6 +168,7 @@ const CommandesPage = () => {
     clientId: '', transporteurId: '',
     produits: [] as ProduitLine[],
     description: '', status: 'pending',
+    date: todayISO(),
   };
   const [formData, setFormData] = useState(emptyForm);
   const originalFormData = useRef(emptyForm);
@@ -209,6 +215,7 @@ const CommandesPage = () => {
       produits      : c.commandeProduits?.map((cp: any) => ({ produitId: cp.produitId, quantity: cp.quantity })) || [],
       description   : c.description || '',
       status        : c.status,
+      date          : c.dateISO || todayISO(),
     };
     setFormData(data);
     originalFormData.current = data;
@@ -264,6 +271,7 @@ const CommandesPage = () => {
           produits      : formData.produits,
           description   : formData.description,
           status        : formData.status,
+          ...(formData.date ? { date: formData.date } : {}),
         });
         showToast('Order created successfully');
       }
@@ -522,15 +530,22 @@ const CommandesPage = () => {
           />
         </div>
 
-        {/* Status */}
-        <div>
-          <label className={labelCls}>Status</label>
-          <select className={selectCls} value={formData.status}
-                  onChange={e => setFormData({ ...formData, status: e.target.value })}>
-            {Object.entries(statusMeta).map(([val, { label }]) => (
-              <option key={val} value={val}>{label}</option>
-            ))}
-          </select>
+        {/* Status + Date */}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className={labelCls}>Status</label>
+            <select className={selectCls} value={formData.status}
+                    onChange={e => setFormData({ ...formData, status: e.target.value })}>
+              {Object.entries(statusMeta).map(([val, { label }]) => (
+                <option key={val} value={val}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelCls}>Date</label>
+            <input type="date" className={inputCls} value={formData.date}
+                   onChange={e => setFormData({ ...formData, date: e.target.value })} />
+          </div>
         </div>
 
         {/* Products */}

@@ -24,7 +24,10 @@ export interface Client {
 export interface Produit {
   id: number;
   productName: string;
-  quantity: number;
+  quantity: number;             // on-hand (physical stock)
+  quantityInProgress: number;   // committed to active commandes
+  quantityDelivered: number;    // cumulative shipped
+  available: number;            // derived: max(quantity - quantityInProgress, 0)
   unitPrice: number;
   description?: string;
   companyId: number;

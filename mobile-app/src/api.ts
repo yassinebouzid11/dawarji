@@ -5,7 +5,7 @@ import {
 } from './types';
 
 
-const API_BASE_URL = 'http://192.168.43.38:5000/api';
+const API_BASE_URL = 'http://192.168.1.14:5000/api';
 
 class ApiService {
   private api: AxiosInstance;

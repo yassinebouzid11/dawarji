@@ -6,14 +6,8 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get('/transporteurs-daily',
-  authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'),
-  getTransporteursDaily,
-);
+router.get('/transporteurs-daily',authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'), getTransporteursDaily);
 
-router.get('/transporteur-daily/:userId',
-  authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'),
-  getTransporteurDailyDetails,
-);
+router.get('/transporteur-daily/:userId',authorize('SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'), getTransporteurDailyDetails);
 
 module.exports = router;

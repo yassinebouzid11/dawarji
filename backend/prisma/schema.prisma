@@ -82,8 +82,9 @@ model Commande {
   clientId      Int
   transporteurId Int
   companyId     Int
-  date          DateTime @default(now())
-  status        String   @default("pending") // pending, in_progress, completed, cancelled
+  date          DateTime @default(now())                 // when the order is scheduled for
+  status        String   @default("pending")             // pending, in_progress, completed, cancelled
+  completedAt   DateTime?                                // set when status transitions to 'completed', cleared on revert
   totalPrice    Float?   @default(0)
   description   String?
   createdAt     DateTime @default(now())
@@ -103,6 +104,7 @@ model CommandeProduit {
   commandeId Int
   produitId  Int
   quantity   Int
+  unitPrice  Float    // snapshot of produit.unitPrice at the time the line was created
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -170,14 +172,16 @@ model Depense {
 }
 
 model Produit {
-  id          Int      @id @default(autoincrement())
-  productName String
-  quantity    Int      @default(0)
-  unitPrice   Float
-  description String?
-  companyId   Int
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                 Int      @id @default(autoincrement())
+  productName        String
+  quantity           Int      @default(0) // on-hand (physical stock)
+  quantityInProgress Int      @default(0) // committed to active commandes (pending/in_progress)
+  quantityDelivered  Int      @default(0) // cumulative shipped out (completed commandes + ventes)
+  unitPrice          Float
+  description        String?
+  companyId          Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   // Relations
   company              Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)

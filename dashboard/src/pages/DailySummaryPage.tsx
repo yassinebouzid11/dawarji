@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getTransporteursDaily, getTransporteurDailyDetails } from '../services/api';
 import Modal from '../components/Modal';
+import Pagination from '../components/Pagination';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmtTND = (n: number) =>
@@ -74,6 +75,10 @@ const DailySummaryPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Client-side pagination (server returns the full list)
+  const [page, setPage]   = useState(1);
+  const [limit, setLimit] = useState(10);
+
   // Details modal
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -81,6 +86,9 @@ const DailySummaryPage = () => {
   const [activeRow, setActiveRow] = useState<SummaryRow | null>(null);
   // Drill-down: when set, the modal shows that single item's full detail view instead of the day summary.
   const [drillDown, setDrillDown] = useState<{ type: 'commande' | 'vente' | 'depense'; data: any } | null>(null);
+
+  // Reset to page 1 when the date changes
+  useEffect(() => { setPage(1); }, [date]);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,7 +131,7 @@ const DailySummaryPage = () => {
     : drillDown.type === 'vente'    ? `Sale #${drillDown.data.id}`
     : `Expense #${drillDown.data.id}`;
 
-  // ── Aggregates across the table for the header KPIs ──
+  // KPI bar — aggregates across ALL rows, not just the current page.
   const totals = rows.reduce(
     (acc, r) => ({
       completed : acc.completed  + r.commandes.completed.count,
@@ -135,6 +143,10 @@ const DailySummaryPage = () => {
     { completed: 0, inProgress: 0, ventes: 0, revenue: 0, depenses: 0 },
   );
   const netTotal = totals.revenue - totals.depenses;
+
+  // Client-side slice
+  const pages       = Math.max(1, Math.ceil(rows.length / limit));
+  const displayRows = rows.slice((page - 1) * limit, page * limit);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 min-h-full">
@@ -197,9 +209,9 @@ const DailySummaryPage = () => {
             <tbody className="divide-y divide-slate-50">
               {loading ? (
                 <tr><td colSpan={8} className="text-center text-slate-400 py-12">Loading…</td></tr>
-              ) : rows.length === 0 ? (
+              ) : displayRows.length === 0 ? (
                 <tr><td colSpan={8} className="text-center text-slate-400 py-12">No transporteurs in this company.</td></tr>
-              ) : rows.map(r => (
+              ) : displayRows.map(r => (
                 <tr key={r.id} className="hover:bg-slate-50/60 transition-colors">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -247,6 +259,16 @@ const DailySummaryPage = () => {
           </table>
         </div>
       </div>
+
+      {/* ── Pagination ── */}
+      <Pagination
+        page={page}
+        pages={pages}
+        total={rows.length}
+        limit={limit}
+        onChange={setPage}
+        onLimitChange={(l) => { setLimit(l); setPage(1); }}
+      />
 
       {/* ── Details Modal ── */}
       <Modal open={detailsOpen} title={modalTitle}
@@ -417,11 +439,11 @@ const CommandeDetailView = ({ c }: { c: any }) => (
             <div>
               <p className="text-sm font-medium text-slate-800">{cp.produit?.productName ?? '—'}</p>
               <p className="text-xs text-slate-400">
-                {Number(cp.produit?.unitPrice ?? 0).toFixed(3)} DT × {cp.quantity}
+                {Number(cp.unitPrice ?? 0).toFixed(3)} DT × {cp.quantity}
               </p>
             </div>
             <span className="text-sm font-semibold text-slate-700">
-              {(Number(cp.produit?.unitPrice ?? 0) * cp.quantity).toFixed(3)} DT
+              {(Number(cp.unitPrice ?? 0) * cp.quantity).toFixed(3)} DT
             </span>
           </div>
         ))}

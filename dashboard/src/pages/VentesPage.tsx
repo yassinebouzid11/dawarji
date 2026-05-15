@@ -126,7 +126,7 @@ const VentesPage = () => {
   const { user } = useAuth();
 
   const [page, setPage]         = useState(1);
-  const [limit, setLimit]       = useState(5);
+  const [limit, setLimit]       = useState(10);
   const [searchClient, setSearchClient] = useState('');
   const [searchUser, setSearchUser]     = useState('');
   const [startDate, setStartDate]       = useState('');
