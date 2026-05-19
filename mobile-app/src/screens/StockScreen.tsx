@@ -12,6 +12,7 @@ import { colors, radius } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
+import { NotificationBell } from '../ui/NotificationBell';
 
 // Thresholds mirror dashboard/src/pages/ProduitsPage.tsx — keep them in sync.
 const STOCK_CRITICAL = 5;
@@ -64,6 +65,7 @@ export const StockScreen = () => {
       <ScreenHeader
         title="Stock"
         subtitle={`${items.length} product${items.length !== 1 ? 's' : ''} available`}
+        right={<NotificationBell />}
       />
 
       <View style={styles.searchWrap}>

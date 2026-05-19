@@ -34,14 +34,14 @@ const login = async (email, password, ip) => {
   const isPasswordValid = await comparePassword(password, user.password);
   if (!isPasswordValid) throw new Error('Invalid credentials');
 
-  // Update lastLoginAt
-  await prisma.user.update({
-    where: { id: user.id },
-    data : { lastLoginAt: new Date() },
-  });
+  // Update lastLoginAt — best effort, fire-and-forget. A transient DB
+  // lock on this row must never prevent the user from logging in.
+  prisma.user
+    .update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+    .catch(err => console.error('[Auth] lastLoginAt update failed:', err.message));
 
-  // Audit log
-  await log({
+  // Audit log — already swallows its own errors; don't block login on it.
+  log({
     user  : { id: user.id, name: user.name, role: user.role, companyId: user.companyId },
     action: 'LOGIN',
     entity: 'Auth',

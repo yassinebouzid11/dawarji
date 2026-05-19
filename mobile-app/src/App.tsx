@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { RealtimeProvider } from './contexts/RealtimeContext';
 import { RootNavigator } from './navigation/RootNavigator';
 import { ToastHost } from './ui/Toast';
 
@@ -14,9 +15,11 @@ export default function App() {
       <SafeAreaProvider>
         <AuthProvider>
           <ToastProvider>
-            <StatusBar style="dark" />
-            <RootNavigator />
-            <ToastHost />
+            <RealtimeProvider>
+              <StatusBar style="dark" />
+              <RootNavigator />
+              <ToastHost />
+            </RealtimeProvider>
           </ToastProvider>
         </AuthProvider>
       </SafeAreaProvider>

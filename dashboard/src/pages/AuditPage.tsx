@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getLogs } from '../services/api';
+import { getLogs, getCompanies } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../contexts/AuthContext';
 import Table from '../components/Table';
@@ -37,15 +37,7 @@ const actionMeta: Record<string, { cls: string; label: string }> = {
   STOCK_RETURN     : { cls: 'bg-amber-50   text-amber-600   border-amber-200',    label: 'Return Stock'   },
   STOCK_ADJUST     : { cls: 'bg-slate-50   text-slate-600   border-slate-200',    label: 'Adjust Stock'   },
 };
-const actionMetaSuperAdmin: Record<string, { cls: string; label: string }> = {
-  LOGIN            : { cls: 'bg-blue-50   text-blue-600   border-blue-200',    label: 'Login'           },
-  CREATE_USER      : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create User'    },
-  UPDATE_USER      : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update User'     },
-  DELETE_USER      : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete User'     },
-  CREATE_COMPANY   : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Company' },
-  UPDATE_COMPANY   : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Company'  },
-  DELETE_COMPANY   : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Company'  },
-};
+
 
 const ActionBadge = ({ action }: { action: string }) => {
   const meta = actionMeta[action] ?? { cls: 'bg-slate-50 text-slate-500 border-slate-200', label: action };
@@ -138,23 +130,34 @@ const AuditPage = () => {
   const [limit, setLimit]       = useState(10);
   const [filterAction, setFilterAction] = useState('');
   const [filterEntity, setFilterEntity] = useState('');
+  const [filterCompany, setFilterCompany] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate]     = useState('');
   const [selectedLog, setSelectedLog] = useState<any>(null);
 
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+
+  // Company list for the SUPER_ADMIN-only company filter
+  const { data: companiesData } = useFetch(
+    () => (isSuperAdmin ? getCompanies() : Promise.resolve({ data: { companies: [] } } as any)),
+    [isSuperAdmin]
+  );
+  const companies = companiesData?.companies || [];
+
   const { data, loading, error } = useFetch(
-    () => getLogs(page, limit, filterAction || undefined, filterEntity || undefined, startDate || undefined, endDate || undefined),
-    [page, limit, filterAction, filterEntity, startDate, endDate]
+    () => getLogs(page, limit, filterAction || undefined, filterEntity || undefined, startDate || undefined, endDate || undefined, filterCompany || undefined),
+    [page, limit, filterAction, filterEntity, startDate, endDate, filterCompany]
   );
 
   const logs       = data?.logs       || [];
   const pagination = data?.pagination || { page: 1, pages: 1, total: 0 };
 
-  const hasFilters = filterAction || filterEntity || startDate || endDate;
+  const hasFilters = filterAction || filterEntity || filterCompany || startDate || endDate;
 
   const clearFilters = () => {
     setFilterAction('');
     setFilterEntity('');
+    setFilterCompany('');
     setStartDate('');
     setEndDate('');
     setPage(1);
@@ -162,7 +165,7 @@ const AuditPage = () => {
 
   const entities = ['Commande','Client','Produit','Depense','User','Company','Vente','Auth'];
   const actions  = Object.keys( actionMeta);
-  const actionsSuperAdmin  = Object.keys( actionMetaSuperAdmin);
+
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 min-h-full">
@@ -195,11 +198,7 @@ const AuditPage = () => {
                      outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         >
           <option value="">All actions</option>
-          {user?.role === 'SUPER_ADMIN'
-            ? actionsSuperAdmin.map(a => (
-                <option key={a} value={a}>{actionMetaSuperAdmin[a].label}</option>
-              ))
-            : actions.map(a => (
+          { actions.map(a => (
                 <option key={a} value={a}>{actionMeta[a].label}</option>
               ))}
         </select>
@@ -214,6 +213,21 @@ const AuditPage = () => {
           <option value="">All entities</option>
           {entities.map(e => <option key={e} value={e}>{e}</option>)}
         </select>
+
+        {/* Company filter — SUPER_ADMIN only */}
+        {isSuperAdmin && (
+          <select
+            value={filterCompany}
+            onChange={e => { setFilterCompany(e.target.value); setPage(1); }}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700
+                       outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+          >
+            <option value="">All companies</option>
+            {companies.map((c: any) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        )}
 
         {/* Date range */}
         <input

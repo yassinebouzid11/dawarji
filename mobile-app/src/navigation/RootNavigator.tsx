@@ -20,6 +20,7 @@ import { VentesScreen } from '../screens/VentesScreen';
 import { CreateVenteScreen } from '../screens/CreateVenteScreen';
 import { VenteDetailScreen } from '../screens/VenteDetailScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { NotificationsScreen } from '../screens/NotificationsScreen';
 
 const RootStack  = createStackNavigator();
 const Tabs       = createBottomTabNavigator();
@@ -114,7 +115,14 @@ export const RootNavigator = () => {
     <NavigationContainer>
       <RootStack.Navigator screenOptions={stackOptions}>
         {isLoggedIn ? (
-          <RootStack.Screen name="Main"  component={TabNavigator} />
+          <>
+            <RootStack.Screen name="Main"  component={TabNavigator} />
+            <RootStack.Screen
+              name="Notifications"
+              component={NotificationsScreen}
+              options={{ presentation: 'modal' }}
+            />
+          </>
         ) : (
           <RootStack.Screen name="Login" component={LoginScreen} />
         )}

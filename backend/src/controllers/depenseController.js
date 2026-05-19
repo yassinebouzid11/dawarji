@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { log } = require('../services/auditService');
+const { resolveStaff, notify } = require('../services/notificationService');
 
 const getDepenses = async (req, res, next) => {
   try {
@@ -75,6 +76,19 @@ const createDepense = async (req, res, next) => {
       ip      : req.ip,
     });
 
+    {
+      const staff = await resolveStaff(depense.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : depense.companyId,
+        type        : 'DEPENSE_CREATED',
+        title       : `Expense added — ${Number(depense.amount).toFixed(3)} DT`,
+        body        : `${depense.description || 'No description'} · by ${depense.user?.name ?? ''}`.trim(),
+        entity      : 'Depense',
+        entityId    : depense.id,
+      });
+    }
+
     res.status(201).json(depense);
   } catch (error) { next(error); }
 };
@@ -101,6 +115,19 @@ const updateDepense = async (req, res, next) => {
       ip      : req.ip,
     });
 
+    {
+      const staff = await resolveStaff(depense.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : depense.companyId,
+        type        : 'DEPENSE_UPDATED',
+        title       : `Expense updated — ${Number(depense.amount).toFixed(3)} DT`,
+        body        : `${depense.description || 'No description'} · by ${depense.user?.name ?? ''}`.trim(),
+        entity      : 'Depense',
+        entityId    : depense.id,
+      });
+    }
+
     res.status(200).json(depense);
   } catch (error) { next(error); }
 };
@@ -123,6 +150,19 @@ const deleteDepense = async (req, res, next) => {
       before  : { amount: existing.amount, description: existing.description },
       ip      : req.ip,
     });
+
+    {
+      const staff = await resolveStaff(existing.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : existing.companyId,
+        type        : 'DEPENSE_DELETED',
+        title       : `Expense deleted — ${Number(existing.amount).toFixed(3)} DT`,
+        body        : existing.description || 'No description',
+        entity      : 'Depense',
+        entityId    : parseInt(id),
+      });
+    }
 
     res.status(200).json({ message: 'Depense deleted successfully' });
   } catch (error) { next(error); }

@@ -12,6 +12,7 @@ import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
+import { NotificationBell } from '../ui/NotificationBell';
 
 export const VentesScreen = ({ navigation }: any) => {
   const { show } = useToast();
@@ -47,7 +48,7 @@ export const VentesScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Direct Sales" subtitle={`${items.length} sale${items.length !== 1 ? 's' : ''}`} />
+      <ScreenHeader title="Direct Sales" subtitle={`${items.length} sale${items.length !== 1 ? 's' : ''}`} right={<NotificationBell />} />
 
       <View style={styles.summaryWrap}>
         <View style={styles.summaryCard}>

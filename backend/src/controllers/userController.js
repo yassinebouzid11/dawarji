@@ -89,7 +89,7 @@ const createUser = async (req, res, next) => {
 const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, email, role, companyId, password } = req.body;
+    const { name, email, role, companyId, password, currentPassword } = req.body;
 
     if (companyId !== undefined && !['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'].includes(req.user.role))
       return res.status(403).json({ message: 'Only SUPER_ADMIN can assign companies' });
@@ -110,6 +110,17 @@ const updateUser = async (req, res, next) => {
     let passwordChanged = false;
     if (password !== undefined && password !== '') {
       if (password.length < 6) return res.status(400).json({ message: 'Password must be at least 6 characters' });
+
+      // Self-service password change requires the current password.
+      // Admin-initiated resets on other accounts do not.
+      if (req.user.id === parseInt(id)) {
+        if (!currentPassword) return res.status(400).json({ message: 'Current password is required' });
+        const account = await prisma.user.findUnique({ where: { id: parseInt(id) }, select: { password: true } });
+        const { comparePassword } = require('../utils/auth');
+        const ok = account && await comparePassword(currentPassword, account.password);
+        if (!ok) return res.status(400).json({ message: 'Current password is incorrect' });
+      }
+
       const { hashPassword } = require('../utils/auth');
       updateData.password = await hashPassword(password);
       passwordChanged = true;

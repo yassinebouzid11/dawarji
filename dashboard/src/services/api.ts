@@ -41,7 +41,7 @@ export const createUser = (data: { name: string; email: string; password: string
   api.post('/users', data);
 export const updateUser = (
   id: number,
-  data: Partial<{ name: string; email: string; role: string; password: string; companyId: number | string }>,
+  data: Partial<{ name: string; email: string; role: string; password: string; currentPassword: string; companyId: number | string }>,
 ) => api.put(`/users/${id}`, data);
 export const deleteUser = (id: number) => api.delete(`/users/${id}`);
 
@@ -132,6 +132,14 @@ export const updateProduit = (id: number, data: any) => api.put(`/produits/${id}
 export const restockProduit = (id: number, delta: number) => api.patch(`/produits/${id}/restock`, { delta });
 export const deleteProduit = (id: number) => api.delete(`/produits/${id}`);
 
+// Notifications
+export const getNotifications = (page = 1, limit = 20) =>
+  api.get(`/notifications?page=${page}&limit=${limit}`);
+export const markNotificationRead = (id: number) =>
+  api.patch(`/notifications/${id}/read`);
+export const markAllNotificationsRead = () =>
+  api.patch('/notifications/read-all');
+
 // Dashboard endpoints
 export const getDashboard = () => api.get('/dashboard');
 
@@ -150,6 +158,7 @@ export const getLogs = (
   entity?  : string,
   startDate?: string,
   endDate?  : string,
+  companyId?: string,
 ) => {
   const params = new URLSearchParams();
   params.append('page',  page.toString());
@@ -158,6 +167,7 @@ export const getLogs = (
   if (entity)    params.append('entity',    entity);
   if (startDate) params.append('startDate', startDate);
   if (endDate)   params.append('endDate',   endDate);
+  if (companyId) params.append('companyId', companyId);
   return api.get(`/audit?${params.toString()}`);
 };
 

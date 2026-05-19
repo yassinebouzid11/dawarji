@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import * as api from '../services/api';
+import NotificationBell from './NotificationBell';
 
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
@@ -35,7 +36,7 @@ const navGroups = [
   {
     label: 'General',
     items: [
-      { path: '/dashboard', key: 'dashboard', label: 'Dashboard', roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR','TRANSPORTEUR'] },
+      { path: '/dashboard', key: 'dashboard', label: 'Dashboard', roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
       { path: '/companies', key: 'companies', label: 'Companies', roles: ['SUPER_ADMIN'] },
     ],
   },
@@ -53,7 +54,7 @@ const navGroups = [
   {
     label: 'Reports',
     items: [
-      { path: '/daily-summary', key: 'daily', label: 'Daily Summary', roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/daily-summary', key: 'daily', label: 'Daily Summary', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
     ],
   },
   {
@@ -110,6 +111,11 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
         </div>
         <span className="text-base font-bold text-slate-800 tracking-tight">Dawarji</span>
 
+        {/* Notification bell — desktop only (mobile uses the top header) */}
+        <div className="ml-auto hidden md:block">
+          <NotificationBell />
+        </div>
+
         {/* Close button — mobile only */}
         <button onClick={onClose}
                 className="ml-auto md:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
@@ -159,7 +165,8 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
 
       {/* User footer */}
       <div className="px-3 py-4 border-t border-slate-100 space-y-3 flex-shrink-0">
-        <div className="flex items-center gap-3 px-2">
+        <Link to="/profile" onClick={handleNavClick}
+              className="flex items-center gap-3 px-2 py-1.5 -mx-0 rounded-xl hover:bg-slate-50 transition-colors">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
                style={{ background: 'linear-gradient(135deg,#6c63ff,#a78bfa)' }}>
             {initials}
@@ -168,7 +175,7 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
             <p className="text-sm font-semibold text-slate-800 truncate">{user.name}</p>
             <p className="text-xs text-slate-400 truncate">{companyName ?? user.email}</p>
           </div>
-        </div>
+        </Link>
         <div className="px-2">
           <span className={`inline-block text-[10px] font-semibold px-2.5 py-1 rounded-full ${role.className}`}>
             {role.label}

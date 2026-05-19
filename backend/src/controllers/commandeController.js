@@ -2,6 +2,7 @@ const prisma = require('../config/database');
 const { log } = require('../services/auditService');
 const { accumulate, assertStockDeltas, applyStockDeltas } = require('../utils/stock');
 const { dayRange, fmtDay } = require('../utils/dayRange');
+const { resolveStaff, notify, pushOrder } = require('../services/notificationService');
 
 // Per-line signed delta to apply to the produit counters for a given commande status.
 // `sign` is +1 when applying, -1 when reversing.
@@ -155,6 +156,20 @@ const createCommande = async (req, res, next) => {
       ip      : req.ip,
     });
 
+    // Live push to the assigned transporteur (mobile) + a stored notification.
+    pushOrder(commande.transporteurId, 'order:new', commande);
+    if (commande.transporteurId !== req.user.id) {
+      await notify({
+        recipientIds: [commande.transporteurId],
+        companyId   : commande.companyId,
+        type        : 'COMMANDE_ASSIGNED',
+        title       : `New order #${commande.id} assigned`,
+        body        : `${commande.client?.name ?? 'Client'} · ${totalPrice} DT`,
+        entity      : 'Commande',
+        entityId    : commande.id,
+      });
+    }
+
     res.status(201).json(commande);
   } catch (error) { next(error); }
 };
@@ -249,6 +264,34 @@ const updateCommande = async (req, res, next) => {
       ip      : req.ip,
     });
 
+    // Notify company staff (manager/répartiteur) on a status change — exclude the actor.
+    if (oldStatus !== newStatus) {
+      const staff = await resolveStaff(commande.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : commande.companyId,
+        type        : 'COMMANDE_STATUS',
+        title       : `Order #${commande.id} → ${commande.status}`,
+        body        : `${commande.client?.name ?? 'Client'} · ${commande.transporteur?.name ?? ''}`.trim(),
+        entity      : 'Commande',
+        entityId    : commande.id,
+      });
+      // Also notify the assigned transporteur — unless he made the change himself.
+      if (commande.transporteurId !== req.user.id) {
+        await notify({
+          recipientIds: [commande.transporteurId],
+          companyId   : commande.companyId,
+          type        : 'COMMANDE_STATUS',
+          title       : `Order #${commande.id} → ${commande.status}`,
+          body        : `${commande.client?.name ?? 'Client'}`,
+          entity      : 'Commande',
+          entityId    : commande.id,
+        });
+      }
+    }
+    // Live push so the transporteur's mobile app refreshes.
+    pushOrder(commande.transporteurId, 'order:update', commande);
+
     res.status(200).json(commande);
   } catch (error) { next(error); }
 };
@@ -296,6 +339,32 @@ const deleteCommande = async (req, res, next) => {
       },
       ip      : req.ip,
     });
+
+    {
+      const staff = await resolveStaff(commande.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : commande.companyId,
+        type        : 'COMMANDE_DELETED',
+        title       : `Order #${cid} deleted`,
+        body        : `${commande.client?.name ?? 'Client'} · ${commande.transporteur?.name ?? ''}`.trim(),
+        entity      : 'Commande',
+        entityId    : cid,
+      });
+      // Also notify the assigned transporteur — unless he deleted it himself.
+      if (commande.transporteurId !== req.user.id) {
+        await notify({
+          recipientIds: [commande.transporteurId],
+          companyId   : commande.companyId,
+          type        : 'COMMANDE_DELETED',
+          title       : `Order #${cid} deleted`,
+          body        : `${commande.client?.name ?? 'Client'}`,
+          entity      : 'Commande',
+          entityId    : cid,
+        });
+      }
+    }
+    pushOrder(commande.transporteurId, 'order:update', { id: cid, status: 'deleted' });
 
     res.status(200).json({ message: 'Commande deleted successfully' });
   } catch (error) { next(error); }

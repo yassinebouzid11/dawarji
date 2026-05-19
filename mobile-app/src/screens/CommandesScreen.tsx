@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useMemo } from 'react';
+import React, { useCallback, useState, useMemo, useEffect } from 'react';
 import {
   View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator,
   TouchableOpacity,
@@ -8,11 +8,13 @@ import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../api';
 import { Commande, CommandeStatus } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useRealtime } from '../contexts/RealtimeContext';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
 import { StatusBadge } from '../ui/StatusBadge';
 import { EmptyState } from '../ui/EmptyState';
+import { NotificationBell } from '../ui/NotificationBell';
 
 type Filter = 'all' | CommandeStatus;
 
@@ -25,6 +27,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 export const CommandesScreen = ({ navigation }: any) => {
   const { show } = useToast();
+  const { ordersTick } = useRealtime();
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -43,6 +46,9 @@ export const CommandesScreen = ({ navigation }: any) => {
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Reload when a real-time order event arrives (socket).
+  useEffect(() => { if (ordersTick > 0) load(); }, [ordersTick, load]);
 
   const filtered = useMemo(
     () => filter === 'all' ? commandes : commandes.filter(c => c.status === filter),
@@ -74,6 +80,7 @@ export const CommandesScreen = ({ navigation }: any) => {
       <ScreenHeader
         title="My Deliveries"
         subtitle={`${filtered.length} ${filter === 'all' ? '' : filter.replace('_', ' ') + ' '}order${filtered.length !== 1 ? 's' : ''}`}
+        right={<NotificationBell />}
       />
 
       <View style={styles.filtersWrap}>

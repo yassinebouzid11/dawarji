@@ -2,6 +2,7 @@ const prisma = require('../config/database');
 const { log } = require('../services/auditService');
 const { accumulate, assertStockDeltas, applyStockDeltas } = require('../utils/stock');
 const { dayRange } = require('../utils/dayRange');
+const { resolveStaff, notify } = require('../services/notificationService');
 
 // Ventes are immediate deliveries: each line moves on-hand stock into delivered.
 const venteLineDelta = (qty, sign) => ({
@@ -145,6 +146,19 @@ const createVente = async (req, res, next) => {
       ip: req.ip,
     });
 
+    {
+      const staff = await resolveStaff(vente.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : vente.companyId,
+        type        : 'VENTE_CREATED',
+        title       : `New direct sale — ${Number(vente.totalPrice).toFixed(3)} DT`,
+        body        : `${vente.clientName} · by ${vente.user?.name ?? ''}`.trim(),
+        entity      : 'Vente',
+        entityId    : vente.id,
+      });
+    }
+
     res.status(201).json(vente);
   } catch (error) { next(error); }
 };
@@ -232,6 +246,19 @@ const updateVente = async (req, res, next) => {
       ip      : req.ip,
     });
 
+    {
+      const staff = await resolveStaff(vente.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : vente.companyId,
+        type        : 'VENTE_UPDATED',
+        title       : `Direct sale updated — ${Number(vente.totalPrice).toFixed(3)} DT`,
+        body        : `${vente.clientName} · by ${vente.user?.name ?? ''}`.trim(),
+        entity      : 'Vente',
+        entityId    : vente.id,
+      });
+    }
+
     res.status(200).json(vente);
   } catch (error) { next(error); }
 };
@@ -277,6 +304,19 @@ const deleteVente = async (req, res, next) => {
       },
       ip: req.ip,
     });
+
+    {
+      const staff = await resolveStaff(existing.companyId, req.user.id);
+      await notify({
+        recipientIds: staff,
+        companyId   : existing.companyId,
+        type        : 'VENTE_DELETED',
+        title       : `Direct sale deleted — ${Number(existing.totalPrice).toFixed(3)} DT`,
+        body        : `${existing.clientName} · by ${existing.user?.name ?? ''}`.trim(),
+        entity      : 'Vente',
+        entityId    : vid,
+      });
+    }
 
     res.status(200).json({ message: 'Vente deleted successfully' });
   } catch (error) { next(error); }

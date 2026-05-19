@@ -32,6 +32,7 @@ model Company {
   ventes    Vente[]
   depenses  Depense[]
   auditLogs AuditLog[]
+  notifications Notification[]
 
   @@map("companies")
 }
@@ -53,8 +54,28 @@ model User {
   ventes      Vente[]
   depenses    Depense[]
   auditLogs   AuditLog[]
+  notifications Notification[]
 
   @@map("users")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int                  // recipient
+  companyId Int?
+  type      String               // COMMANDE_STATUS, COMMANDE_ASSIGNED, VENTE_CREATED, DEPENSE_CREATED
+  title     String
+  body      String?
+  entity    String?              // Commande, Vente, Depense
+  entityId  String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+  @@map("notifications")
 }
 
 model Client {

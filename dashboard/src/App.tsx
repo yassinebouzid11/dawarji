@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useState } from 'react';
 import { AuthProvider } from './contexts/AuthContext';
+import { NotificationsProvider } from './contexts/NotificationsContext';
 import Sidebar from './components/Sidebar';
+import NotificationBell from './components/NotificationBell';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardHome from './pages/DashboardHome';
 import UsersPage from './pages/UsersPage';
@@ -14,6 +16,7 @@ import ProduitsPage from './pages/ProduitsPage';
 import CompaniesPage from './pages/CompaniesPage';
 import AuditPage from './pages/AuditPage';
 import DailySummaryPage from './pages/DailySummaryPage';
+import ProfilePage from './pages/ProfilePage';
 
 const App = () => (
   <AuthProvider>
@@ -33,6 +36,7 @@ const ProtectedLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
+    <NotificationsProvider>
     <div className="flex min-h-screen bg-slate-100">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -67,12 +71,18 @@ const ProtectedLayout = () => {
             </div>
             <span className="text-sm font-bold text-slate-800 tracking-tight">Dawarji</span>
           </div>
+
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
         </header>
 
         {/* ── Page content ── */}
         <main className="flex-1">
           <Routes>
-            <Route path="dashboard" element={<DashboardHome />} />
+            <Route path="dashboard" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN','COMPANY_MANAGER']} />}>
+              <Route index element={<DashboardHome />} />
+            </Route>
             <Route path="users" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR']} />}>
               <Route index element={<UsersPage />} />
             </Route>
@@ -91,7 +101,7 @@ const ProtectedLayout = () => {
             <Route path="depenses" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR']} />}>
               <Route index element={<DepensesPage />} />
             </Route>
-            <Route path="ventes" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR','TRANSPORTEUR']} />}>
+            <Route path="ventes" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR']} />}>
               <Route index element={<VentesPage />} />
             </Route>
             <Route path="audit" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN','COMPANY_MANAGER']} />}>
@@ -100,12 +110,16 @@ const ProtectedLayout = () => {
             <Route path="daily-summary" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR','SUPER_ADMIN']} />}>
               <Route index element={<DailySummaryPage />} />
             </Route>
+            <Route path="profile" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR']} />}>
+              <Route index element={<ProfilePage />} />
+            </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>
 
       </div>
     </div>
+    </NotificationsProvider>
   );
 };
 

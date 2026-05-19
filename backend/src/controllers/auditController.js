@@ -26,7 +26,8 @@ const getLogs = async (req, res, next) => {
     if (req.user.role === 'COMPANY_MANAGER') {
       where.companyId = req.user.companyId;
     } else if (req.user.role === 'SUPER_ADMIN') {
-      where.userRole = 'SUPER_ADMIN'; 
+      // Sees all logs across every company; optional company filter.
+      if (companyId) where.companyId = parseInt(companyId);
     }
 
     // ── Optional filters ───────────────────────────────────────────────────

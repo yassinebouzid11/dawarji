@@ -1,9 +1,11 @@
 require('dotenv').config();
+const http = require('http');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const { PrismaClient } = require('@prisma/client');
+const { initSocket } = require('./src/socket');
 
 const authRoutes = require('./src/routes/auth');
 const userRoutes = require('./src/routes/users');
@@ -16,6 +18,7 @@ const companyRoutes = require('./src/routes/companies');
 const dashboardRoutes = require('./src/routes/dashboard');
 const auditRoutes     = require('./src/routes/audit');
 const reportRoutes    = require('./src/routes/reports');
+const notificationRoutes = require('./src/routes/notifications');
 const { purgeOldLogs } = require('./src/services/auditService');
  
 const { errorHandler } = require('./src/middlewares/errorHandler');
@@ -44,6 +47,7 @@ app.use('/api/companies', companyRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/audit',    auditRoutes);
 app.use('/api/reports',  reportRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 const schedulePurge = () => {
@@ -73,8 +77,11 @@ app.use('*', (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+const httpServer = http.createServer(app);
+initSocket(httpServer);
+
+httpServer.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT} (HTTP + Socket.IO)`);
 });
 
 // Graceful shutdown

@@ -5,7 +5,9 @@ import {
 } from './types';
 
 
-const API_BASE_URL = 'http://192.168.1.14:5000/api';
+const API_HOST = 'http://192.168.43.38:5000';
+const API_BASE_URL = `${API_HOST}/api`;
+export const SOCKET_URL = API_HOST;
 
 class ApiService {
   private api: AxiosInstance;
@@ -124,6 +126,22 @@ class ApiService {
     produits: { produitId: number; quantity: number }[];
   }): Promise<Vente> {
     return this.api.post('/ventes', data).then(r => r.data);
+  }
+
+  // NOTIFICATIONS
+  async getNotifications(page = 1, limit = 30): Promise<{
+    notifications: any[]; unreadCount: number;
+  }> {
+    const r = await this.api.get('/notifications', { params: { page, limit } });
+    return { notifications: r.data.notifications, unreadCount: r.data.unreadCount };
+  }
+
+  markNotificationRead(id: number): Promise<{ unreadCount: number }> {
+    return this.api.patch(`/notifications/${id}/read`).then(r => r.data);
+  }
+
+  markAllNotificationsRead(): Promise<{ unreadCount: number }> {
+    return this.api.patch('/notifications/read-all').then(r => r.data);
   }
 }
 

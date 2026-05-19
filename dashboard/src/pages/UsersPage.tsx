@@ -169,7 +169,8 @@ const UsersPage = () => {
       setFormData({ ...formData, [key]: e.target.value }),
   });
 
-  console.log(paginated);
+
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 min-h-full">
 
@@ -190,7 +191,7 @@ const UsersPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            {user?.role === 'SUPER_ADMIN' ? 'Add Company Manager' : 'Add User'}
+            {user?.role === 'SUPER_ADMIN' ? 'Add Company Manager' : user?.role === 'COMPANY_MANAGER' ? 'Add User' : 'Add Transporter'}
           </button>
         )}
       </div>
@@ -338,14 +339,19 @@ const UsersPage = () => {
             <p className="text-[11px] text-slate-400 mt-1.5">Min. 6 characters. Only fill in to reset.</p>
           </div>
         )}
-        <div>
-          <label className={labelCls}>Role</label>
-          <select className={selectCls} disabled={allowedRoles.length === 0} {...field('role')}>
-            {allowedRoles.map(role => (
-              <option key={role} value={role}>{roleMeta[role]?.label ?? role}</option>
-            ))}
-          </select>
-        </div>
+        {/* Role select only when the creator can actually choose between roles.
+            SUPER_ADMIN → COMPANY_MANAGER only, REPARTITEUR → TRANSPORTEUR only:
+            no choice, so the select is hidden (formData.role stays defaulted). */}
+        {allowedRoles.length > 1 && (
+          <div>
+            <label className={labelCls}>Role</label>
+            <select className={selectCls} {...field('role')}>
+              {allowedRoles.map(role => (
+                <option key={role} value={role}>{roleMeta[role]?.label ?? role}</option>
+              ))}
+            </select>
+          </div>
+        )}
         {user?.role === 'SUPER_ADMIN' && (
           <div>
             <label className={labelCls}>Company {!editingUser && '*'}</label>

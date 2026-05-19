@@ -8,6 +8,7 @@ import { api } from '../api';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
+import { NotificationBell } from '../ui/NotificationBell';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const initials = (name: string) =>
@@ -44,7 +45,7 @@ export const ProfileScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Profile" />
+      <ScreenHeader title="Profile" right={<NotificationBell />} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* User card */}
