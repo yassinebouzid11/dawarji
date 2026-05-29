@@ -19,6 +19,10 @@ const dashboardRoutes = require('./src/routes/dashboard');
 const auditRoutes     = require('./src/routes/audit');
 const reportRoutes    = require('./src/routes/reports');
 const notificationRoutes = require('./src/routes/notifications');
+const subscriptionRoutes = require('./src/routes/subscriptions');
+const { authenticate } = require('./src/middlewares/auth');
+const { requireActiveSubscription } = require('./src/middlewares/subscription');
+const { runLifecycleTick } = require('./src/services/subscriptionService');
 const { purgeOldLogs } = require('./src/services/auditService');
  
 const { errorHandler } = require('./src/middlewares/errorHandler');
@@ -36,18 +40,24 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
+// Auth is open (login). Everything else runs through [authenticate, requireActiveSubscription].
+// The subscription middleware self-allow-lists /api/notifications and /api/subscription/me so
+// blocked tenants can still log in, see why, and read their notifications.
+const gate = [authenticate, requireActiveSubscription];
+
 app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/clients', clientRoutes);
-app.use('/api/commandes', commandeRoutes);
-app.use('/api/ventes', venteRoutes);
-app.use('/api/depenses', depenseRoutes);
-app.use('/api/produits', produitRoutes);
-app.use('/api/companies', companyRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/audit',    auditRoutes);
-app.use('/api/reports',  reportRoutes);
-app.use('/api/notifications', notificationRoutes);
+app.use('/api/users', gate, userRoutes);
+app.use('/api/clients', gate, clientRoutes);
+app.use('/api/commandes', gate, commandeRoutes);
+app.use('/api/ventes', gate, venteRoutes);
+app.use('/api/depenses', gate, depenseRoutes);
+app.use('/api/produits', gate, produitRoutes);
+app.use('/api/companies', gate, companyRoutes);
+app.use('/api/dashboard', gate, dashboardRoutes);
+app.use('/api/audit',    gate, auditRoutes);
+app.use('/api/reports',  gate, reportRoutes);
+app.use('/api/notifications', gate, notificationRoutes);
+app.use('/api/subscription',  gate, subscriptionRoutes);
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 const schedulePurge = () => {
@@ -61,6 +71,28 @@ const schedulePurge = () => {
   console.log(`[AuditLog] Purge scheduled — next run in ${Math.round(UntilNext / 60000)} minutes`);
 };
 schedulePurge();
+
+// Subscription lifecycle tick — transitions statuses and fires expiry warnings.
+// Runs once shortly after boot (catches anything that lapsed while we were down),
+// then daily at 03:00 local time.
+const scheduleSubscriptionTick = () => {
+  setTimeout(() => {
+    runLifecycleTick().catch(err => console.error('[Subscription] tick failed:', err.message));
+  }, 30 * 1000);
+
+  const now  = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 3, 0, 0);
+  const UntilNext = next - now;
+  setTimeout(async () => {
+    await runLifecycleTick().catch(err => console.error('[Subscription] tick failed:', err.message));
+    setInterval(
+      () => runLifecycleTick().catch(err => console.error('[Subscription] tick failed:', err.message)),
+      TWENTY_FOUR_HOURS,
+    );
+  }, UntilNext);
+  console.log(`[Subscription] Lifecycle tick scheduled — next run in ${Math.round(UntilNext / 60000)} minutes`);
+};
+scheduleSubscriptionTick();
 
 // Health check
 app.get('/api/health', (req, res) => {

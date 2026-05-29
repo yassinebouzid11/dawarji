@@ -128,6 +128,12 @@ class ApiService {
     return this.api.post('/ventes', data).then(r => r.data);
   }
 
+  // SUBSCRIPTION
+  async getMySubscription(): Promise<{ subscription: any | null; superAdmin?: boolean }> {
+    const r = await this.api.get('/subscription/me');
+    return r.data;
+  }
+
   // NOTIFICATIONS
   async getNotifications(page = 1, limit = 30): Promise<{
     notifications: any[]; unreadCount: number;

@@ -275,7 +275,7 @@ const CompaniesPage = () => {
       >
         <div>
           <label className={labelCls}>Company Name *</label>
-          <input type="text" className={inputCls} placeholder="e.g. Transport Saoudi" required {...field('name')} />
+          <input type="text" className={inputCls} placeholder="Company Name" required {...field('name')} />
         </div>
         <div>
           <label className={labelCls}>Email *</label>

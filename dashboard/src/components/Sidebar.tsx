@@ -22,6 +22,7 @@ const icons: Record<string, string> = {
   ventes    : 'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z',
   audit     : 'M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11',
   daily     : 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z M9 16l2 2 4-4',
+  subs      : 'M3 5h18v14H3z M3 9h18 M7 14h4',
   logout    : 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9',
 };
 
@@ -36,8 +37,9 @@ const navGroups = [
   {
     label: 'General',
     items: [
-      { path: '/dashboard', key: 'dashboard', label: 'Dashboard', roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
-      { path: '/companies', key: 'companies', label: 'Companies', roles: ['SUPER_ADMIN'] },
+      { path: '/dashboard',     key: 'dashboard', label: 'Dashboard',     roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
+      { path: '/companies',     key: 'companies', label: 'Companies',     roles: ['SUPER_ADMIN'] },
+      { path: '/subscriptions', key: 'subs',      label: 'Subscriptions', roles: ['SUPER_ADMIN'] },
     ],
   },
   {

@@ -33,6 +33,7 @@ model Company {
   depenses  Depense[]
   auditLogs AuditLog[]
   notifications Notification[]
+  subscription  Subscription?
 
   @@map("companies")
 }
@@ -76,6 +77,25 @@ model Notification {
 
   @@index([userId, read, createdAt])
   @@map("notifications")
+}
+
+// One subscription per company. Lifecycle: trial → active → grace → expired (+ cancelled).
+// Super admin extends/cancels manually (no payment gateway).
+model Subscription {
+  id        Int      @id @default(autoincrement())
+  companyId Int      @unique
+  status    String   @default("trial")   // trial | active | grace | expired | cancelled
+  startedAt DateTime @default(now())
+  endsAt    DateTime                     // when the current period ends (start of grace)
+  trialEnds DateTime?                    // set while in trial
+  notes     String?                      // super-admin freeform note (e.g. "paid by transfer 2026-05-19")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([status, endsAt])
+  @@map("subscriptions")
 }
 
 model Client {

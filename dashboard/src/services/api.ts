@@ -132,6 +132,15 @@ export const updateProduit = (id: number, data: any) => api.put(`/produits/${id}
 export const restockProduit = (id: number, delta: number) => api.patch(`/produits/${id}/restock`, { delta });
 export const deleteProduit = (id: number) => api.delete(`/produits/${id}`);
 
+// Subscriptions
+export const getMySubscription = () => api.get('/subscription/me');
+export const listSubscriptions = () => api.get('/subscription');
+export const startTrial   = (companyId: number, days?: number) =>
+  api.post('/subscription/start-trial', { companyId, ...(days ? { days } : {}) });
+export const extendSubscription = (companyId: number, payload: { days?: number; endsAt?: string; notes?: string }) =>
+  api.post('/subscription/extend', { companyId, ...payload });
+export const cancelSubscription = (id: number) => api.patch(`/subscription/${id}/cancel`);
+
 // Notifications
 export const getNotifications = (page = 1, limit = 20) =>
   api.get(`/notifications?page=${page}&limit=${limit}`);

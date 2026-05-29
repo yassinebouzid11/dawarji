@@ -7,9 +7,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../contexts/AuthContext';
+import { useSubscription } from '../contexts/SubscriptionContext';
 import { colors, shadow } from '../theme';
 
 import { LoginScreen } from '../screens/LoginScreen';
+import { SubscriptionBlockedScreen } from '../screens/SubscriptionBlockedScreen';
+import { SubscriptionBanner } from '../ui/SubscriptionBanner';
 import { CommandesScreen } from '../screens/CommandesScreen';
 import { CommandeDetailScreen } from '../screens/CommandeDetailScreen';
 import { StockScreen } from '../screens/StockScreen';
@@ -100,8 +103,17 @@ const TabNavigator = () => {
   );
 };
 
+// TabNavigator with the subscription banner pinned above it.
+const MainWithBanner = () => (
+  <View  style={{ flex: 1 }}>
+    {/* <SubscriptionBanner /> */}
+    <TabNavigator />
+  </View>
+);
+
 export const RootNavigator = () => {
   const { isLoggedIn, loading } = useAuth();
+  const { blocked, loading: subLoading } = useSubscription();
 
   if (loading) {
     return (
@@ -111,12 +123,24 @@ export const RootNavigator = () => {
     );
   }
 
+  // Pick which "main" screen to render once logged in:
+  // - blocked (expired/cancelled/missing) → BlockedScreen
+  // - otherwise → tabs + banner
+  // While the first /subscription/me call is in flight, show the spinner so
+  // we don't briefly flash the tabs to a blocked tenant.
+  const MainComponent =
+    isLoggedIn && subLoading && !blocked
+      ? () => (<View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>)
+      : blocked
+        ? SubscriptionBlockedScreen
+        : MainWithBanner;
+
   return (
     <NavigationContainer>
       <RootStack.Navigator screenOptions={stackOptions}>
         {isLoggedIn ? (
           <>
-            <RootStack.Screen name="Main"  component={TabNavigator} />
+            <RootStack.Screen name="Main" component={MainComponent} />
             <RootStack.Screen
               name="Notifications"
               component={NotificationsScreen}
