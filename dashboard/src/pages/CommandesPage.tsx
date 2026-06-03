@@ -169,6 +169,7 @@ const CommandesPage = () => {
     produits: [] as ProduitLine[],
     description: '', status: 'pending',
     date: todayISO(),
+    paymentMode: 'cash' as 'cash' | 'credit',
   };
   const [formData, setFormData] = useState(emptyForm);
   const originalFormData = useRef(emptyForm);
@@ -216,6 +217,7 @@ const CommandesPage = () => {
       description   : c.description || '',
       status        : c.status,
       date          : c.dateISO || todayISO(),
+      paymentMode   : (c.paymentMode === 'credit' ? 'credit' : 'cash') as 'cash' | 'credit',
     };
     setFormData(data);
     originalFormData.current = data;
@@ -271,6 +273,7 @@ const CommandesPage = () => {
           produits      : formData.produits,
           description   : formData.description,
           status        : formData.status,
+          paymentMode   : formData.paymentMode,
           ...(formData.date ? { date: formData.date } : {}),
         });
         showToast('Order created successfully');
@@ -388,6 +391,14 @@ const CommandesPage = () => {
         onDelete={(id) => setDeleteConfirm(commandes.find((c: any) => c.id === id))}
         columns={[
           {
+            key: 'id', label: '#',
+            render: (c: any) => (
+              <div>
+                <p className="font-semibold text-slate-800 text-sm">{c.id}</p>
+              </div>
+            ),
+          },
+          {
             key: 'client.name', label: 'Client',
             render: (c: any) => (
               <div>
@@ -408,6 +419,21 @@ const CommandesPage = () => {
                 <span className="text-xs font-normal text-slate-400 ml-1">DT</span>
               </span>
             ),
+          },
+          {
+            key: 'paymentMode', label: 'Payment', mobileLabel: 'Payment',
+            render: (c: any) => {
+              const total     = Number(c.totalPrice ?? 0);
+              const paid      = Number(c.amountPaid ?? 0);
+              const remaining = +(total - paid).toFixed(3);
+              if (c.paymentMode === 'credit') {
+                if (remaining <= 0) {
+                  return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">Credit · Paid</span>;
+                }
+                return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">Credit · {remaining.toFixed(3)} DT</span>;
+              }
+              return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Cash</span>;
+            },
           },
           {
             key: 'commandeProduits', label: 'Items', mobileLabel: 'Items',
@@ -448,6 +474,8 @@ const CommandesPage = () => {
                 { label: 'Transporteur', value: detailsCommande.transporteur?.name },
                 { label: 'Date',         value: detailsCommande.date },
                 { label: 'Status',       value: <StatusBadge status={detailsCommande.status} /> },
+                { label: 'Payment Mode', value: detailsCommande.paymentMode},
+                { label: 'Amount Paid',         value: detailsCommande.amountPaid ? `${Number(detailsCommande.amountPaid).toFixed(3)} DT` : '—' },
               ].map(({ label, value }) => (
                 <div key={label} className="bg-slate-50 rounded-xl p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{label}</p>
@@ -545,6 +573,30 @@ const CommandesPage = () => {
             <label className={labelCls}>Date</label>
             <input type="date" className={inputCls} value={formData.date}
                    onChange={e => setFormData({ ...formData, date: e.target.value })} />
+          </div>
+        </div>
+
+        {/* Payment mode */}
+        <div>
+          <label className={labelCls}>Payment</label>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              { v: 'cash',   label: 'Cash',   sub: 'Paid on delivery' },
+              { v: 'credit', label: 'Credit', sub: 'Pay later' },
+            ] as const).map(o => {
+              const selected = formData.paymentMode === o.v;
+              return (
+                <button key={o.v} type="button"
+                        onClick={() => setFormData({ ...formData, paymentMode: o.v })}
+                        className={`text-left px-3.5 py-2.5 rounded-xl border text-sm transition-colors
+                          ${selected
+                            ? 'border-indigo-400 bg-indigo-50 text-indigo-700'
+                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'}`}>
+                  <span className="font-semibold">{o.label}</span>
+                  <span className="block text-[11px] opacity-80">{o.sub}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

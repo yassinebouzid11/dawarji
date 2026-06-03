@@ -24,6 +24,7 @@ import { CreateVenteScreen } from '../screens/CreateVenteScreen';
 import { VenteDetailScreen } from '../screens/VenteDetailScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
+import { ClientCreditScreen } from '../screens/ClientCreditScreen';
 
 const RootStack  = createStackNavigator();
 const Tabs       = createBottomTabNavigator();
@@ -58,8 +59,9 @@ const ExpensesStack = () => (
 
 const ProfileStack = () => (
   <ProfileStk.Navigator screenOptions={stackOptions}>
-    <ProfileStk.Screen name="ProfileMain" component={ProfileScreen} />
-    <ProfileStk.Screen name="Clients"     component={ClientsScreen} />
+    <ProfileStk.Screen name="ProfileMain"  component={ProfileScreen} />
+    <ProfileStk.Screen name="Clients"      component={ClientsScreen} />
+    <ProfileStk.Screen name="ClientCredit" component={ClientCreditScreen} />
   </ProfileStk.Navigator>
 );
 

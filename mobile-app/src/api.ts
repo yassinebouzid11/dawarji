@@ -5,7 +5,7 @@ import {
 } from './types';
 
 
-const API_HOST = 'http://192.168.43.38:5000';
+const API_HOST = 'http://192.168.1.15:5000';
 const API_BASE_URL = `${API_HOST}/api`;
 export const SOCKET_URL = API_HOST;
 
@@ -131,6 +131,33 @@ class ApiService {
   // SUBSCRIPTION
   async getMySubscription(): Promise<{ subscription: any | null; superAdmin?: boolean }> {
     const r = await this.api.get('/subscription/me');
+    return r.data;
+  }
+
+  // CREDIT (per client) + PAYMENTS
+  // Backend filters to commandes this transporteur delivered.
+  async getCreditClients(search?: string): Promise<{
+    clients: any[];
+    totals : { clients: number; ordersCount: number; totalTaken: number; totalPaid: number; outstanding: number };
+  }> {
+    const r = await this.api.get('/credit/clients', { params: search ? { search } : {} });
+    return r.data;
+  }
+
+  async getClientCredit(clientId: number): Promise<{
+    client: any;
+    commandes: any[];
+    totals: { ordersCount: number; totalTaken: number; totalPaid: number; outstanding: number };
+  }> {
+    const r = await this.api.get(`/credit/clients/${clientId}`);
+    return r.data;
+  }
+
+  async recordPayment(commandeId: number, amount: number, notes?: string): Promise<{
+    payment: any;
+    commande: { id: number; amountPaid: number; paidAt: string | null; total: number };
+  }> {
+    const r = await this.api.post('/payments', { commandeId, amount, ...(notes ? { notes } : {}) });
     return r.data;
   }
 

@@ -50,10 +50,14 @@ const getTransporteursDaily = async (req, res, next) => {
     const ids = transporteurs.map(t => t.id);
     const dateFilter = { gte: start, lt: end };
 
-    // 2. Aggregate in parallel — three group-by queries are cheaper than N*3 per-user queries
-    const [commandesAgg, ventesAgg, depensesAgg] = await Promise.all([
+    // 2. Aggregate in parallel — group commandes by paymentMode too so we can
+    //    split the completed bucket into cash (counts as revenue) and credit
+    //    (does NOT count as revenue — the client still owes the money).
+    //    Payments table is queried separately to attribute credit collections
+    //    to the user who recorded them on the day.
+    const [commandesAgg, ventesAgg, depensesAgg, paymentsAgg] = await Promise.all([
       prisma.commande.groupBy({
-        by: ['transporteurId', 'status'],
+        by: ['transporteurId', 'status', 'paymentMode'],
         where: { transporteurId: { in: ids }, date: dateFilter },
         _count: { _all: true },
         _sum: { totalPrice: true },
@@ -70,35 +74,67 @@ const getTransporteursDaily = async (req, res, next) => {
         _count: { _all: true },
         _sum: { amount: true },
       }),
+      prisma.payment.groupBy({
+        by: ['userId'],
+        where: { userId: { in: ids }, date: dateFilter },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
     ]);
 
-    // 3. Index by transporteur for O(1) lookup when building the response
-    const commandesByUser = new Map(); // userId -> { completed: {…}, in_progress: {…}, …}
+    // 3. Index by transporteur: each status bucket carries a combined count/total
+    //    (for the existing "Delivered" column) plus a cash/credit split.
+    const emptyBucket = () => ({
+      count: 0, total: 0,
+      cash  : { count: 0, total: 0 },
+      credit: { count: 0, total: 0 },
+    });
+    const commandesByUser = new Map();
     for (const row of commandesAgg) {
-      const bucket = commandesByUser.get(row.transporteurId) || {};
-      bucket[row.status] = { count: row._count._all, total: Number(row._sum.totalPrice || 0) };
+      const bucket   = commandesByUser.get(row.transporteurId) || {};
+      const statusB  = (bucket[row.status] ??= emptyBucket());
+      const slot     = row.paymentMode === 'credit' ? statusB.credit : statusB.cash;
+      slot.count    += row._count._all;
+      slot.total    += Number(row._sum.totalPrice || 0);
+      statusB.count += row._count._all;
+      statusB.total += Number(row._sum.totalPrice || 0);
       commandesByUser.set(row.transporteurId, bucket);
     }
     const ventesByUser   = new Map(ventesAgg.map(r => [r.userId, { count: r._count._all, total: Number(r._sum.totalPrice || 0) }]));
     const depensesByUser = new Map(depensesAgg.map(r => [r.userId, { count: r._count._all, total: Number(r._sum.amount || 0) }]));
+    const paymentsByUser = new Map(paymentsAgg.map(r => [r.userId, { count: r._count._all, total: Number(r._sum.amount || 0) }]));
 
-    // 4. Compose final per-transporteur rows
+    // 4. Compose final per-transporteur rows.
+    //    revenue = completed CASH commandes + ventes (credit excluded).
+    //    creditTaken surfaces the credit slice of completed orders as its own line.
     const rows = transporteurs.map(t => {
       const c = commandesByUser.get(t.id) || {};
-      const completed   = c.completed   || { count: 0, total: 0 };
-      const inProgress  = c.in_progress || { count: 0, total: 0 };
-      const pending     = c.pending     || { count: 0, total: 0 };
-      const cancelled   = c.cancelled   || { count: 0, total: 0 };
-      const ventes      = ventesByUser.get(t.id)   || { count: 0, total: 0 };
-      const depenses    = depensesByUser.get(t.id) || { count: 0, total: 0 };
-      const revenue     = +(completed.total + ventes.total).toFixed(3);
-      const net         = +(revenue - depenses.total).toFixed(3);
+      const completed   = c.completed   || emptyBucket();
+      const inProgress  = c.in_progress || emptyBucket();
+      const pending     = c.pending     || emptyBucket();
+      const cancelled   = c.cancelled   || emptyBucket();
+      const ventes            = ventesByUser.get(t.id)   || { count: 0, total: 0 };
+      const depenses          = depensesByUser.get(t.id) || { count: 0, total: 0 };
+      const paymentsCollected = paymentsByUser.get(t.id) || { count: 0, total: 0 };
+
+      const completedCashTotal = +(completed.cash.total).toFixed(3);
+      // Revenue = cash sales on delivery + direct sales + credit collected today.
+      // Credit completed (creditTaken) is NOT in revenue — only the cash that
+      // actually changed hands is.
+      const revenue            = +(completedCashTotal + ventes.total + paymentsCollected.total).toFixed(3);
+      const net                = +(revenue - depenses.total).toFixed(3);
+      const creditTaken        = {
+        count: completed.credit.count,
+        total: +(completed.credit.total).toFixed(3),
+      };
 
       return {
         id: t.id, name: t.name, email: t.email,
         commandes: { completed, inProgress, pending, cancelled },
         ventes, depenses,
+        paymentsCollected,
         revenue, net,
+        creditTaken,
       };
     });
 
@@ -130,7 +166,7 @@ const getTransporteurDailyDetails = async (req, res, next) => {
       return res.status(403).json({ message: 'Access denied' });
 
     const dateFilter = { gte: start, lt: end };
-    const [commandes, ventes, depenses] = await Promise.all([
+    const [commandes, ventes, depenses, payments] = await Promise.all([
       prisma.commande.findMany({
         where: { transporteurId: userId, date: dateFilter },
         orderBy: { date: 'desc' },
@@ -150,12 +186,21 @@ const getTransporteurDailyDetails = async (req, res, next) => {
         where: { userId, date: dateFilter },
         orderBy: { date: 'desc' },
       }),
+      // Credit collections recorded by this transporteur on this day.
+      prisma.payment.findMany({
+        where: { userId, date: dateFilter },
+        orderBy: { date: 'desc' },
+        include: {
+          client  : { select: { id: true, name: true } },
+          commande: { select: { id: true, totalPrice: true, status: true } },
+        },
+      }),
     ]);
 
     res.status(200).json({
       date: fmtDay(start),
       transporteur: { id: transporteur.id, name: transporteur.name, email: transporteur.email },
-      commandes, ventes, depenses,
+      commandes, ventes, depenses, payments,
     });
   } catch (error) { next(error); }
 };

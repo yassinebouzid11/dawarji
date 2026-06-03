@@ -108,6 +108,17 @@ const createCommande = async (req, res, next) => {
     const status = commandeData.status || 'pending';
     if (status === 'completed') commandeData.completedAt = new Date();
 
+    // Payment mode: 'cash' (default, treated as paid in full) or 'credit' (tracked via payments).
+    const paymentMode = commandeData.paymentMode === 'credit' ? 'credit' : 'cash';
+    commandeData.paymentMode = paymentMode;
+    if (paymentMode === 'cash') {
+      commandeData.amountPaid = totalPrice;
+      commandeData.paidAt     = commandeData.completedAt;
+    } else {
+      commandeData.amountPaid = 0;
+      commandeData.paidAt     = null;
+    }
+
     const commande = await prisma.$transaction(async (tx) => {
       const deltas = new Map();
       for (const item of produits) {
@@ -215,8 +226,36 @@ const updateCommande = async (req, res, next) => {
     }
 
     // Track completedAt on status transitions in/out of 'completed'.
-    if (oldStatus !== 'completed' && newStatus === 'completed') updateData.completedAt = new Date();
+    if (oldStatus !== 'completed' && newStatus === 'completed') {
+        updateData.completedAt = new Date();
+        updateData.paidAt     = new Date();
+    } 
     if (oldStatus === 'completed' && newStatus !== 'completed') updateData.completedAt = null;
+
+    // Payment mode changes: keep cash and credit invariants in sync.
+    //  - switching to cash → mark paid in full
+    //  - switching to credit → reset to unpaid (payments table is the source going forward)
+    //  - same mode + totalPrice changed (cash) → bump amountPaid to new total
+    //  - same mode (credit) + amountPaid no longer >= total → clear paidAt
+    const newMode = data.paymentMode !== undefined
+      ? (data.paymentMode === 'credit' ? 'credit' : 'cash')
+      : existing.paymentMode;
+    updateData.paymentMode = newMode;
+    const effTotal = updateData.totalPrice !== undefined ? updateData.totalPrice : existing.totalPrice ?? 0;
+    if (existing.paymentMode !== newMode) {
+      if (newMode === 'cash') {
+        updateData.amountPaid = effTotal;
+        updateData.paidAt     = new Date();
+      } else {
+        updateData.amountPaid = 0;
+        updateData.paidAt     = null;
+      }
+    } else if (newMode === 'cash' && updateData.totalPrice !== undefined) {
+      updateData.amountPaid = effTotal;
+      updateData.paidAt     = existing.paidAt ?? new Date();
+    } else if (newMode === 'credit' && updateData.totalPrice !== undefined) {
+      if ((existing.amountPaid ?? 0) < effTotal) updateData.paidAt = null;
+    }
 
     const commande = await prisma.$transaction(async (tx) => {
       const deltas = new Map();

@@ -79,8 +79,8 @@ export const getCommandes = (page = 1, limit = 10, startDate?: string, endDate?:
   return api.get(`/commandes?${params.toString()}`);
 };
 export const getCommandeById = (id: number) => api.get(`/commandes/${id}`);
-export const createCommande = (data: { clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string; date?: string }) => api.post('/commandes', data);
-export const updateCommande = (id: number, data: Partial<{ clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string; date?: string }>) => api.put(`/commandes/${id}`, data);
+export const createCommande = (data: { clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string; date?: string; paymentMode?: 'cash' | 'credit' }) => api.post('/commandes', data);
+export const updateCommande = (id: number, data: Partial<{ clientId: number; transporteurId: number; produits: { produitId: number; quantity: number }[]; description?: string; status?: string; date?: string; paymentMode: 'cash' | 'credit' }>) => api.put(`/commandes/${id}`, data);
 export const deleteCommande = (id: number) => api.delete(`/commandes/${id}`);
 
 // Depenses endpoints
@@ -140,6 +140,19 @@ export const startTrial   = (companyId: number, days?: number) =>
 export const extendSubscription = (companyId: number, payload: { days?: number; endsAt?: string; notes?: string }) =>
   api.post('/subscription/extend', { companyId, ...payload });
 export const cancelSubscription = (id: number) => api.patch(`/subscription/${id}/cancel`);
+
+// Payments + Credit
+export const recordPayment = (commandeId: number, amount: number, notes?: string) =>
+  api.post('/payments', { commandeId, amount, ...(notes ? { notes } : {}) });
+export const getPaymentsForCommande = (commandeId: number) =>
+  api.get(`/payments?commandeId=${commandeId}`);
+export const getCreditClients = (search?: string) => {
+  const params = new URLSearchParams();
+  if (search) params.append('search', search);
+  return api.get(`/credit/clients${params.toString() ? `?${params}` : ''}`);
+};
+export const getClientCredit = (clientId: number) =>
+  api.get(`/credit/clients/${clientId}`);
 
 // Notifications
 export const getNotifications = (page = 1, limit = 20) =>

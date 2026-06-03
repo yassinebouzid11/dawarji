@@ -20,6 +20,8 @@ const auditRoutes     = require('./src/routes/audit');
 const reportRoutes    = require('./src/routes/reports');
 const notificationRoutes = require('./src/routes/notifications');
 const subscriptionRoutes = require('./src/routes/subscriptions');
+const paymentRoutes      = require('./src/routes/payments');
+const creditRoutes       = require('./src/routes/credit');
 const { authenticate } = require('./src/middlewares/auth');
 const { requireActiveSubscription } = require('./src/middlewares/subscription');
 const { runLifecycleTick } = require('./src/services/subscriptionService');
@@ -58,6 +60,8 @@ app.use('/api/audit',    gate, auditRoutes);
 app.use('/api/reports',  gate, reportRoutes);
 app.use('/api/notifications', gate, notificationRoutes);
 app.use('/api/subscription',  gate, subscriptionRoutes);
+app.use('/api/payments',      gate, paymentRoutes);
+app.use('/api/credit',        gate, creditRoutes);
 
 const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 const schedulePurge = () => {

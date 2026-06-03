@@ -20,6 +20,7 @@ import AuditPage from './pages/AuditPage';
 import DailySummaryPage from './pages/DailySummaryPage';
 import ProfilePage from './pages/ProfilePage';
 import SubscriptionsPage from './pages/SubscriptionsPage';
+import CreditPage from './pages/CreditPage';
 
 const App = () => (
   <AuthProvider>
@@ -121,6 +122,9 @@ const ProtectedLayout = () => {
             </Route>
             <Route path="subscriptions" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
               <Route index element={<SubscriptionsPage />} />
+            </Route>
+            <Route path="credit" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR']} />}>
+              <Route index element={<CreditPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

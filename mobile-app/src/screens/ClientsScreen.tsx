@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TextInput, RefreshControl,
-  ActivityIndicator,
+  ActivityIndicator, TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -12,6 +12,9 @@ import { colors, radius } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
+
+const fmtTND = (n: number) =>
+  Number(n).toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' TND';
 
 const AVATAR_TONES = [
   { bg: '#eef0ff', fg: '#6c63ff' },
@@ -28,14 +31,25 @@ const initials = (name: string) =>
 export const ClientsScreen = ({ navigation }: any) => {
   const { show } = useToast();
   const [items, setItems] = useState<Client[]>([]);
+  const [creditMap, setCreditMap] = useState<Map<number, { outstanding: number; ordersCount: number }>>(new Map());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async (q?: string) => {
     try {
-      const data = await api.getClients(1, 100, q);
-      setItems(data.data);
+      // Fetch clients and the per-client credit summary in parallel.
+      // The credit endpoint already returns only commandes the transporteur delivered.
+      const [list, credit] = await Promise.all([
+        api.getClients(1, 100, q),
+        api.getCreditClients().catch(() => ({ clients: [] as any[] })),
+      ]);
+      setItems(list.data);
+      const m = new Map<number, { outstanding: number; ordersCount: number }>();
+      for (const c of credit.clients || []) {
+        m.set(c.clientId, { outstanding: Number(c.outstanding || 0), ordersCount: Number(c.ordersCount || 0) });
+      }
+      setCreditMap(m);
     } catch {
       show('Failed to load clients', 'error');
     } finally {
@@ -88,30 +102,49 @@ export const ClientsScreen = ({ navigation }: any) => {
         data={items}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item, index }) => {
-          const tone = AVATAR_TONES[index % AVATAR_TONES.length];
+          const tone   = AVATAR_TONES[index % AVATAR_TONES.length];
+          const credit = creditMap.get(item.id);
+          const has    = credit && credit.outstanding > 0;
           return (
-            <Card style={styles.card} padding={14}>
-              <View style={styles.row}>
-                <View style={[styles.avatar, { backgroundColor: tone.bg }]}>
-                  <Text style={[styles.avatarText, { color: tone.fg }]}>{initials(item.name)}</Text>
+            <TouchableOpacity activeOpacity={0.85}
+                              onPress={() => navigation.navigate('ClientCredit', { clientId: item.id })}>
+              <Card style={styles.card} padding={14}>
+                <View style={styles.row}>
+                  <View style={[styles.avatar, { backgroundColor: tone.bg }]}>
+                    <Text style={[styles.avatarText, { color: tone.fg }]}>{initials(item.name)}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name}>{item.name}</Text>
+                    {item.phone ? (
+                      <View style={styles.metaRow}>
+                        <Ionicons name="call-outline" size={11} color={colors.slate400} />
+                        <Text style={styles.metaText}>{item.phone}</Text>
+                      </View>
+                    ) : null}
+                    {item.address ? (
+                      <View style={styles.metaRow}>
+                        <Ionicons name="location-outline" size={11} color={colors.slate400} />
+                        <Text style={styles.metaText} numberOfLines={1}>{item.address}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <View style={styles.trailing}>
+                    {has ? (
+                      <View style={styles.creditPill}>
+                        <Ionicons name="cash" size={11} color="#b45309" />
+                        <Text style={styles.creditPillText}>{fmtTND(credit!.outstanding)}</Text>
+                      </View>
+                    ) : credit ? (
+                      <View style={styles.settledPill}>
+                        <Ionicons name="checkmark-circle" size={11} color="#047857" />
+                        <Text style={styles.settledPillText}>Settled</Text>
+                      </View>
+                    ) : null}
+                    <Ionicons name="chevron-forward" size={16} color={colors.slate400} />
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>{item.name}</Text>
-                  {item.phone ? (
-                    <View style={styles.metaRow}>
-                      <Ionicons name="call-outline" size={11} color={colors.slate400} />
-                      <Text style={styles.metaText}>{item.phone}</Text>
-                    </View>
-                  ) : null}
-                  {item.address ? (
-                    <View style={styles.metaRow}>
-                      <Ionicons name="location-outline" size={11} color={colors.slate400} />
-                      <Text style={styles.metaText} numberOfLines={1}>{item.address}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-            </Card>
+              </Card>
+            </TouchableOpacity>
           );
         }}
         contentContainerStyle={styles.list}
@@ -151,4 +184,18 @@ const styles = StyleSheet.create({
   name: { fontSize: 15, fontWeight: '700', color: colors.slate800 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
   metaText: { fontSize: 12, color: colors.slate500, flex: 1 },
+
+  trailing: { alignItems: 'flex-end', gap: 4 },
+  creditPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 8, paddingVertical: 3,
+    backgroundColor: '#fef3c7', borderRadius: 999,
+  },
+  creditPillText: { fontSize: 10, fontWeight: '800', color: '#b45309' },
+  settledPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 8, paddingVertical: 3,
+    backgroundColor: '#d1fae5', borderRadius: 999,
+  },
+  settledPillText: { fontSize: 10, fontWeight: '800', color: '#047857' },
 });

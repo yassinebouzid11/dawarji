@@ -38,6 +38,9 @@ const commandeSchema = Joi.object({
   status: Joi.string().valid('pending', 'in_progress', 'completed', 'cancelled').default('pending'),
   totalPrice: Joi.number().min(0),
   description: Joi.string().allow(null, ''),
+  // 'cash' is settled on delivery; 'credit' is tracked via the payments table.
+  // amountPaid / paidAt are server-managed and intentionally NOT accepted here.
+  paymentMode: Joi.string().valid('cash', 'credit').default('cash'),
   produits: Joi.array().items(Joi.object({
     produitId: Joi.number().integer().required(),
     quantity: Joi.number().integer().min(1).required(),

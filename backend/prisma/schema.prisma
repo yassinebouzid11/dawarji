@@ -34,6 +34,7 @@ model Company {
   auditLogs AuditLog[]
   notifications Notification[]
   subscription  Subscription?
+  payments      Payment[]
 
   @@map("companies")
 }
@@ -56,6 +57,7 @@ model User {
   depenses    Depense[]
   auditLogs   AuditLog[]
   notifications Notification[]
+  payments    Payment[]  // payments this user recorded
 
   @@map("users")
 }
@@ -113,6 +115,7 @@ model Client {
   // Relations
   company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   commandes Commande[]
+  payments  Payment[]
 
 
   @@map("clients")
@@ -128,6 +131,9 @@ model Commande {
   completedAt   DateTime?                                // set when status transitions to 'completed', cleared on revert
   totalPrice    Float?   @default(0)
   description   String?
+  paymentMode   String   @default("cash")                // cash | credit
+  amountPaid    Float    @default(0)                     // running sum of payments (auto-populated for cash mode)
+  paidAt        DateTime?                                // set when amountPaid >= totalPrice
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -136,6 +142,7 @@ model Commande {
   transporteur        User              @relation(fields: [transporteurId], references: [id])
   company             Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   commandeProduits    CommandeProduit[]
+  payments            Payment[]
 
   @@map("commandes")
 }
@@ -251,4 +258,27 @@ model AuditLog {
   @@index([companyId, createdAt])
   @@index([userId, createdAt])
   @@map("audit_logs")
+}
+
+// One row per settlement made against a credit commande.
+// commande.amountPaid is the running sum; this table is the history.
+model Payment {
+  id         Int      @id @default(autoincrement())
+  commandeId Int
+  clientId   Int
+  companyId  Int
+  userId     Int       // who recorded the payment
+  amount     Float
+  date       DateTime @default(now())
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  commande Commande @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  client   Client   @relation(fields: [clientId],   references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId],  references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId],     references: [id])
+
+  @@index([companyId, clientId, date])
+  @@index([commandeId])
+  @@map("payments")
 }
