@@ -7,18 +7,32 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { Commande } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useAuth } from '../contexts/AuthContext';
 import { colors } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
 import { StatusBadge } from '../ui/StatusBadge';
 import { PrimaryButton } from '../ui/PrimaryButton';
+import { PrinterPickerModal } from '../printing/PrinterPickerModal';
+import {
+  printCommande, getSavedPrinter, savePrinter, NoPrinterError, SavedPrinter,
+} from '../printing/printerService';
+
 
 export const CommandeDetailScreen = ({ route, navigation }: any) => {
   const { id } = route.params;
   const { show } = useToast();
+  const { user } = useAuth();
+
+
   const [commande, setCommande] = useState<Commande | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  // Printing
+  const [companyName, setCompanyName] = useState<string | undefined>(undefined);
+  const [savedPrinter, setSavedPrinter] = useState<SavedPrinter | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const [pickerVisible, setPickerVisible] = useState(false);
 
   const load = async () => {
     try {
@@ -32,6 +46,40 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
   };
 
   useEffect(() => { load(); }, [id]);
+
+  // The company name heads the printed ticket; fall back to a generic title if
+  // the lookup fails so printing is never blocked on it.
+  useEffect(() => {
+    if (!user?.companyId) return;
+    api.getCompanyById(user.companyId)
+      .then(c => setCompanyName(c.name))
+      .catch(() => { /* silent — ticket falls back to "DAWARJI" */ });
+  }, [user?.companyId]);
+
+  useEffect(() => { getSavedPrinter().then(setSavedPrinter); }, []);
+
+  // Sends the ticket to `printer`, or to the saved printer when omitted. If no
+  // printer is configured yet, opens the picker instead of erroring.
+  const sendToPrinter = async (printer?: SavedPrinter) => {
+    if (!commande) return;
+    try {
+      setPrinting(true);
+      await printCommande(commande, companyName, printer);
+      show('Ticket sent to printer', 'success');
+    } catch (e: any) {
+      if (e instanceof NoPrinterError) { setPickerVisible(true); return; }
+      show(e?.message || 'Failed to print', 'error');
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const handleSelectPrinter = async (printer: SavedPrinter) => {
+    await savePrinter(printer);
+    setSavedPrinter(printer);
+    setPickerVisible(false);
+    sendToPrinter(printer); // print right after the user picks one
+  };
 
   const updateStatus = async (status: string, msg: string) => {
     try {
@@ -162,6 +210,29 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
           <Text style={styles.totalValue}>{total} TND</Text>
         </Card>
 
+        {/* Print */}
+        <TouchableOpacity
+          style={styles.printBtn}
+          activeOpacity={0.85}
+          onPress={() => sendToPrinter()}
+          disabled={printing}
+        >
+          {printing ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <>
+              <Ionicons name="print-outline" size={18} color={colors.primary} />
+              <Text style={styles.printText}>Print ticket</Text>
+            </>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setPickerVisible(true)} activeOpacity={0.7}>
+          <Text style={styles.printerLine}>
+            {savedPrinter ? `Printer: ${savedPrinter.name}` : 'No printer selected'}
+            <Text style={styles.printerChange}>  ·  Change</Text>
+          </Text>
+        </TouchableOpacity>
+
         {/* Actions */}
         {commande.status === 'pending' && (
           <PrimaryButton
@@ -181,6 +252,13 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
           />
         )}
       </ScrollView>
+       
+      <PrinterPickerModal
+        visible={pickerVisible}
+        currentAddress={savedPrinter?.address}
+        onClose={() => setPickerVisible(false)}
+        onSelect={handleSelectPrinter}
+      />
     </View>
   );
 };
@@ -258,4 +336,14 @@ const styles = StyleSheet.create({
   },
   totalLabel: { fontSize: 13, color: '#cbd5e1', fontWeight: '600' },
   totalValue: { fontSize: 22, fontWeight: '700', color: '#fff' },
+
+  printBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 8, marginTop: 16, paddingVertical: 13,
+    borderRadius: 12, backgroundColor: colors.primarySoft,
+    borderWidth: 1, borderColor: colors.primary,
+  },
+  printText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
+  printerLine: { textAlign: 'center', fontSize: 12, color: colors.slate400, marginTop: 8 },
+  printerChange: { color: colors.primary, fontWeight: '700' },
 });

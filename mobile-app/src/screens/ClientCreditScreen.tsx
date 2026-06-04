@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useToast } from '../contexts/ToastContext';
 import { colors, radius, shadow } from '../theme';
@@ -28,6 +29,7 @@ const STATUS_TONE: Record<string, { bg: string; fg: string }> = {
 export const ClientCreditScreen = ({ route, navigation }: any) => {
   const { clientId } = route.params as { clientId: number };
   const { show } = useToast();
+  const insets = useSafeAreaInsets();
 
   const [loading, setLoading]     = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -173,7 +175,7 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
         onRequestClose={() => setPayTarget(null)}
       >
         <KeyboardAvoidingView style={styles.modalWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
             <Text style={styles.modalTitle}>Record payment — Order #{payTarget?.id}</Text>
 
             {payTarget && (
