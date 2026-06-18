@@ -144,6 +144,8 @@ export const cancelSubscription = (id: number) => api.patch(`/subscription/${id}
 // Payments + Credit
 export const recordPayment = (commandeId: number, amount: number, notes?: string) =>
   api.post('/payments', { commandeId, amount, ...(notes ? { notes } : {}) });
+export const recordBulkPayment = (clientId: number, amount: number, notes?: string) =>
+  api.post('/payments/bulk', { clientId, amount, ...(notes ? { notes } : {}) });
 export const getPaymentsForCommande = (commandeId: number) =>
   api.get(`/payments?commandeId=${commandeId}`);
 export const getCreditClients = (search?: string) => {

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, ActivityIndicator,
-  TouchableOpacity, Linking, Platform,
+  TouchableOpacity, Linking, Platform, Modal,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { Commande } from '../types';
@@ -23,11 +24,17 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
   const { id } = route.params;
   const { show } = useToast();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
 
 
   const [commande, setCommande] = useState<Commande | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+
+  // Confirm-delivery modal — lets the transporteur set the final paymentMode
+  // (the client may have changed their mind on cash vs credit at delivery).
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const [pendingMode, setPendingMode]   = useState<'cash' | 'credit'>('cash');
   // Printing
   const [companyName, setCompanyName] = useState<string | undefined>(undefined);
   const [savedPrinter, setSavedPrinter] = useState<SavedPrinter | null>(null);
@@ -81,10 +88,10 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
     sendToPrinter(printer); // print right after the user picks one
   };
 
-  const updateStatus = async (status: string, msg: string) => {
+  const updateStatus = async (status: string, msg: string, paymentMode?: 'cash' | 'credit') => {
     try {
       setUpdating(true);
-      await api.updateCommandeStatus(id, status);
+      await api.updateCommandeStatus(id, status, paymentMode);
       show(msg, 'success');
       await load();
     } catch {
@@ -92,6 +99,17 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
     } finally {
       setUpdating(false);
     }
+  };
+
+  const openCompleteModal = () => {
+    const current = ((commande as any)?.paymentMode === 'credit' ? 'credit' : 'cash') as 'cash' | 'credit';
+    setPendingMode(current);
+    setCompleteOpen(true);
+  };
+
+  const confirmComplete = async () => {
+    setCompleteOpen(false);
+    await updateStatus('completed', 'Delivery completed', pendingMode);
   };
 
   if (loading) {
@@ -245,7 +263,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
         {commande.status === 'in_progress' && (
           <PrimaryButton
             label="Mark as delivered"
-            onPress={() => updateStatus('completed', 'Delivery completed')}
+            onPress={openCompleteModal}
             loading={updating}
             variant="success"
             style={{ marginTop: 8 }}
@@ -259,6 +277,69 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
         onClose={() => setPickerVisible(false)}
         onSelect={handleSelectPrinter}
       />
+
+      {/* Confirm delivery — choose final payment mode (client may change their mind) */}
+      <Modal
+        visible={completeOpen}
+        transparent
+        statusBarTranslucent
+        animationType="slide"
+        onRequestClose={() => setCompleteOpen(false)}
+      >
+        <View style={styles.modalWrap}>
+          <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
+            <Text style={styles.modalTitle}>Mark order #{commande.id} as delivered</Text>
+            <Text style={styles.modalSubtitle}>Confirm how the client paid.</Text>
+
+            <View style={styles.modeRow}>
+              {(['cash', 'credit'] as const).map(m => {
+                const selected = pendingMode === m;
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    activeOpacity={0.85}
+                    onPress={() => setPendingMode(m)}
+                    style={[styles.modeBtn, selected && styles.modeBtnSelected]}
+                  >
+                    <Ionicons
+                      name={m === 'cash' ? 'cash' : 'card'}
+                      size={16}
+                      color={selected ? colors.primary : colors.slate500}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.modeLabel, selected && styles.modeLabelSelected]}>
+                        {m === 'cash' ? 'Cash' : 'Credit'}
+                      </Text>
+                      <Text style={styles.modeSub}>
+                        {m === 'cash' ? 'Paid on delivery' : 'Pay later'}
+                      </Text>
+                    </View>
+                    {selected && <Ionicons name="checkmark-circle" size={18} color={colors.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.modalBtns}>
+              <TouchableOpacity
+                onPress={() => setCompleteOpen(false)}
+                style={[styles.modalBtn, styles.modalCancel]}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={confirmComplete}
+                disabled={updating}
+                style={[styles.modalBtn, styles.modalConfirm]}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.modalConfirmText}>{updating ? 'Completing…' : 'Confirm delivery'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -346,4 +427,37 @@ const styles = StyleSheet.create({
   printText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
   printerLine: { textAlign: 'center', fontSize: 12, color: colors.slate400, marginTop: 8 },
   printerChange: { color: colors.primary, fontWeight: '700' },
+
+  // Complete-delivery confirmation modal
+  modalWrap: {
+    flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    padding: 20,
+  },
+  modalTitle   : { fontSize: 16, fontWeight: '800', color: colors.slate800 },
+  modalSubtitle: { fontSize: 12, color: colors.slate500, marginTop: 4, marginBottom: 14 },
+
+  modeRow: { gap: 8 },
+  modeBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 14, paddingVertical: 12,
+    borderRadius: 14, borderWidth: 1, borderColor: colors.slate200,
+    backgroundColor: colors.slate100,
+  },
+  modeBtnSelected: {
+    borderColor: colors.primary, backgroundColor: colors.primarySoft,
+  },
+  modeLabel        : { fontSize: 14, fontWeight: '800', color: colors.slate700 },
+  modeLabelSelected: { color: colors.primary },
+  modeSub          : { fontSize: 11, color: colors.slate500, marginTop: 1 },
+
+  modalBtns   : { flexDirection: 'row', gap: 10, marginTop: 18 },
+  modalBtn    : { flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center' },
+  modalCancel : { backgroundColor: colors.slate100 },
+  modalCancelText : { color: colors.slate700, fontWeight: '700' },
+  modalConfirm    : { backgroundColor: colors.primary },
+  modalConfirmText: { color: '#fff', fontWeight: '700' },
 });

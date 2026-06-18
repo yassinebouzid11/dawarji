@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, RefreshControl,
-  ActivityIndicator, TouchableOpacity, Modal, TextInput, KeyboardAvoidingView, Platform,
+  ActivityIndicator, TouchableOpacity, Modal, TextInput, Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -35,6 +35,15 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
   const [refreshing, setRefreshing] = useState(false);
   const [data, setData] = useState<any>(null);
 
+  // Manual keyboard avoidance — more predictable than KeyboardAvoidingView on
+  // Android with `statusBarTranslucent` (which leaves residual padding on hide).
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', e => setKeyboardHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const r = await api.getClientCredit(clientId);
@@ -49,17 +58,62 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  // Record-payment modal
+  // Record-payment modal (single commande)
   const [payTarget, setPayTarget] = useState<any>(null);
   const [payAmount, setPayAmount] = useState('');
   const [payNotes,  setPayNotes]  = useState('');
   const [paying,    setPaying]    = useState(false);
+
+  // Bulk payment modal — spreads one amount across multiple credit orders (FIFO).
+  const [bulkOpen,   setBulkOpen]   = useState(false);
+  const [bulkAmount, setBulkAmount] = useState('');
+  const [bulkNotes,  setBulkNotes]  = useState('');
+  const [bulkSubmitting, setBulkSubmitting] = useState(false);
 
   const openPay = (c: any) => {
     setPayTarget(c);
     const remaining = (c.totalPrice ?? 0) - (c.amountPaid ?? 0);
     setPayAmount(remaining.toFixed(3));
     setPayNotes('');
+  };
+
+  const openBulk = () => {
+    setBulkAmount(String((totals.outstanding || 0).toFixed(3)));
+    setBulkNotes('');
+    setBulkOpen(true);
+  };
+
+  const submitBulk = async () => {
+    const amt = parseFloat(bulkAmount);
+    if (!(amt > 0)) { show('Enter a positive amount', 'error'); return; }
+    setBulkSubmitting(true);
+    try {
+      const r = await api.recordBulkPayment(clientId, amt, bulkNotes || undefined);
+      show(`Payment recorded · ${r.allocations.length} order${r.allocations.length !== 1 ? 's' : ''}${r.settledCount ? `, ${r.settledCount} settled` : ''}`, 'success');
+      setBulkOpen(false);
+      await load();
+    } catch (err: any) {
+      show(err?.response?.data?.message || 'Failed to record payment', 'error');
+    } finally {
+      setBulkSubmitting(false);
+    }
+  };
+
+  // Mirror the backend FIFO allocation for the live preview as the user types.
+  const previewAllocations = (amount: number, list: any[]) => {
+    const sorted = [...list]
+      .filter(c => +((c.totalPrice ?? 0) - (c.amountPaid ?? 0)).toFixed(3) > 0)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const out: Array<{ id: number; applied: number; remaining: number; settled: boolean }> = [];
+    let leftover = amount;
+    for (const c of sorted) {
+      if (leftover <= 0) break;
+      const rem = +((c.totalPrice ?? 0) - (c.amountPaid ?? 0)).toFixed(3);
+      const applied = Math.min(rem, leftover);
+      out.push({ id: c.id, applied: +applied.toFixed(3), remaining: rem, settled: applied + 1e-6 >= rem });
+      leftover = +(leftover - applied).toFixed(3);
+    }
+    return { allocations: out, leftover: +leftover.toFixed(3) };
   };
 
   const submitPayment = async () => {
@@ -111,6 +165,15 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
           <Stat label="Paid"        value={fmtTND(totals.totalPaid)}   tone="emerald"  />
           <Stat label="Outstanding" value={fmtTND(totals.outstanding)} tone="amber"    />
         </View>
+
+        {/* Bulk-payment trigger — spreads one amount across multiple orders (FIFO) */}
+        {totals.outstanding > 0 && (
+          <TouchableOpacity style={styles.bulkBtn} onPress={openBulk} activeOpacity={0.85}>
+            <Ionicons name="cash" size={16} color="#fff" />
+            <Text style={styles.bulkBtnText}>Record payment</Text>
+            <Text style={styles.bulkBtnSub}>{fmtTND(totals.outstanding)} outstanding</Text>
+          </TouchableOpacity>
+        )}
 
         {/* Commandes */}
         {commandes.length === 0 ? (
@@ -174,33 +237,35 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
         animationType="slide"
         onRequestClose={() => setPayTarget(null)}
       >
-        <KeyboardAvoidingView style={styles.modalWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={[styles.modalWrap, { paddingBottom: keyboardHeight }]}>
           <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
             <Text style={styles.modalTitle}>Record payment — Order #{payTarget?.id}</Text>
 
-            {payTarget && (
-              <View style={styles.modalSummary}>
-                <Text style={styles.modalSummaryRow}>Total: <Text style={{ fontWeight: '700' }}>{fmtTND(payTarget.totalPrice ?? 0)}</Text></Text>
-                <Text style={styles.modalSummaryRow}>Paid:  <Text style={{ fontWeight: '700', color: '#047857' }}>{fmtTND(payTarget.amountPaid ?? 0)}</Text></Text>
-                <Text style={styles.modalSummaryRow}>Remaining: <Text style={{ fontWeight: '700', color: '#b45309' }}>{fmtTND((payTarget.totalPrice ?? 0) - (payTarget.amountPaid ?? 0))}</Text></Text>
-              </View>
-            )}
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 4 }}>
+              {payTarget && (
+                <View style={styles.modalSummary}>
+                  <Text style={styles.modalSummaryRow}>Total: <Text style={{ fontWeight: '700' }}>{fmtTND(payTarget.totalPrice ?? 0)}</Text></Text>
+                  <Text style={styles.modalSummaryRow}>Paid:  <Text style={{ fontWeight: '700', color: '#047857' }}>{fmtTND(payTarget.amountPaid ?? 0)}</Text></Text>
+                  <Text style={styles.modalSummaryRow}>Remaining: <Text style={{ fontWeight: '700', color: '#b45309' }}>{fmtTND((payTarget.totalPrice ?? 0) - (payTarget.amountPaid ?? 0))}</Text></Text>
+                </View>
+              )}
 
-            <Text style={styles.label}>Amount (TND) *</Text>
-            <TextInput
-              value={payAmount}
-              onChangeText={setPayAmount}
-              keyboardType="decimal-pad"
-              placeholder="0.000"
-              style={styles.input}
-            />
-            <Text style={styles.label}>Notes (optional)</Text>
-            <TextInput
-              value={payNotes}
-              onChangeText={setPayNotes}
-              placeholder="e.g. cash on delivery"
-              style={styles.input}
-            />
+              <Text style={styles.label}>Amount (TND) *</Text>
+              <TextInput
+                value={payAmount}
+                onChangeText={setPayAmount}
+                keyboardType="decimal-pad"
+                placeholder="0.000"
+                style={styles.input}
+              />
+              <Text style={styles.label}>Notes (optional)</Text>
+              <TextInput
+                value={payNotes}
+                onChangeText={setPayNotes}
+                placeholder="e.g. cash on delivery"
+                style={styles.input}
+              />
+            </ScrollView>
 
             <View style={styles.modalBtns}>
               <TouchableOpacity onPress={() => setPayTarget(null)} style={[styles.modalBtn, styles.modalCancel]} activeOpacity={0.7}>
@@ -211,7 +276,88 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
+      </Modal>
+
+      {/* Bulk-payment modal — distributes one sum across the client's credit (FIFO) */}
+      <Modal
+        visible={bulkOpen}
+        transparent
+        statusBarTranslucent
+        animationType="slide"
+        onRequestClose={() => setBulkOpen(false)}
+      >
+        <View style={[styles.modalWrap, { paddingBottom: keyboardHeight }]}>
+          <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
+            <Text style={styles.modalTitle}>Record payment — {client?.name ?? 'Client'}</Text>
+
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 4 }}>
+              <View style={styles.modalSummary}>
+                <Text style={styles.modalSummaryRow}>
+                  Outstanding: <Text style={{ fontWeight: '700', color: '#b45309' }}>{fmtTND(totals.outstanding)}</Text>
+                </Text>
+                <Text style={[styles.modalSummaryRow, { fontSize: 11, color: colors.slate500 }]}>
+                  Applied oldest-first.
+                </Text>
+              </View>
+
+              <Text style={styles.label}>Amount (TND) *</Text>
+              <TextInput
+                value={bulkAmount}
+                onChangeText={setBulkAmount}
+                keyboardType="decimal-pad"
+                placeholder="0.000"
+                style={styles.input}
+              />
+
+              {/* Live preview */}
+              {(() => {
+                const amt = parseFloat(bulkAmount);
+                if (!(amt > 0)) return null;
+                const { allocations, leftover } = previewAllocations(amt, commandes);
+                return (
+                  <View style={styles.previewBlock}>
+                    <Text style={styles.previewHead}>Will be applied to</Text>
+                    {allocations.length === 0 ? (
+                      <Text style={styles.previewEmpty}>Nothing to allocate.</Text>
+                    ) : allocations.map(a => (
+                      <View key={a.id} style={styles.previewRow}>
+                        <Text style={styles.previewMeta}>
+                          #{a.id} {a.settled ? <Text style={{ color: '#047857', fontWeight: '700' }}>· settled</Text> : null}
+                        </Text>
+                        <Text style={styles.previewAmount}>
+                          {fmtTND(a.applied)}<Text style={styles.previewOf}>{a.settled ? '' : ` / ${fmtTND(a.remaining)}`}</Text>
+                        </Text>
+                      </View>
+                    ))}
+                    {leftover > 0 && (
+                      <Text style={styles.previewLeftover}>
+                        {fmtTND(leftover)} exceeds outstanding — adjust the amount.
+                      </Text>
+                    )}
+                  </View>
+                );
+              })()}
+
+              <Text style={styles.label}>Notes (optional)</Text>
+              <TextInput
+                value={bulkNotes}
+                onChangeText={setBulkNotes}
+                placeholder="e.g. cash from delivery run"
+                style={styles.input}
+              />
+            </ScrollView>
+
+            <View style={styles.modalBtns}>
+              <TouchableOpacity onPress={() => setBulkOpen(false)} style={[styles.modalBtn, styles.modalCancel]} activeOpacity={0.7}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={submitBulk} disabled={bulkSubmitting} style={[styles.modalBtn, styles.modalConfirm]} activeOpacity={0.85}>
+                <Text style={styles.modalConfirmText}>{bulkSubmitting ? 'Recording…' : 'Record'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -283,6 +429,7 @@ const styles = StyleSheet.create({
 
   // Modal
   modalWrap: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
+  
   modalCard: {
     backgroundColor: colors.white,
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
@@ -303,4 +450,23 @@ const styles = StyleSheet.create({
   modalCancelText: { color: colors.slate700, fontWeight: '700' },
   modalConfirm: { backgroundColor: colors.primary },
   modalConfirmText: { color: '#fff', fontWeight: '700' },
+
+  // Bulk payment trigger
+  bulkBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: colors.primary, borderRadius: radius.md,
+    paddingHorizontal: 14, paddingVertical: 12, marginBottom: 14,
+  },
+  bulkBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  bulkBtnSub : { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontWeight: '700', marginLeft: 'auto' },
+
+  // Live preview inside bulk modal
+  previewBlock : { marginTop: 12, backgroundColor: colors.slate100, borderRadius: radius.md, padding: 10 },
+  previewHead  : { fontSize: 10, fontWeight: '700', color: colors.slate500, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
+  previewEmpty : { fontSize: 12, color: colors.slate500 },
+  previewRow   : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 3 },
+  previewMeta  : { fontSize: 12, color: colors.slate700, fontWeight: '700' },
+  previewAmount: { fontSize: 12, color: colors.slate800, fontWeight: '800' },
+  previewOf    : { fontWeight: '500', color: colors.slate400 },
+  previewLeftover: { marginTop: 6, fontSize: 11, color: '#b91c1c', fontWeight: '700' },
 });

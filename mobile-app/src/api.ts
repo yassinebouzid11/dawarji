@@ -5,7 +5,7 @@ import {
 } from './types';
 
 
-const API_HOST = 'http://192.168.31.63:5000';
+const API_HOST = 'http://192.168.1.11:5000';
 const API_BASE_URL = `${API_HOST}/api`;
 export const SOCKET_URL = API_HOST;
 
@@ -64,8 +64,10 @@ class ApiService {
     return this.api.get(`/commandes/${id}`).then(r => r.data);
   }
 
-  updateCommandeStatus(id: number, status: string): Promise<Commande> {
-    return this.api.put(`/commandes/${id}`, { status }).then(r => r.data);
+  updateCommandeStatus(id: number, status: string, paymentMode?: 'cash' | 'credit'): Promise<Commande> {
+    return this.api
+      .put(`/commandes/${id}`, { status, ...(paymentMode ? { paymentMode } : {}) })
+      .then(r => r.data);
   }
 
   // CLIENTS — read-only for transporteur. Backend filters by `name` query param.
@@ -158,6 +160,20 @@ class ApiService {
     commande: { id: number; amountPaid: number; paidAt: string | null; total: number };
   }> {
     const r = await this.api.post('/payments', { commandeId, amount, ...(notes ? { notes } : {}) });
+    return r.data;
+  }
+
+  /**
+   * Spread a single payment across the client's outstanding credit commandes,
+   * allocated oldest-first. Server marks each one settled as it goes.
+   */
+  async recordBulkPayment(clientId: number, amount: number, notes?: string): Promise<{
+    clientId: number;
+    amount  : number;
+    allocations: Array<{ commandeId: number; paymentId: number; applied: number; settled: boolean }>;
+    settledCount: number;
+  }> {
+    const r = await this.api.post('/payments/bulk', { clientId, amount, ...(notes ? { notes } : {}) });
     return r.data;
   }
 

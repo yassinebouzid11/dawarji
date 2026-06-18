@@ -5,7 +5,7 @@ import { Commande } from '../types';
 import { buildCommandeTicket } from './ticket';
 
 const STORAGE_KEY = 'printer.saved';
-const PAPER_WIDTH_MM = 58; // cheap 58mm thermal roll
+const PAPER_WIDTH_MM = 80; // MHT-P8003 is an 80mm printer (72mm / 576 dots per line)
 
 export interface SavedPrinter {
   name: string;
@@ -43,15 +43,72 @@ export async function ensureBluetoothPermission(): Promise<boolean> {
   return granted === PermissionsAndroid.RESULTS.GRANTED;
 }
 
-// Lists the printers already paired in the phone's Bluetooth settings. We only
-// surface `paired` devices — pairing itself is done once in Android settings,
-// which is the reliable path for classic SPP thermal printers.
-export async function listPairedPrinters(): Promise<SavedPrinter[]> {
-  const { paired } = await ThermalPrinter.scanDevices();
-  return (paired ?? []).map((d) => ({
-    name: d.name || d.address,
-    address: normalizeAddress(d.address, d.deviceType),
-  }));
+// Lists Bluetooth printers. NOTE: this library's scanDevices() promise resolves
+// with only { success }, NOT the device lists — those are delivered via events.
+// So we subscribe first, then kick off the scan: bonded devices arrive almost
+// immediately via ALREADY_PAIRED; nearby unpaired ones trickle in via FOUND /
+// DISCOVER_DONE during the ~12s active scan. We resolve a few seconds after the
+// paired list lands so the user isn't stuck for the whole scan.
+export function listPairedPrinters(): Promise<SavedPrinter[]> {
+  return new Promise((resolve, reject) => {
+    const devices = new Map<string, SavedPrinter>();
+    const subs: { remove: () => void }[] = [];
+    let settled = false;
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    let hardTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const ingest = (json?: string) => {
+      if (!json) return;
+      try {
+        const parsed = JSON.parse(json);
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        for (const d of list) {
+          if (!d?.address) continue;
+          const address = normalizeAddress(d.address, d.deviceType);
+          devices.set(address, { name: d.name || d.address, address });
+        }
+      } catch { /* ignore malformed payloads */ }
+    };
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      subs.forEach((s) => s.remove());
+      ThermalPrinter.stopScanDevices().catch(() => {});
+      resolve([...devices.values()]);
+    };
+
+    subs.push(ThermalPrinter.addDiscoveryEventListener(
+      ThermalPrinter.EVENT_DEVICE_ALREADY_PAIRED,
+      (data: any) => {
+        ingest(data?.devices);
+        // Bonded list is in; give active discovery a short window to also surface
+        // nearby unpaired printers, then resolve.
+        if (!graceTimer) graceTimer = setTimeout(finish, 4000);
+      },
+    ));
+    subs.push(ThermalPrinter.addDiscoveryEventListener(
+      ThermalPrinter.EVENT_DEVICE_FOUND,
+      (data: any) => ingest(data?.device),
+    ));
+    subs.push(ThermalPrinter.addDiscoveryEventListener(
+      ThermalPrinter.EVENT_DEVICE_DISCOVER_DONE,
+      (data: any) => { ingest(data?.paired); ingest(data?.found); finish(); },
+    ));
+
+    hardTimer = setTimeout(finish, 16000); // absolute safety net
+
+    ThermalPrinter.scanDevices().catch((e) => {
+      if (settled) return;
+      settled = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      subs.forEach((s) => s.remove());
+      reject(e);
+    });
+  });
 }
 
 export async function getSavedPrinter(): Promise<SavedPrinter | null> {

@@ -131,7 +131,7 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScreenHeader title="New expense" onBack={() => navigation.goBack()} />
 

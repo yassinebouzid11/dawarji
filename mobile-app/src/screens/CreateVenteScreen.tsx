@@ -126,7 +126,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScreenHeader title="New sale" onBack={() => navigation.goBack()} />
 
@@ -225,14 +225,14 @@ export const CreateVenteScreen = ({ navigation }: any) => {
           </Card>
         ) : null}
 
+</ScrollView>
         <PrimaryButton
           label="Create sale"
           onPress={submit}
           loading={submitting}
           disabled={loadingProducts}
-          style={{ marginTop: 12 }}
+          style={{ margin: 12 }}
         />
-      </ScrollView>
     </KeyboardAvoidingView>
   );
 };

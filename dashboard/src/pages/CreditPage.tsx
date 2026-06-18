@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getCreditClients, getClientCredit, recordPayment } from '../services/api';
+import { getCreditClients, getClientCredit, recordPayment, recordBulkPayment } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
@@ -56,11 +56,65 @@ const CreditPage = () => {
   };
   const closeClient = () => { setActiveClientId(null); setDetail(null); };
 
-  // Record-payment modal
+  // Record-payment modal (single commande)
   const [payTarget, setPayTarget] = useState<any>(null);
   const [payAmount, setPayAmount] = useState('');
   const [payNotes, setPayNotes]   = useState('');
   const [paying, setPaying]       = useState(false);
+
+  // Bulk-payment modal — distributes one amount FIFO across the client's credit
+  const [bulkOpen,   setBulkOpen]   = useState(false);
+  const [bulkAmount, setBulkAmount] = useState('');
+  const [bulkNotes,  setBulkNotes]  = useState('');
+  const [bulkSubmitting, setBulkSubmitting] = useState(false);
+
+  const openBulk = () => {
+    setBulkAmount(((detail?.totals?.outstanding ?? 0) as number).toFixed(3));
+    setBulkNotes('');
+    setBulkOpen(true);
+  };
+
+  const submitBulk = async () => {
+    if (!activeClientId) return;
+    const amt = parseFloat(bulkAmount);
+    if (!(amt > 0)) {
+      setToast({ msg: 'Enter a positive amount', type: 'error' });
+      return;
+    }
+    setBulkSubmitting(true);
+    try {
+      const r = await recordBulkPayment(activeClientId, amt, bulkNotes || undefined);
+      const { allocations, settledCount } = r.data;
+      setToast({
+        msg : `Payment recorded · ${allocations.length} order${allocations.length !== 1 ? 's' : ''}${settledCount ? `, ${settledCount} settled` : ''}`,
+        type: 'success',
+      });
+      setBulkOpen(false);
+      await openClient(activeClientId);
+      refetch();
+    } catch (err: any) {
+      setToast({ msg: err?.response?.data?.message || 'Failed to record payment', type: 'error' });
+    } finally {
+      setBulkSubmitting(false);
+    }
+  };
+
+  // Mirror the backend FIFO allocation for the live preview.
+  const previewAllocations = (amount: number, list: any[]) => {
+    const sorted = [...(list || [])]
+      .filter(c => +((c.totalPrice ?? 0) - (c.amountPaid ?? 0)).toFixed(3) > 0)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const out: Array<{ id: number; applied: number; remaining: number; settled: boolean }> = [];
+    let leftover = amount;
+    for (const c of sorted) {
+      if (leftover <= 0) break;
+      const rem     = +((c.totalPrice ?? 0) - (c.amountPaid ?? 0)).toFixed(3);
+      const applied = Math.min(rem, leftover);
+      out.push({ id: c.id, applied: +applied.toFixed(3), remaining: rem, settled: applied + 1e-6 >= rem });
+      leftover = +(leftover - applied).toFixed(3);
+    }
+    return { allocations: out, leftover: +leftover.toFixed(3) };
+  };
 
   const openPay = (commande: any) => {
     setPayTarget(commande);
@@ -182,7 +236,8 @@ const CreditPage = () => {
                   <td className="px-4 py-3 text-xs text-slate-500">{fmtDate(c.lastPaymentAt)}</td>
                   <td className="px-4 py-3 text-right">
                     <button onClick={() => openClient(c.clientId)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 hover:bg-indigo-50">
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
+                         bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors">
                       Details
                     </button>
                   </td>
@@ -210,6 +265,22 @@ const CreditPage = () => {
               <Cell label="Paid"        value={fmtTND(detail.totals.totalPaid)}  accent="text-emerald-700 bg-emerald-50 border-emerald-100" />
               <Cell label="Outstanding" value={fmtTND(detail.totals.outstanding)} accent="text-amber-700 bg-amber-50 border-amber-100" />
             </div>
+
+            {/* Bulk-payment trigger — FIFO across all of this client's credit */}
+            {detail.totals.outstanding > 0 && (
+              <button onClick={openBulk}
+                      className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl
+                                 text-sm font-semibold text-white transition-all
+                                 hover:opacity-90 active:scale-[0.98]"
+                      style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.3)' }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>
+                </svg>
+                Record payment
+                <span className="ml-auto text-xs opacity-80">{fmtTND(detail.totals.outstanding)} outstanding</span>
+              </button>
+            )}
 
             {/* Commandes list */}
             <div>
@@ -288,6 +359,77 @@ const CreditPage = () => {
               <label className={labelCls}>Notes (optional)</label>
               <input type="text" className={inputCls} placeholder="e.g. cash 21/05/2026"
                      value={payNotes} onChange={e => setPayNotes(e.target.value)} />
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Bulk-payment modal — distributes one amount across multiple credit orders (FIFO) */}
+      <Modal
+        open={bulkOpen}
+        title={detail?.client ? `Record payment — ${detail.client.name}` : 'Record payment'}
+        onClose={() => setBulkOpen(false)}
+        onSubmit={submitBulk}
+        loading={bulkSubmitting}
+        submitLabel="Record"
+      >
+        {bulkOpen && detail && (
+          <div className="space-y-3">
+            <div className="bg-slate-50 rounded-xl p-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Outstanding</span>
+                <span className="font-semibold text-amber-700">{fmtTND(detail.totals.outstanding)}</span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Applied oldest-first.</p>
+            </div>
+
+            <div>
+              <label className={labelCls}>Amount (DT) *</label>
+              <input type="number" min="0.001" step="0.001" className={inputCls}
+                     value={bulkAmount} onChange={e => setBulkAmount(e.target.value)} autoFocus />
+            </div>
+
+            {/* Live FIFO preview */}
+            {(() => {
+              const amt = parseFloat(bulkAmount);
+              if (!(amt > 0)) return null;
+              const { allocations, leftover } = previewAllocations(amt, detail.commandes);
+              return (
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                    Will be applied to
+                  </p>
+                  {allocations.length === 0 ? (
+                    <p className="text-xs text-slate-500">Nothing to allocate.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {allocations.map(a => (
+                        <div key={a.id} className="flex items-center justify-between text-xs">
+                          <span className="text-slate-700 font-semibold">
+                            #{a.id}
+                            {a.settled && <span className="ml-2 text-[10px] font-bold text-emerald-700">· settled</span>}
+                          </span>
+                          <span className="text-slate-800 font-bold">
+                            {fmtTND(a.applied)}
+                            {!a.settled && <span className="ml-1 font-normal text-slate-400">/ {fmtTND(a.remaining)}</span>}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {leftover > 0 && (
+                    <p className="mt-2 text-[11px] font-semibold text-red-600">
+                      {fmtTND(leftover)} exceeds outstanding — adjust the amount.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
+            <div>
+              <label className={labelCls}>Notes (optional)</label>
+              <input type="text" className={inputCls} placeholder="e.g. cash from delivery run"
+                     value={bulkNotes} onChange={e => setBulkNotes(e.target.value)} />
             </div>
           </div>
         )}

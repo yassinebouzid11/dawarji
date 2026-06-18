@@ -56,8 +56,15 @@ Open the custom dev-client app on the phone (not Expo Go) and it connects to Met
 ## Customizing the ticket
 
 Edit `buildCommandeTicket()` in `src/printing/ticket.ts`. It returns an array of document nodes
-(`text`, `line`, `columns`, `table`, `qr`, `barcode`, `feed`, `cut`). For 80mm paper, change
-`PAPER_WIDTH_MM` in `printerService.ts` to `80`.
+(`text`, `line`, `columns`, `table`, `qr`, `barcode`, `feed`, `cut`). Paper width is set by
+`PAPER_WIDTH_MM` in `printerService.ts` (currently `80` for the MHT-P8003; use `58` for a 58mm roll).
+
+## IMPORTANT: the printer must be in ESC/POS mode
+
+The MHT-P8003 is a label+receipt printer that ships in **TSPL / Label** mode. It will NOT respond to
+the app's receipt commands until you switch its **instruction type to ESC/POS** (sometimes shown as
+"ESC.POS — Used for tickets") via the printer's on-device settings button + OLED menu, and set the
+paper/printing type to **continuous** (not gap/label). This is a one-time printer setting.
 
 ## Notes / gotchas
 

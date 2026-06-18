@@ -65,7 +65,7 @@ export const PrinterPickerModal = ({ visible, currentAddress, onClose, onSelect 
               <Ionicons name="refresh" size={20} color={loading ? colors.slate300 : colors.primary} />
             </TouchableOpacity>
           </View>
-          <Text style={styles.subtitle}>Paired Bluetooth devices</Text>
+          <Text style={styles.subtitle}>Bluetooth devices</Text>
 
           {loading ? (
             <View style={styles.center}>
