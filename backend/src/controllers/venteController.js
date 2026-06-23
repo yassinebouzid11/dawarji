@@ -75,7 +75,7 @@ const getVenteById = async (req, res, next) => {
 
 const createVente = async (req, res, next) => {
   try {
-    const { clientName, clientAddress, produits, description, date } = req.body;
+    const { clientId, clientName, clientAddress, produits, description, date } = req.body;
 
     if (!produits?.length) return res.status(400).json({ message: 'At least one product is required' });
 
@@ -95,17 +95,54 @@ const createVente = async (req, res, next) => {
       lineVente.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0).toFixed(3),
     );
 
+    // Resolve the target company.
+    let companyId;
+    if (req.user.role !== 'SUPER_ADMIN') companyId = req.user.companyId;
+    else if (!req.body.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
+    else companyId = req.body.companyId;
+
+    // Resolve / upsert the client. Three paths:
+    //   1. Caller passed `clientId` (picked from the search) — use that client.
+    //   2. Caller passed a `clientName` that matches an existing client in the
+    //      company — reuse it (no duplicate).
+    //   3. Brand-new `clientName` — create a new Client row from the typed name
+    //      (+ optional address) so future sales can pick them from the list.
+    let resolvedName    = (clientName ?? '').trim();
+    let resolvedAddress = clientAddress ?? null;
+
+    if (clientId) {
+      const c = await prisma.client.findUnique({ where: { id: parseInt(clientId) } });
+      if (!c || (req.user.role !== 'SUPER_ADMIN' && c.companyId !== companyId))
+        return res.status(400).json({ message: 'Invalid client' });
+      resolvedName    = c.name;
+      resolvedAddress = c.address ?? resolvedAddress;
+    } else if (resolvedName) {
+      const existing = await prisma.client.findFirst({
+        where: { companyId, name: resolvedName },
+      });
+      if (existing) {
+        resolvedName    = existing.name;
+        resolvedAddress = existing.address ?? resolvedAddress;
+      } else {
+        const created = await prisma.client.create({
+          data: { companyId, name: resolvedName, address: resolvedAddress },
+        });
+        resolvedName    = created.name;
+        resolvedAddress = created.address ?? null;
+      }
+    } else {
+      return res.status(400).json({ message: 'clientName is required' });
+    }
+
     const venteData = {
-      clientName,
-      clientAddress : clientAddress ?? null,
+      clientName    : resolvedName,
+      clientAddress : resolvedAddress,
       userId        : req.user.id,
+      companyId,
       totalPrice,
       description   : description ?? null,
       date          : date ? new Date(date) : new Date(),
     };
-    if (req.user.role !== 'SUPER_ADMIN') venteData.companyId = req.user.companyId;
-    else if (!req.body.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
-    else venteData.companyId = req.body.companyId;
 
     const vente = await prisma.$transaction(async (tx) => {
       const deltas = new Map();

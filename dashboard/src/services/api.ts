@@ -167,6 +167,10 @@ export const markAllNotificationsRead = () =>
 // Dashboard endpoints
 export const getDashboard = () => api.get('/dashboard');
 
+// AI demand forecasting
+export const getForecast = (refresh = false) =>
+  api.get(`/forecast/products${refresh ? '?refresh=1' : ''}`);
+
 // Reports — daily transporteur summary
 export const getTransporteursDaily = (date: string) =>
   api.get(`/reports/transporteurs-daily?date=${encodeURIComponent(date)}`);

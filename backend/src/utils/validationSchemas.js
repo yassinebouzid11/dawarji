@@ -48,6 +48,9 @@ const commandeSchema = Joi.object({
 });
 
 const venteSchema = Joi.object({
+  // Optional: if the caller picked an existing client from the search, send
+  // its id so the controller doesn't even need to look it up by name.
+  clientId      : Joi.number().integer(),
   clientName    : Joi.string().required(),
   clientAddress : Joi.string().allow(null, ''),
   companyId     : Joi.number().integer(),

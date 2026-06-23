@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import { Produit } from '../types';
+import { Produit, Client } from '../types';
 import { useToast } from '../contexts/ToastContext';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
@@ -67,6 +67,16 @@ export const CreateVenteScreen = ({ navigation }: any) => {
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  // Client search/pick state. selectedClientId is non-null only when the user
+  // tapped a row from the dropdown; editing the name afterwards clears it.
+  const [selectedClientId, setSelectedClientId] = useState<number | null>(null);
+  const [clientMatches, setClientMatches] = useState<Client[]>([]);
+  const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
+  const [clientSearching, setClientSearching] = useState(false);
+  // Suppress the search effect for the tick where we programmatically wrote
+  // the name field after a pick (otherwise it would immediately re-search).
+  const justPickedRef = useRef(false);
+
   useEffect(() => {
     (async () => {
       try {
@@ -79,6 +89,50 @@ export const CreateVenteScreen = ({ navigation }: any) => {
       }
     })();
   }, []);
+
+  // Debounced client search. Skipped right after a pick (justPickedRef).
+  useEffect(() => {
+    if (justPickedRef.current) {
+      justPickedRef.current = false;
+      return;
+    }
+    const q = clientName.trim();
+    if (q.length < 2) {
+      setClientMatches([]);
+      setClientDropdownOpen(false);
+      setClientSearching(false);
+      return;
+    }
+    setClientSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const data = await api.getClients(1, 10, q);
+        setClientMatches(data.data);
+        setClientDropdownOpen(data.data.length > 0);
+      } catch {
+        setClientMatches([]);
+        setClientDropdownOpen(false);
+      } finally {
+        setClientSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [clientName]);
+
+  const onClientNameChange = (v: string) => {
+    setClientName(v);
+    // Typing after a pick unbinds the saved id — the new value is a fresh query.
+    if (selectedClientId != null) setSelectedClientId(null);
+  };
+
+  const pickClient = (c: Client) => {
+    justPickedRef.current = true;
+    setSelectedClientId(c.id);
+    setClientName(c.name);
+    setClientAddress(c.address ?? '');
+    setClientMatches([]);
+    setClientDropdownOpen(false);
+  };
 
   const filtered = search
     ? products.filter(p => p.productName.toLowerCase().includes(search.toLowerCase()))
@@ -109,6 +163,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
     try {
       setSubmitting(true);
       await api.createVente({
+        ...(selectedClientId != null ? { clientId: selectedClientId } : {}),
         clientName    : clientName.trim(),
         clientAddress : clientAddress.trim() || undefined,
         description   : description.trim() || undefined,
@@ -132,13 +187,58 @@ export const CreateVenteScreen = ({ navigation }: any) => {
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.section}>Client</Text>
-        <TextField
-          label="Client name *"
-          value={clientName}
-          onChangeText={setClientName}
-          placeholder="Walk-in customer or company name"
-          editable={!submitting}
-        />
+
+        {/* Searchable client picker: type to find an existing client, or just
+            type a brand-new name — the backend upserts on submit. */}
+        <View style={styles.clientFieldWrap}>
+          <Text style={styles.clientLabel}>Client name *</Text>
+          <View style={styles.clientInputRow}>
+            <TextInput
+              value={clientName}
+              onChangeText={onClientNameChange}
+              placeholder="Search or type a new client"
+              placeholderTextColor={colors.slate400}
+              style={styles.clientInput}
+              editable={!submitting}
+              autoCorrect={false}
+              autoCapitalize="words"
+            />
+            {selectedClientId != null ? (
+              <View style={styles.clientPickedPill}>
+                <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+                <Text style={styles.clientPickedText}>Existing</Text>
+              </View>
+            ) : clientSearching ? (
+              <ActivityIndicator size="small" color={colors.slate400} />
+            ) : null}
+          </View>
+
+          {clientDropdownOpen && clientMatches.length > 0 ? (
+            <View style={styles.clientDropdown}>
+              {clientMatches.map(c => (
+                <TouchableOpacity
+                  key={c.id}
+                  onPress={() => pickClient(c)}
+                  style={styles.clientRow}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="person-circle-outline" size={20} color={colors.slate400} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.clientRowName}>{c.name}</Text>
+                    {c.phone || c.address ? (
+                      <Text style={styles.clientRowMeta} numberOfLines={1}>
+                        {[c.phone, c.address].filter(Boolean).join(' · ')}
+                      </Text>
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+              ))}
+              <Text style={styles.clientHint}>
+                Tap to reuse, or keep typing to create a new client.
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <TextField
           label="Address"
           value={clientAddress}
@@ -254,6 +354,45 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.slate200,
   },
   searchInput: { flex: 1, fontSize: 14, color: colors.slate800, paddingVertical: 0 },
+
+  clientFieldWrap: { marginBottom: 12 },
+  clientLabel: {
+    fontSize: 12, fontWeight: '600', color: colors.slate600,
+    marginBottom: 6, marginLeft: 4,
+  },
+  clientInputRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: colors.white, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.slate200,
+    paddingHorizontal: 12, paddingVertical: 10,
+  },
+  clientInput: {
+    flex: 1, fontSize: 14, color: colors.slate800, paddingVertical: 0,
+  },
+  clientPickedPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 8, paddingVertical: 4,
+    backgroundColor: colors.primarySoft, borderRadius: 999,
+  },
+  clientPickedText: { fontSize: 11, fontWeight: '600', color: colors.success },
+  clientDropdown: {
+    marginTop: 6,
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.slate200,
+    overflow: 'hidden',
+  },
+  clientRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 12, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: colors.slate100,
+  },
+  clientRowName: { fontSize: 14, fontWeight: '600', color: colors.slate800 },
+  clientRowMeta: { fontSize: 12, color: colors.slate400, marginTop: 2 },
+  clientHint: {
+    fontSize: 11, color: colors.slate400,
+    paddingHorizontal: 12, paddingVertical: 8,
+  },
 
   empty: { textAlign: 'center', color: colors.slate400, marginVertical: 16, fontSize: 13 },
 

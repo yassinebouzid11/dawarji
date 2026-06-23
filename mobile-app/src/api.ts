@@ -70,11 +70,12 @@ class ApiService {
       .then(r => r.data);
   }
 
-  // CLIENTS — read-only for transporteur. Backend filters by `name` query param.
+  // CLIENTS — searchable list (backend filters by `name` query param).
   async getClients(page = 1, limit = 20, search?: string): Promise<Paginated<Client>> {
     const r = await this.api.get('/clients', { params: { page, limit, name: search } });
     return { data: r.data.clients, ...r.data.pagination };
   }
+
 
   // PRODUITS (STOCK) — backend filters by `name` query param.
   async getProduits(page = 1, limit = 50, search?: string): Promise<Paginated<Produit>> {
@@ -122,6 +123,8 @@ class ApiService {
   }
 
   createVente(data: {
+    /** If picked from the search the backend skips the lookup-by-name. */
+    clientId?: number;
     clientName: string;
     clientAddress?: string;
     description?: string;

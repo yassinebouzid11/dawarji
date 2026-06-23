@@ -21,6 +21,7 @@ import DailySummaryPage from './pages/DailySummaryPage';
 import ProfilePage from './pages/ProfilePage';
 import SubscriptionsPage from './pages/SubscriptionsPage';
 import CreditPage from './pages/CreditPage';
+import ForecastPage from './pages/ForecastPage';
 
 const App = () => (
   <AuthProvider>
@@ -125,6 +126,9 @@ const ProtectedLayout = () => {
             </Route>
             <Route path="credit" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER','REPARTITEUR']} />}>
               <Route index element={<CreditPage />} />
+            </Route>
+            <Route path="forecast" element={<ProtectedRoute allowedRoles={['COMPANY_MANAGER']} />}>
+              <Route index element={<ForecastPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

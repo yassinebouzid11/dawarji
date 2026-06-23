@@ -24,6 +24,7 @@ const icons: Record<string, string> = {
   daily     : 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z M9 16l2 2 4-4',
   subs      : 'M3 5h18v14H3z M3 9h18 M7 14h4',
   credit    : 'M12 1v22 M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6',
+  forecast  : 'M3 3v18h18 M7 15l3-4 3 3 5-7 M18 7h2v2',
   logout    : 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9',
 };
 
@@ -51,6 +52,7 @@ const navGroups = [
       { path: '/credit',    key: 'credit',    label: 'Client credit',   roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/commandes', key: 'commandes', label: 'orders', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/produits',  key: 'produits',  label: 'Stock',     roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/forecast',  key: 'forecast',  label: 'AI forecasts', roles: ['COMPANY_MANAGER'] },
       { path: '/depenses',  key: 'depenses',  label: 'Expenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
       { path: '/ventes',    key: 'ventes',    label: 'Direct Sales',    roles: ['COMPANY_MANAGER','REPARTITEUR'] },
     ],
