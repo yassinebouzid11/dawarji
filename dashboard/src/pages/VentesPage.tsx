@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { getVentes, createVente, updateVente, deleteVente, getProduits } from '../services/api';
+import { getVentes, createVente, updateVente, deleteVente, getProduits, getClients } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../contexts/AuthContext';
 import Table from '../components/Table';
@@ -67,6 +67,127 @@ const SearchDropdown = ({ value, onChange, options, placeholder }: SearchDropdow
               </button>
             ))
           }
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ── Client picker (debounced server-side search) ──────────────────────────────
+interface ClientHit {
+  id: number;
+  name: string;
+  phone?: string | null;
+  address?: string | null;
+}
+
+interface ClientPickerProps {
+  name: string;
+  selectedId: number | null;
+  onChangeName: (name: string) => void;
+  onPick: (c: ClientHit) => void;
+}
+
+const ClientPicker = ({ name, selectedId, onChangeName, onPick }: ClientPickerProps) => {
+  const [matches, setMatches] = useState<ClientHit[]>([]);
+  const [open, setOpen]       = useState(false);
+  const [loading, setLoading] = useState(false);
+  const ref                   = useRef<HTMLDivElement>(null);
+  // Suppress the search effect for the tick where we just programmatically
+  // wrote the name after a pick — otherwise it would instantly re-search.
+  const justPickedRef         = useRef(false);
+
+  // Click-outside closes the dropdown without clearing the selection.
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  useEffect(() => {
+    if (justPickedRef.current) {
+      justPickedRef.current = false;
+      return;
+    }
+    const q = name.trim();
+    if (q.length < 2) {
+      setMatches([]);
+      setOpen(false);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await getClients(1, 10, q);
+        const list: ClientHit[] = r.data.clients ?? [];
+        setMatches(list);
+        setOpen(list.length > 0);
+      } catch {
+        setMatches([]);
+        setOpen(false);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [name]);
+
+  const handlePick = (c: ClientHit) => {
+    justPickedRef.current = true;
+    onPick(c);
+    setOpen(false);
+    setMatches([]);
+  };
+
+  return (
+    <div className="relative" ref={ref}>
+      <div className="relative">
+        <input
+          type="text"
+          className={inputCls}
+          value={name}
+          onChange={e => onChangeName(e.target.value)}
+          onFocus={() => { if (matches.length > 0) setOpen(true); }}
+          placeholder="Search or type a new client"
+          required
+        />
+        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
+          {selectedId != null ? (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-[10px] font-semibold text-emerald-700">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              Existing
+            </span>
+          ) : loading ? (
+            <span className="w-3 h-3 rounded-full border-2 border-slate-200 border-t-indigo-500 animate-spin" />
+          ) : null}
+        </div>
+      </div>
+
+      {open && matches.length > 0 && (
+        <div className="absolute top-full left-0 right-0 z-30 mt-1.5 max-h-56 overflow-y-auto
+                        rounded-xl border border-slate-200 bg-white shadow-lg">
+          {matches.map(c => (
+            <button key={c.id} type="button"
+                    onClick={() => handlePick(c)}
+                    className="w-full text-left px-4 py-2.5 text-sm transition-colors
+                               hover:bg-indigo-50 border-b border-slate-50 last:border-b-0">
+              <p className="font-medium text-slate-800">{c.name}</p>
+              {(c.phone || c.address) && (
+                <p className="text-xs text-slate-400 truncate">
+                  {[c.phone, c.address].filter(Boolean).join(' · ')}
+                </p>
+              )}
+            </button>
+          ))}
+          <p className="px-4 py-2 text-[11px] text-slate-400 bg-slate-50">
+            Tap to reuse, or keep typing to create a new client.
+          </p>
         </div>
       )}
     </div>
@@ -145,6 +266,9 @@ const VentesPage = () => {
   const originalFormData              = useRef(emptyForm);
   const [produitLines, setProduitLines] = useState<ProduitLine[]>([]);
   const originalProduitLines          = useRef<ProduitLine[]>([]);
+  // Set only when the user picks an existing client from the search. Typing
+  // afterwards clears it so the backend treats the new value as a fresh upsert.
+  const [selectedClientId, setSelectedClientId] = useState<number | null>(null);
 
   const { data, loading, error, refetch } = useFetch(
     () => getVentes(page, limit, searchClient || undefined, searchUser || undefined, startDate || undefined, endDate || undefined),
@@ -186,6 +310,7 @@ const VentesPage = () => {
     originalFormData.current = emptyForm;
     setProduitLines([]);
     originalProduitLines.current = [];
+    setSelectedClientId(null);
     setModalOpen(true);
   };
 
@@ -204,6 +329,7 @@ const VentesPage = () => {
     }));
     setProduitLines(lines);
     originalProduitLines.current = lines;
+    setSelectedClientId(null);
     setModalOpen(true);
   };
 
@@ -230,7 +356,11 @@ const VentesPage = () => {
         await updateVente(editingVente.id, changes);
         showToast('Vente updated successfully');
       } else {
-        await createVente({ ...formData, produits: currentProduits });
+        await createVente({
+          ...(selectedClientId != null ? { clientId: selectedClientId } : {}),
+          ...formData,
+          produits: currentProduits,
+        });
         showToast('Vente created successfully');
       }
       refetch();
@@ -458,7 +588,28 @@ const VentesPage = () => {
              loading={formLoading} submitLabel={editingVente ? 'Update' : 'Create Vente'}>
         <div>
           <label className={labelCls}>Client Name *</label>
-          <input type="text" className={inputCls} placeholder="Client name" required {...field('clientName')} />
+          {editingVente ? (
+            <input type="text" className={inputCls} placeholder="Client name" required {...field('clientName')} />
+          ) : (
+            <ClientPicker
+              name={formData.clientName}
+              selectedId={selectedClientId}
+              onChangeName={(v) => {
+                // Typing after a pick unbinds the saved id; the new value is
+                // treated as a fresh search / new-client name on submit.
+                if (selectedClientId != null) setSelectedClientId(null);
+                setFormData({ ...formData, clientName: v });
+              }}
+              onPick={(c) => {
+                setSelectedClientId(c.id);
+                setFormData({
+                  ...formData,
+                  clientName   : c.name,
+                  clientAddress: c.address ?? '',
+                });
+              }}
+            />
+          )}
         </div>
         <div>
           <label className={labelCls}>Client Address</label>

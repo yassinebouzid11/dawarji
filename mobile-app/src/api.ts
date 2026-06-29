@@ -54,9 +54,19 @@ class ApiService {
     return this.api.post('/auth/login', { email, password }).then(r => r.data);
   }
 
-  // COMMANDES — backend filters to the logged-in transporteur server-side
-  async getCommandes(page = 1, limit = 20): Promise<Paginated<Commande>> {
-    const r = await this.api.get('/commandes', { params: { page, limit } });
+  // COMMANDES — backend filters to the logged-in transporteur server-side.
+  // startDate/endDate are 'YYYY-MM-DD' strings (server interprets as local day).
+  async getCommandes(
+    page = 1, limit = 20,
+    startDate?: string, endDate?: string,
+  ): Promise<Paginated<Commande>> {
+    const r = await this.api.get('/commandes', {
+      params: {
+        page, limit,
+        ...(startDate ? { startDate } : {}),
+        ...(endDate   ? { endDate   } : {}),
+      },
+    });
     return { data: r.data.commandes, ...r.data.pagination };
   }
 

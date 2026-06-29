@@ -110,6 +110,9 @@ export const getVentes = (page = 1, limit = 10, clientName?: string, userName?: 
 };
 export const getVenteById = (id: number) => api.get(`/ventes/${id}`);
 export const createVente = (data: {
+  /** When the form picked an existing client from the search, the backend
+      skips the lookup-by-name and uses this id directly. */
+  clientId?: number;
   clientName: string;
   clientAddress?: string;
   produits: { produitId: number; quantity: number }[];

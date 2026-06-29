@@ -228,28 +228,50 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
           <Text style={styles.totalValue}>{total} TND</Text>
         </Card>
 
-        {/* Print */}
-        <TouchableOpacity
-          style={styles.printBtn}
-          activeOpacity={0.85}
-          onPress={() => sendToPrinter()}
-          disabled={printing}
-        >
-          {printing ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
+        {/* Print — blocked until the order is completed, since the final
+            paymentMode (cash vs credit) can still change at delivery and the
+            ticket reflects it. */}
+        {(() => {
+          const isCompleted = commande.status === 'completed';
+          const printDisabled = printing || !isCompleted;
+          return (
             <>
-              <Ionicons name="print-outline" size={18} color={colors.primary} />
-              <Text style={styles.printText}>Print ticket</Text>
+              <TouchableOpacity
+                style={[styles.printBtn, printDisabled && styles.printBtnDisabled]}
+                activeOpacity={0.85}
+                onPress={() => sendToPrinter()}
+                disabled={printDisabled}
+              >
+                {printing ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="print-outline"
+                      size={18}
+                      color={isCompleted ? colors.primary : colors.slate400}
+                    />
+                    <Text style={[styles.printText, !isCompleted && styles.printTextDisabled]}>
+                      Print ticket
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+              {isCompleted ? (
+                <TouchableOpacity onPress={() => setPickerVisible(true)} activeOpacity={0.7}>
+                  <Text style={styles.printerLine}>
+                    {savedPrinter ? `Printer: ${savedPrinter.name}` : 'No printer selected'}
+                    <Text style={styles.printerChange}>  ·  Change</Text>
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.printerLine}>
+                  Available once the delivery is marked completed.
+                </Text>
+              )}
             </>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setPickerVisible(true)} activeOpacity={0.7}>
-          <Text style={styles.printerLine}>
-            {savedPrinter ? `Printer: ${savedPrinter.name}` : 'No printer selected'}
-            <Text style={styles.printerChange}>  ·  Change</Text>
-          </Text>
-        </TouchableOpacity>
+          );
+        })()}
 
         {/* Actions */}
         {commande.status === 'pending' && (
@@ -424,7 +446,14 @@ const styles = StyleSheet.create({
     borderRadius: 12, backgroundColor: colors.primarySoft,
     borderWidth: 1, borderColor: colors.primary,
   },
+  printBtnDisabled: {
+    backgroundColor: colors.slate200,
+    borderColor: colors.slate300,
+    borderStyle: 'dashed',
+    opacity: 0.80,
+  },
   printText: { color: colors.primary, fontWeight: '700', fontSize: 14 },
+  printTextDisabled: { color: colors.slate400 },
   printerLine: { textAlign: 'center', fontSize: 12, color: colors.slate400, marginTop: 8 },
   printerChange: { color: colors.primary, fontWeight: '700' },
 
