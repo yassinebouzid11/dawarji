@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { updateUser, getCompanyById } from '../services/api';
 import Toast from '../components/Toast';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Styles (match the rest of the dashboard) ──────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -11,15 +12,16 @@ const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-sla
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 const cardCls  = 'bg-white rounded-2xl border border-slate-100 shadow-sm p-5 sm:p-6';
 
-const roleMeta: Record<string, { label: string; cls: string }> = {
-  SUPER_ADMIN     : { label: 'Super Admin',  cls: 'bg-violet-100 text-violet-700' },
-  COMPANY_MANAGER : { label: 'Manager',      cls: 'bg-blue-100   text-blue-700'   },
-  REPARTITEUR     : { label: 'Répartiteur',  cls: 'bg-amber-100  text-amber-700'  },
-  TRANSPORTEUR    : { label: 'Transporteur', cls: 'bg-green-100  text-green-700'  },
+const roleCls: Record<string, string> = {
+  SUPER_ADMIN     : 'bg-violet-100 text-violet-700',
+  COMPANY_MANAGER : 'bg-blue-100   text-blue-700',
+  REPARTITEUR     : 'bg-amber-100  text-amber-700',
+  TRANSPORTEUR    : 'bg-green-100  text-green-700',
 };
 
 const ProfilePage = () => {
   const { user, token, login } = useAuth();
+  const { t } = useTranslation();
 
   const [companyName, setCompanyName] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
@@ -45,7 +47,8 @@ const ProfilePage = () => {
 
   if (!user) return null;
 
-  const role = roleMeta[user.role] ?? { label: user.role, cls: 'bg-slate-100 text-slate-600' };
+  const roleLabel = t(`roles.${user.role}`);
+  const roleBadgeCls = roleCls[user.role] ?? 'bg-slate-100 text-slate-600';
   const initials = user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
@@ -57,7 +60,7 @@ const ProfilePage = () => {
 
   const saveAccount = async () => {
     if (!name.trim() || !email.trim()) {
-      showToast('Name and email are required', 'error');
+      showToast(t('profile.nameEmailRequired'), 'error');
       return;
     }
     setSavingAccount(true);
@@ -65,9 +68,9 @@ const ProfilePage = () => {
       const res = await updateUser(user.id, { name: name.trim(), email: email.trim() });
       // Keep the auth context (and the sidebar) in sync.
       login({ ...user, name: res.data.name, email: res.data.email }, token!);
-      showToast('Profile updated');
+      showToast(t('profile.updated'));
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to update profile', 'error');
+      showToast(err?.response?.data?.message || t('profile.updateFailed'), 'error');
     } finally {
       setSavingAccount(false);
     }
@@ -75,15 +78,15 @@ const ProfilePage = () => {
 
   const savePassword = async () => {
     if (!currentPwd) {
-      showToast('Enter your current password', 'error');
+      showToast(t('profile.enterCurrentPassword'), 'error');
       return;
     }
     if (pwd.length < 6) {
-      showToast('Password must be at least 6 characters', 'error');
+      showToast(t('profile.passwordMin'), 'error');
       return;
     }
     if (pwd !== pwdConfirm) {
-      showToast('Passwords do not match', 'error');
+      showToast(t('profile.passwordMismatch'), 'error');
       return;
     }
     setSavingPwd(true);
@@ -92,9 +95,9 @@ const ProfilePage = () => {
       setCurrentPwd('');
       setPwd('');
       setPwdConf('');
-      showToast('Password changed');
+      showToast(t('profile.passwordChanged'));
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to change password', 'error');
+      showToast(err?.response?.data?.message || t('profile.changePasswordFailed'), 'error');
     } finally {
       setSavingPwd(false);
     }
@@ -106,8 +109,8 @@ const ProfilePage = () => {
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
 
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-slate-800">Profile</h1>
-        <p className="text-sm text-slate-400 mt-0.5">Manage your account details</p>
+        <h1 className="text-xl font-bold text-slate-800">{t('profile.title')}</h1>
+        <p className="text-sm text-slate-400 mt-0.5">{t('profile.subtitle')}</p>
       </div>
 
       {/* ── Identity card ── */}
@@ -120,11 +123,11 @@ const ProfilePage = () => {
           <p className="text-lg font-bold text-slate-800 truncate">{user.name}</p>
           <p className="text-sm text-slate-400 truncate">{user.email}</p>
           <div className="flex items-center gap-2 mt-2">
-            <span className={`inline-block text-[10px] font-semibold px-2.5 py-1 rounded-full ${role.cls}`}>
-              {role.label}
+            <span className={`inline-block text-[10px] font-semibold px-2.5 py-1 rounded-full ${roleBadgeCls}`}>
+              {roleLabel}
             </span>
             <span className="text-xs text-slate-400">
-              {companyName ?? (user.companyId ? `Company #${user.companyId}` : '—')}
+              {companyName ?? (user.companyId ? t('profile.companyNum', { id: user.companyId }) : '—')}
             </span>
           </div>
         </div>
@@ -132,14 +135,14 @@ const ProfilePage = () => {
 
       {/* ── Account information ── */}
       <div className={`${cardCls} mb-5`}>
-        <h2 className="text-sm font-bold text-slate-800 mb-4">Account information</h2>
+        <h2 className="text-sm font-bold text-slate-800 mb-4">{t('profile.accountInfo')}</h2>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className={labelCls}>Full name</label>
-            <input className={inputCls} value={name} onChange={e => setName(e.target.value)} placeholder="Your name" />
+            <label className={labelCls}>{t('profile.fullName')}</label>
+            <input className={inputCls} value={name} onChange={e => setName(e.target.value)} placeholder={t('profile.fullNamePlaceholder')} />
           </div>
           <div>
-            <label className={labelCls}>Email</label>
+            <label className={labelCls}>{t('profile.email')}</label>
             <input className={inputCls} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
           </div>
         </div>
@@ -151,26 +154,26 @@ const ProfilePage = () => {
                        hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
             style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.3)' }}
           >
-            {savingAccount ? 'Saving…' : 'Save changes'}
+            {savingAccount ? t('profile.saving') : t('profile.saveChanges')}
           </button>
         </div>
       </div>
 
       {/* ── Security ── */}
       <div className={cardCls}>
-        <h2 className="text-sm font-bold text-slate-800 mb-1">Security</h2>
-        <p className="text-xs text-slate-400 mb-4">Confirm your current password, then set a new one — at least 6 characters.</p>
+        <h2 className="text-sm font-bold text-slate-800 mb-1">{t('profile.security')}</h2>
+        <p className="text-xs text-slate-400 mb-4">{t('profile.securityHint')}</p>
         <div className="mb-4">
-          <label className={labelCls}>Current password</label>
+          <label className={labelCls}>{t('profile.currentPassword')}</label>
           <input className={inputCls} type="password" value={currentPwd} onChange={e => setCurrentPwd(e.target.value)} placeholder="••••••" autoComplete="current-password" />
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className={labelCls}>New password</label>
+            <label className={labelCls}>{t('profile.newPassword')}</label>
             <input className={inputCls} type="password" value={pwd} onChange={e => setPwd(e.target.value)} placeholder="••••••" autoComplete="new-password" />
           </div>
           <div>
-            <label className={labelCls}>Confirm password</label>
+            <label className={labelCls}>{t('profile.confirmPassword')}</label>
             <input className={inputCls} type="password" value={pwdConfirm} onChange={e => setPwdConf(e.target.value)} placeholder="••••••" autoComplete="new-password" />
           </div>
         </div>
@@ -182,7 +185,7 @@ const ProfilePage = () => {
                        hover:opacity-90 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
             style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)', boxShadow: '0 4px 14px rgba(108,99,255,0.3)' }}
           >
-            {savingPwd ? 'Updating…' : 'Change password'}
+            {savingPwd ? t('profile.updating') : t('profile.changePassword')}
           </button>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getTransporteursDaily, getTransporteurDailyDetails } from '../services/api';
 import Modal from '../components/Modal';
 import Pagination from '../components/Pagination';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmtTND = (n: number) =>
@@ -19,24 +20,28 @@ const STATUS_META: Record<string, string> = {
   completed   : 'bg-emerald-100 text-emerald-700',
   cancelled   : 'bg-red-100 text-red-600',
 };
-const StatusBadge = ({ status }: { status: string }) => (
-  <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize ${STATUS_META[status] ?? 'bg-slate-100 text-slate-600'}`}>
-    {status.replace('_', ' ')}
-  </span>
-);
+const StatusBadge = ({ status }: { status: string }) => {
+  const { t } = useTranslation();
+  return (
+    <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full ${STATUS_META[status] ?? 'bg-slate-100 text-slate-600'}`}>
+      {t(`common.orderStatus.${status}`)}
+    </span>
+  );
+};
 
 // Cash / Credit · {remaining} DT / Credit · Paid
 const PaymentBadge = ({ c }: { c: any }) => {
+  const { t } = useTranslation();
   const total     = Number(c.totalPrice ?? 0);
   const paid      = Number(c.amountPaid ?? 0);
   const remaining = +(total - paid).toFixed(3);
   if (c.paymentMode === 'credit') {
     if (remaining <= 0) {
-      return <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Credit · Paid</span>;
+      return <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">{t('daily.paymentCreditPaid')}</span>;
     }
-    return <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Credit · {remaining.toFixed(3)} DT</span>;
+    return <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">{t('daily.paymentCreditRemaining', { amount: remaining.toFixed(3) })}</span>;
   }
-  return <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Cash</span>;
+  return <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{t('daily.paymentCash')}</span>;
 };
 
 // ── Avatar ────────────────────────────────────────────────────────────────────
@@ -56,14 +61,17 @@ const Avatar = ({ name }: { name: string }) => {
 };
 
 // ── Stat tile (compact two-line cell) ─────────────────────────────────────────
-const Stat = ({ count, total, accentTotal }: { count: number; total: number; accentTotal?: string }) => (
-  <div>
-    <p className="text-xs font-semibold text-slate-700">
-      {count} <span className="text-[10px] font-normal text-slate-400">item{count !== 1 ? 's' : ''}</span>
-    </p>
-    <p className={`text-[11px] font-medium ${accentTotal ?? 'text-slate-500'}`}>{fmtTND(total)}</p>
-  </div>
-);
+const Stat = ({ count, total, accentTotal }: { count: number; total: number; accentTotal?: string }) => {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <p className="text-xs font-semibold text-slate-700">
+        {count} <span className="text-[10px] font-normal text-slate-400">{t('daily.items')}</span>
+      </p>
+      <p className={`text-[11px] font-medium ${accentTotal ?? 'text-slate-500'}`}>{fmtTND(total)}</p>
+    </div>
+  );
+};
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface SummaryRow {
@@ -88,6 +96,7 @@ interface SummaryRow {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const DailySummaryPage = () => {
+  const { t } = useTranslation();
   const [date, setDate] = useState(today());
   const [rows, setRows] = useState<SummaryRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -119,7 +128,7 @@ const DailySummaryPage = () => {
       })
       .catch(err => {
         if (cancelled) return;
-        setError(err?.response?.data?.message || 'Failed to load summary');
+        setError(err?.response?.data?.message || t('daily.loadFailed'));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -135,7 +144,7 @@ const DailySummaryPage = () => {
       const res = await getTransporteurDailyDetails(row.id, date);
       setDetails(res.data);
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Failed to load details');
+      setError(e?.response?.data?.message || t('daily.loadDetailsFailed'));
       setDetailsOpen(false);
     } finally {
       setDetailsLoading(false);
@@ -144,10 +153,10 @@ const DailySummaryPage = () => {
 
   // Build the title that appears in the modal header for the current view.
   const modalTitle = !drillDown
-    ? (activeRow ? `${activeRow.name} — ${date}` : 'Details')
-    : drillDown.type === 'commande' ? `Order #${drillDown.data.id}`
-    : drillDown.type === 'vente'    ? `Sale #${drillDown.data.id}`
-    : `Expense #${drillDown.data.id}`;
+    ? (activeRow ? `${activeRow.name} — ${date}` : t('daily.detailsFallbackTitle'))
+    : drillDown.type === 'commande' ? t('daily.orderTitle', { id: drillDown.data.id })
+    : drillDown.type === 'vente'    ? t('daily.saleTitle', { id: drillDown.data.id })
+    : t('daily.expenseTitle', { id: drillDown.data.id });
 
   // KPI bar — aggregates across ALL rows, not just the current page.
   const totals = rows.reduce(
@@ -174,9 +183,9 @@ const DailySummaryPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Daily Summary</h1>
+          <h1 className="text-xl font-bold text-slate-800">{t('daily.title')}</h1>
           <p className="text-sm text-slate-400 mt-0.5">
-            {rows.length} transporteur{rows.length !== 1 ? 's' : ''} · {new Date(date).toLocaleDateString('fr-TN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+            {t('daily.transporteurs', { count: rows.length })} · {new Date(date).toLocaleDateString('fr-TN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -188,7 +197,7 @@ const DailySummaryPage = () => {
           <button onClick={() => setDate(today())}
                   className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium
                              text-slate-600 hover:bg-slate-50 transition-colors">
-            Today
+            {t('daily.today')}
           </button>
         </div>
       </div>
@@ -196,13 +205,13 @@ const DailySummaryPage = () => {
       {/* ── Aggregate KPIs ── */}
       <div className="grid grid-cols-2 lg:grid-cols-7 gap-3 mb-5">
         {[
-          { label: 'Completed',    value: totals.completed,                    sub: 'orders',                       bg: 'bg-emerald-50 text-emerald-700' },
-          { label: 'In Progress',  value: totals.inProgress,                   sub: 'orders',                       bg: 'bg-blue-50 text-blue-700' },
-          { label: 'Direct Sales', value: totals.ventes,                       sub: 'ventes',                       bg: 'bg-violet-50 text-violet-700' },
-          { label: 'Collected',    value: fmtTND(totals.paymentsCollected),    sub: 'credit payments',              bg: 'bg-teal-50 text-teal-700' },
-          { label: 'Revenue',      value: fmtTND(totals.revenue),              sub: 'cash + sales + collections',   bg: 'bg-indigo-50 text-indigo-700' },
-          { label: 'On credit',    value: fmtTND(totals.creditTaken),          sub: 'delivered today',              bg: 'bg-amber-50 text-amber-700' },
-          { label: 'Net',          value: fmtTND(netTotal),                    sub: `− ${fmtTND(totals.depenses)} expenses`, bg: netTotal >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' },
+          { label: t('daily.completed'),    value: totals.completed,                 sub: t('daily.subOrders'),          bg: 'bg-emerald-50 text-emerald-700' },
+          { label: t('daily.inProgress'),   value: totals.inProgress,                sub: t('daily.subOrders'),          bg: 'bg-blue-50 text-blue-700' },
+          { label: t('daily.directSales'),  value: totals.ventes,                    sub: t('daily.subVentes'),          bg: 'bg-violet-50 text-violet-700' },
+          { label: t('daily.collected'),    value: fmtTND(totals.paymentsCollected), sub: t('daily.subCreditPayments'),  bg: 'bg-teal-50 text-teal-700' },
+          { label: t('daily.revenue'),      value: fmtTND(totals.revenue),           sub: t('daily.subRevenue'),         bg: 'bg-indigo-50 text-indigo-700' },
+          { label: t('daily.onCredit'),     value: fmtTND(totals.creditTaken),       sub: t('daily.subDeliveredToday'),  bg: 'bg-amber-50 text-amber-700' },
+          { label: t('daily.net'),          value: fmtTND(netTotal),                 sub: t('daily.subExpenses', { amount: fmtTND(totals.depenses) }), bg: netTotal >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' },
         ].map((k, i) => (
           <div key={i} className="bg-white rounded-2xl p-3 border border-slate-100 shadow-sm">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{k.label}</p>
@@ -223,16 +232,27 @@ const DailySummaryPage = () => {
           <table className="w-full text-sm min-w-[760px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                {['Transporteur', 'Completed', 'In Progress', 'Direct Sales', 'Expenses', 'Collected', 'On credit', 'Revenue', 'Net', ''].map(h => (
-                  <th key={h} className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 whitespace-nowrap">{h}</th>
+                {[
+                  ['transporteur', t('daily.transporteur')],
+                  ['completed', t('daily.completed')],
+                  ['inProgress', t('daily.inProgress')],
+                  ['directSales', t('daily.directSales')],
+                  ['expenses', t('daily.expenses')],
+                  ['collected', t('daily.collected')],
+                  ['onCredit', t('daily.onCredit')],
+                  ['revenue', t('daily.revenue')],
+                  ['net', t('daily.net')],
+                  ['actions', ''],
+                ].map(([key, h]) => (
+                  <th key={key} className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {loading ? (
-                <tr><td colSpan={10} className="text-center text-slate-400 py-12">Loading…</td></tr>
+                <tr><td colSpan={10} className="text-center text-slate-400 py-12">{t('common.loading')}</td></tr>
               ) : displayRows.length === 0 ? (
-                <tr><td colSpan={10} className="text-center text-slate-400 py-12">No transporteurs in this company.</td></tr>
+                <tr><td colSpan={10} className="text-center text-slate-400 py-12">{t('daily.noTransporteurs')}</td></tr>
               ) : displayRows.map(r => (
                 <tr key={r.id} className="hover:bg-slate-50/60 transition-colors">
                   <td className="px-4 py-3">
@@ -282,7 +302,7 @@ const DailySummaryPage = () => {
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                         <circle cx="12" cy="12" r="3"/>
                       </svg>
-                      View
+                      {t('daily.view')}
                     </button>
                   </td>
                 </tr>
@@ -314,12 +334,12 @@ const DailySummaryPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
             </svg>
-            Back to summary
+            {t('daily.backToSummary')}
           </button>
         )}
 
         {detailsLoading ? (
-          <p className="text-sm text-slate-400 text-center py-8">Loading details…</p>
+          <p className="text-sm text-slate-400 text-center py-8">{t('daily.loadingDetails')}</p>
         ) : !details ? null : drillDown ? (
           drillDown.type === 'commande' ? <CommandeDetailView c={drillDown.data} /> :
           drillDown.type === 'vente'    ? <VenteDetailView v={drillDown.data} />     :
@@ -327,7 +347,7 @@ const DailySummaryPage = () => {
         ) : (
           <div className="space-y-5">
             {/* Commandes */}
-            <Section title={`Orders (${details.commandes?.length ?? 0})`} empty="No orders this day">
+            <Section title={t('daily.sectionOrders', { count: details.commandes?.length ?? 0 })} empty={t('daily.emptyOrders')}>
               {(details.commandes ?? []).map((c: any) => (
                 <button key={c.id}
                         onClick={() => setDrillDown({ type: 'commande', data: c })}
@@ -359,7 +379,7 @@ const DailySummaryPage = () => {
             </Section>
 
             {/* Direct sales */}
-            <Section title={`Direct Sales (${details.ventes?.length ?? 0})`} empty="No direct sales this day">
+            <Section title={t('daily.sectionSales', { count: details.ventes?.length ?? 0 })} empty={t('daily.emptySales')}>
               {(details.ventes ?? []).map((v: any) => (
                 <button key={v.id}
                         onClick={() => setDrillDown({ type: 'vente', data: v })}
@@ -384,7 +404,7 @@ const DailySummaryPage = () => {
             </Section>
 
             {/* Credit payments collected */}
-            <Section title={`Payments collected (${details.payments?.length ?? 0})`} empty="No credit payments collected this day">
+            <Section title={t('daily.sectionPayments', { count: details.payments?.length ?? 0 })} empty={t('daily.emptyPayments')}>
               {(details.payments ?? []).map((p: any) => (
                 <div key={p.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3
                                           flex items-start justify-between gap-3">
@@ -392,7 +412,7 @@ const DailySummaryPage = () => {
                     <p className="text-sm font-medium text-slate-700">
                       {p.client?.name ?? '—'}
                       {p.commande?.id != null && (
-                        <span className="ml-2 text-xs font-bold text-slate-400">on Order #{p.commande.id}</span>
+                        <span className="ml-2 text-xs font-bold text-slate-400">{t('daily.onOrder', { id: p.commande.id })}</span>
                       )}
                     </p>
                     {p.notes && <p className="text-xs text-slate-400 mt-0.5">{p.notes}</p>}
@@ -411,7 +431,7 @@ const DailySummaryPage = () => {
                                    flex items-start justify-between gap-3
                                    hover:bg-white hover:border-red-200 hover:shadow-sm transition-all">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-700 truncate">{d.description || 'No description'}</p>
+                    <p className="text-sm font-medium text-slate-700 truncate">{d.description || t('daily.noDescription')}</p>
                     {d.localisation && (
                       <p className="text-xs text-slate-400 mt-0.5">📍 {d.localisation}</p>
                     )}
@@ -424,11 +444,11 @@ const DailySummaryPage = () => {
             {/* Totals strip */}
             {activeRow && (
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-                <Cell label="Revenue"   value={fmtTND(activeRow.revenue)}                       accent="text-indigo-700 bg-indigo-50 border-indigo-100" />
-                <Cell label="Collected" value={fmtTND(activeRow.paymentsCollected?.total ?? 0)} accent="text-teal-700 bg-teal-50 border-teal-100" />
-                <Cell label="On credit" value={fmtTND(activeRow.creditTaken?.total ?? 0)}       accent="text-amber-700 bg-amber-50 border-amber-100" />
-                <Cell label="Expenses"  value={fmtTND(activeRow.depenses.total)}                accent="text-red-600 bg-red-50 border-red-100" />
-                <Cell label="Net"       value={fmtTND(activeRow.net)}                           accent={activeRow.net >= 0 ? 'text-emerald-700 bg-emerald-50 border-emerald-100' : 'text-red-700 bg-red-50 border-red-100'} />
+                <Cell label={t('daily.revenue')}   value={fmtTND(activeRow.revenue)}                       accent="text-indigo-700 bg-indigo-50 border-indigo-100" />
+                <Cell label={t('daily.collected')} value={fmtTND(activeRow.paymentsCollected?.total ?? 0)} accent="text-teal-700 bg-teal-50 border-teal-100" />
+                <Cell label={t('daily.onCredit')}  value={fmtTND(activeRow.creditTaken?.total ?? 0)}       accent="text-amber-700 bg-amber-50 border-amber-100" />
+                <Cell label={t('daily.expenses')}  value={fmtTND(activeRow.depenses.total)}                accent="text-red-600 bg-red-50 border-red-100" />
+                <Cell label={t('daily.net')}       value={fmtTND(activeRow.net)}                           accent={activeRow.net >= 0 ? 'text-emerald-700 bg-emerald-50 border-emerald-100' : 'text-red-700 bg-red-50 border-red-100'} />
               </div>
             )}
           </div>
@@ -468,26 +488,28 @@ const Meta = ({ label, value }: { label: string; value: React.ReactNode }) => (
 );
 
 // ── Commande full detail ──────────────────────────────────────────────────────
-const CommandeDetailView = ({ c }: { c: any }) => (
+const CommandeDetailView = ({ c }: { c: any }) => {
+  const { t } = useTranslation();
+  return (
   <div className="space-y-4">
     <div className="grid grid-cols-2 gap-3">
-      <Meta label="Client"  value={c.client?.name} />
-      <Meta label="Status"  value={<StatusBadge status={c.status} />} />
-      <Meta label="Payment" value={<PaymentBadge c={c} />} />
-      <Meta label="Date"    value={c.date ? new Date(c.date).toLocaleString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'} />
-      <Meta label="Address" value={c.client?.address} />
+      <Meta label={t('daily.metaClient')}  value={c.client?.name} />
+      <Meta label={t('daily.metaStatus')}  value={<StatusBadge status={c.status} />} />
+      <Meta label={t('daily.metaPayment')} value={<PaymentBadge c={c} />} />
+      <Meta label={t('common.date')}    value={c.date ? new Date(c.date).toLocaleString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'} />
+      <Meta label={t('daily.metaAddress')} value={c.client?.address} />
     </div>
 
     {c.description && (
       <div className="bg-slate-50 rounded-xl p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{t('common.description')}</p>
         <p className="text-sm text-slate-700 whitespace-pre-wrap">{c.description}</p>
       </div>
     )}
 
     <div>
       <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-        Products ({c.commandeProduits?.length ?? 0})
+        {t('daily.products', { count: c.commandeProduits?.length ?? 0 })}
       </p>
       <div className="space-y-2">
         {(c.commandeProduits ?? []).map((cp: any) => (
@@ -505,38 +527,41 @@ const CommandeDetailView = ({ c }: { c: any }) => (
           </div>
         ))}
         {(!c.commandeProduits || c.commandeProduits.length === 0) && (
-          <p className="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">No products</p>
+          <p className="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">{t('daily.noProducts')}</p>
         )}
       </div>
     </div>
 
     <div className="flex items-center justify-between px-4 py-3 rounded-xl border border-indigo-100 bg-indigo-50">
-      <span className="text-sm font-semibold text-indigo-700">Total</span>
+      <span className="text-sm font-semibold text-indigo-700">{t('daily.total')}</span>
       <span className="text-base font-bold text-indigo-700">{fmtTND(c.totalPrice ?? 0)}</span>
     </div>
   </div>
-);
+  );
+};
 
 // ── Vente full detail ─────────────────────────────────────────────────────────
-const VenteDetailView = ({ v }: { v: any }) => (
+const VenteDetailView = ({ v }: { v: any }) => {
+  const { t } = useTranslation();
+  return (
   <div className="space-y-4">
     <div className="grid grid-cols-2 gap-3">
-      <Meta label="Client"  value={v.clientName} />
-      <Meta label="Date"    value={v.date ? new Date(v.date).toLocaleString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'} />
-      <Meta label="Address" value={v.clientAddress} />
-      <Meta label="User"    value={v.user?.name} />
+      <Meta label={t('daily.metaClient')}  value={v.clientName} />
+      <Meta label={t('common.date')}    value={v.date ? new Date(v.date).toLocaleString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'} />
+      <Meta label={t('daily.metaAddress')} value={v.clientAddress} />
+      <Meta label={t('daily.metaUser')}    value={v.user?.name} />
     </div>
 
     {v.description && (
       <div className="bg-slate-50 rounded-xl p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{t('common.description')}</p>
         <p className="text-sm text-slate-700 whitespace-pre-wrap">{v.description}</p>
       </div>
     )}
 
     <div>
       <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-        Products ({v.venteProduits?.length ?? 0})
+        {t('daily.products', { count: v.venteProduits?.length ?? 0 })}
       </p>
       <div className="space-y-2">
         {(v.venteProduits ?? []).map((vp: any) => (
@@ -554,30 +579,33 @@ const VenteDetailView = ({ v }: { v: any }) => (
           </div>
         ))}
         {(!v.venteProduits || v.venteProduits.length === 0) && (
-          <p className="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">No products</p>
+          <p className="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">{t('daily.noProducts')}</p>
         )}
       </div>
     </div>
 
     <div className="flex items-center justify-between px-4 py-3 rounded-xl border border-violet-100 bg-violet-50">
-      <span className="text-sm font-semibold text-violet-700">Total</span>
+      <span className="text-sm font-semibold text-violet-700">{t('daily.total')}</span>
       <span className="text-base font-bold text-violet-700">{fmtTND(v.totalPrice ?? 0)}</span>
     </div>
   </div>
-);
+  );
+};
 
 // ── Depense full detail (mirrors the DepensesPage details modal, incl. GPS) ──
-const DepenseDetailView = ({ d }: { d: any }) => (
+const DepenseDetailView = ({ d }: { d: any }) => {
+  const { t } = useTranslation();
+  return (
   <div className="space-y-4">
     <div className="grid grid-cols-2 gap-3">
-      <Meta label="Date"     value={d.date ? new Date(d.date).toLocaleString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'} />
-      <Meta label="Amount"   value={fmtTND(d.amount ?? 0)} />
-      <Meta label="Location" value={d.localisation} />
+      <Meta label={t('common.date')}     value={d.date ? new Date(d.date).toLocaleString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'} />
+      <Meta label={t('common.amount')}   value={fmtTND(d.amount ?? 0)} />
+      <Meta label={t('common.location')} value={d.localisation} />
     </div>
 
     {d.description && (
       <div className="bg-slate-50 rounded-xl p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{t('common.description')}</p>
         <p className="text-sm text-slate-700 whitespace-pre-wrap">{d.description}</p>
       </div>
     )}
@@ -591,7 +619,7 @@ const DepenseDetailView = ({ d }: { d: any }) => (
             <circle cx="12" cy="10" r="3"/>
           </svg>
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-500">GPS</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-500">{t('expenses.gps')}</p>
             <p className="text-xs font-mono text-indigo-700 truncate">
               {Number(d.latitude).toFixed(5)}, {Number(d.longitude).toFixed(5)}
             </p>
@@ -602,7 +630,7 @@ const DepenseDetailView = ({ d }: { d: any }) => (
            className="flex-shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold
                       text-white hover:opacity-90 active:scale-[0.98] transition-all"
            style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)' }}>
-          View on map
+          {t('expenses.viewOnMap')}
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
@@ -613,6 +641,7 @@ const DepenseDetailView = ({ d }: { d: any }) => (
       </div>
     )}
   </div>
-);
+  );
+};
 
 export default DailySummaryPage;

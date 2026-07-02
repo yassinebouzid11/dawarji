@@ -7,6 +7,7 @@ import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -20,16 +21,20 @@ const selectCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-sl
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
 // ── Role badge ────────────────────────────────────────────────────────────────
-const roleMeta: Record<string, { label: string; cls: string }> = {
-  REPARTITEUR     : { label: 'Répartiteur',  cls: 'bg-amber-100  text-amber-700'  },
-  TRANSPORTEUR    : { label: 'Transporteur', cls: 'bg-green-100  text-green-700'  },
+// Badge colour per role; labels come from the locale files (roles.X).
+const roleCls: Record<string, string> = {
+  REPARTITEUR     : 'bg-amber-100  text-amber-700',
+  TRANSPORTEUR    : 'bg-green-100  text-green-700',
 };
+// Roles that can be filtered/selected in this page's dropdowns.
+const filterableRoles = Object.keys(roleCls);
 
 const RoleBadge = ({ role }: { role: string }) => {
-  const meta = roleMeta[role] ?? { label: role, cls: 'bg-slate-100 text-slate-600' };
+  const { t } = useTranslation();
+  const cls = roleCls[role] ?? 'bg-slate-100 text-slate-600';
   return (
-    <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ${meta.cls}`}>
-      {meta.label}
+    <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ${cls}`}>
+      {t(`roles.${role}`)}
     </span>
   );
 };
@@ -59,6 +64,7 @@ const roleMap: Record<string, string[]> = {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const UsersPage = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { data, loading, error, refetch } = useFetch(getUsers);
 
@@ -130,20 +136,20 @@ const UsersPage = () => {
       if (editingUser) {
         const changes = diff(originalFormData.current, formData);
         if (Object.keys(changes).length === 0) {
-          showToast('No changes to save');
+          showToast(t('common.noChanges'));
           setModalOpen(false);
           return;
         }
         await updateUser(editingUser.id, changes);
-        showToast('User updated successfully');
+        showToast(t('users.updated'));
       } else {
         await createUser(formData);
-        showToast('User added successfully');
+        showToast(t('users.addedMsg'));
       }
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to save user', 'error');
+      showToast(err?.response?.data?.message || t('users.saveFailed'), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -154,10 +160,10 @@ const UsersPage = () => {
     try {
       await deleteUser(deleteConfirm.id);
       setPage(1);
-      showToast('User deleted');
+      showToast(t('users.deleted'));
       refetch();
     } catch {
-      showToast('Failed to delete user', 'error');
+      showToast(t('users.deleteFailed'), 'error');
     } finally {
       setDeleteConfirm(null);
     }
@@ -179,7 +185,7 @@ const UsersPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Users</h1>
+          <h1 className="text-xl font-bold text-slate-800">{t('users.title')}</h1>
 
         </div>
         {allowedRoles.length > 0 && (
@@ -191,7 +197,7 @@ const UsersPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            {user?.role === 'SUPER_ADMIN' ? 'Add Company Manager' : user?.role === 'COMPANY_MANAGER' ? 'Add User' : 'Add Transporter'}
+            {user?.role === 'SUPER_ADMIN' ? t('users.addCompanyManager') : user?.role === 'COMPANY_MANAGER' ? t('users.addUser') : t('users.addTransporter')}
           </button>
         )}
       </div>
@@ -204,7 +210,7 @@ const UsersPage = () => {
 
       {allowedRoles.length === 0 ? (
         <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-700">
-          You don't have permission to manage users.
+          {t('users.noPermission')}
         </div>
       ) : (
         <>
@@ -217,7 +223,7 @@ const UsersPage = () => {
                    strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="text" placeholder="Search by name or email…" value={search}
+              <input type="text" placeholder={t('users.searchPlaceholder')} value={search}
                      onChange={e => { setSearch(e.target.value); setPage(1); }}
                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                                 text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -230,9 +236,9 @@ const UsersPage = () => {
                     className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                                text-slate-600 outline-none cursor-pointer transition
                                focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
-              <option value="">All roles</option>
-              {Object.entries(roleMeta).map(([key, { label }]) => (
-                <option key={key} value={key}>{label}</option>
+              <option value="">{t('users.allRoles')}</option>
+              {filterableRoles.map(key => (
+                <option key={key} value={key}>{t(`roles.${key}`)}</option>
               ))}
             </select>
             )}
@@ -245,7 +251,7 @@ const UsersPage = () => {
                      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
-                Clear
+                {t('common.clear')}
               </button>
             )}
           </div>
@@ -258,7 +264,7 @@ const UsersPage = () => {
             onDelete={(id) => setDeleteConfirm(allUsers.find((u: any) => u.id === id))}
             columns={[
               {
-                key: 'name', label: 'User',
+                key: 'name', label: t('users.colUser'),
                 render: (u: any) => (
                   <div className="flex items-center gap-3">
                     <Avatar name={u.name} />
@@ -270,11 +276,11 @@ const UsersPage = () => {
                 ),
               },
               {
-                key: 'role', label: 'Role', mobileLabel: 'Role',
+                key: 'role', label: t('common.role'), mobileLabel: t('common.role'),
                 render: (u: any) => <RoleBadge role={u.role} />,
               },
               {
-                key: 'company.name', label: 'Company', mobileLabel: 'Company',
+                key: 'company.name', label: t('common.company'), mobileLabel: t('common.company'),
                 hiddenOnMobile: false,
                 render: (u: any) => (
                   <span className="text-sm text-slate-600">
@@ -283,7 +289,7 @@ const UsersPage = () => {
                 ),
               },
               {
-                key: 'createdAt', label: 'Added', mobileLabel: 'Added',
+                key: 'createdAt', label: t('common.added'), mobileLabel: t('common.added'),
                 hiddenOnMobile: true,
                 render: (u: any) => (
                   <span className="text-xs text-slate-400">
@@ -306,37 +312,37 @@ const UsersPage = () => {
       {/* ── Add / Edit Modal ── */}
       <Modal
         open={modalOpen}
-        title={editingUser ? 'Edit User' : (user?.role === 'SUPER_ADMIN' ? 'Add Company Manager' : 'Add User')}
+        title={editingUser ? t('users.editTitle') : (user?.role === 'SUPER_ADMIN' ? t('users.addCompanyManager') : t('users.addUser'))}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
         loading={formLoading}
-        submitLabel={editingUser ? 'Update' : 'Add User'}
+        submitLabel={editingUser ? t('common.update') : t('users.addUser')}
       >
         <div>
-          <label className={labelCls}>Name *</label>
-          <input type="text" className={inputCls} placeholder="Full name" required {...field('name')} />
+          <label className={labelCls}>{t('users.nameLabel')}</label>
+          <input type="text" className={inputCls} placeholder={t('users.namePlaceholder')} required {...field('name')} />
         </div>
         <div>
-          <label className={labelCls}>Email *</label>
-          <input type="email" className={inputCls} placeholder="email@example.com" required {...field('email')} />
+          <label className={labelCls}>{t('users.emailLabel')}</label>
+          <input type="email" className={inputCls} placeholder={t('users.emailPlaceholder')} required {...field('email')} />
         </div>
         {!editingUser && (
           <div>
-            <label className={labelCls}>Password *</label>
-            <input type="password" className={inputCls} placeholder="Min. 6 characters" required {...field('password')} />
+            <label className={labelCls}>{t('users.passwordLabel')}</label>
+            <input type="password" className={inputCls} placeholder={t('users.passwordPlaceholder')} required {...field('password')} />
           </div>
         )}
         {editingUser && (user?.role === 'SUPER_ADMIN' || user?.role === 'COMPANY_MANAGER' || user?.role === 'REPARTITEUR') && (
           <div>
-            <label className={labelCls}>New password</label>
+            <label className={labelCls}>{t('users.newPasswordLabel')}</label>
             <input
               type="password"
               className={inputCls}
-              placeholder="Leave blank to keep current password"
+              placeholder={t('users.newPasswordPlaceholder')}
               minLength={6}
               {...field('password')}
             />
-            <p className="text-[11px] text-slate-400 mt-1.5">Min. 6 characters. Only fill in to reset.</p>
+            <p className="text-[11px] text-slate-400 mt-1.5">{t('users.newPasswordHint')}</p>
           </div>
         )}
         {/* Role select only when the creator can actually choose between roles.
@@ -344,19 +350,19 @@ const UsersPage = () => {
             no choice, so the select is hidden (formData.role stays defaulted). */}
         {allowedRoles.length > 1 && (
           <div>
-            <label className={labelCls}>Role</label>
+            <label className={labelCls}>{t('common.role')}</label>
             <select className={selectCls} {...field('role')}>
               {allowedRoles.map(role => (
-                <option key={role} value={role}>{roleMeta[role]?.label ?? role}</option>
+                <option key={role} value={role}>{t(`roles.${role}`)}</option>
               ))}
             </select>
           </div>
         )}
         {user?.role === 'SUPER_ADMIN' && (
           <div>
-            <label className={labelCls}>Company {!editingUser && '*'}</label>
+            <label className={labelCls}>{t('users.companyLabel')} {!editingUser && '*'}</label>
             <select className={selectCls} required={!editingUser} {...field('companyId')}>
-              <option value="">Select a company</option>
+              <option value="">{t('users.selectCompany')}</option>
               {companies.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -366,9 +372,9 @@ const UsersPage = () => {
       </Modal>
 
       {/* ── Delete confirm ── */}
-      <Modal open={!!deleteConfirm} title="Delete User"
+      <Modal open={!!deleteConfirm} title={t('users.deleteTitle')}
              onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
-             submitLabel="Delete">
+             submitLabel={t('common.delete')}>
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
@@ -380,9 +386,9 @@ const UsersPage = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-slate-800">
-              Delete <span className="text-indigo-600">{deleteConfirm?.name}</span>?
+              {t('common.deletePrefix')}<span className="text-indigo-600">{deleteConfirm?.name}</span>{t('common.deleteSuffix')}
             </p>
-            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
+            <p className="text-sm text-slate-400 mt-1">{t('common.cannotUndo')}</p>
           </div>
         </div>
       </Modal>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getForecast } from '../services/api';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 type Forecast = {
@@ -21,18 +22,20 @@ type Forecast = {
 };
 
 // ── Small UI bits ─────────────────────────────────────────────────────────────
-const TrendBadge = ({ t }: { t: Forecast['trend'] }) => {
+const TrendBadge = ({ trend }: { trend: Forecast['trend'] }) => {
+  const { t } = useTranslation();
   const map = {
-    up    : { cls: 'bg-emerald-100 text-emerald-700', label: '↑ Rising' },
-    down  : { cls: 'bg-red-100 text-red-600',         label: '↓ Falling' },
-    stable: { cls: 'bg-slate-100 text-slate-500',     label: '→ Stable' },
-  }[t];
+    up    : { cls: 'bg-emerald-100 text-emerald-700', label: t('forecast.trendUp') },
+    down  : { cls: 'bg-red-100 text-red-600',         label: t('forecast.trendDown') },
+    stable: { cls: 'bg-slate-100 text-slate-500',     label: t('forecast.trendStable') },
+  }[trend];
   return <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ${map.cls}`}>{map.label}</span>;
 };
 
 const ConfidenceDot = ({ c }: { c: Forecast['confidence'] }) => {
+  const { t } = useTranslation();
   const color = { high: '#10b981', medium: '#f59e0b', low: '#94a3b8' }[c];
-  const label = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' }[c];
+  const label = { high: t('forecast.confHigh'), medium: t('forecast.confMedium'), low: t('forecast.confLow') }[c];
   return (
     <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400" title={label}>
       <span className="w-2 h-2 rounded-full" style={{ background: color }} />
@@ -64,6 +67,7 @@ const stockoutTone = (d: number | null) => {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const ForecastPage = () => {
+  const { t } = useTranslation();
   const [data, setData]       = useState<Forecast[]>([]);
   const [generatedAt, setGen] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,7 +85,7 @@ const ForecastPage = () => {
       setNotConfigured(false);
     } catch (err: any) {
       if (err?.response?.status === 503) setNotConfigured(true);
-      else setError(err?.response?.data?.message || 'Failed to load forecasts');
+      else setError(err?.response?.data?.message || t('forecast.failed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -100,13 +104,13 @@ const ForecastPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-800">Demand Forecast</h1>
+            <h1 className="text-xl font-bold text-slate-800">{t('forecast.title')}</h1>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white"
                   style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)' }}>AI</span>
           </div>
           <p className="text-sm text-slate-400 mt-0.5">
-            AI-generated sales forecasts and restock recommendations.
-            {generatedAt && <> · Updated {new Date(generatedAt).toLocaleString('en-GB')}</>}
+            {t('forecast.subtitle')}
+            {generatedAt && <> · {t('forecast.updated', { date: new Date(generatedAt).toLocaleString('en-GB') })}</>}
           </p>
         </div>
         <button
@@ -120,17 +124,16 @@ const ForecastPage = () => {
                className={refreshing ? 'animate-spin' : ''}>
             <path d="M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0114.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0020.49 15"/>
           </svg>
-          {refreshing ? 'Analyzing…' : 'Regenerate'}
+          {refreshing ? t('forecast.analyzing') : t('forecast.regenerate')}
         </button>
       </div>
 
       {/* ── Not configured ── */}
       {notConfigured && (
         <div className="mb-5 px-5 py-4 rounded-xl bg-amber-50 border border-amber-200">
-          <p className="text-sm font-semibold text-amber-800">AI forecasting not configured</p>
+          <p className="text-sm font-semibold text-amber-800">{t('forecast.notCfgTitle')}</p>
           <p className="text-sm text-amber-700 mt-1">
-            Add a <code className="font-mono">GEMINI_API_KEY</code> to the backend <code className="font-mono">.env</code> file.
-            Get a free key at <span className="underline">aistudio.google.com/apikey</span>, then restart the server.
+            {t('forecast.notCfg1')}<code className="font-mono">GEMINI_API_KEY</code>{t('forecast.notCfg2')}<code className="font-mono">.env</code>{t('forecast.notCfg3')}<span className="underline">aistudio.google.com/apikey</span>{t('forecast.notCfg4')}
           </p>
         </div>
       )}
@@ -143,15 +146,15 @@ const ForecastPage = () => {
       {!loading && !notConfigured && data.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
           <div className="px-4 py-3 rounded-xl bg-white border border-slate-100 shadow-sm">
-            <p className="text-xs text-slate-400">Products tracked</p>
+            <p className="text-xs text-slate-400">{t('forecast.productsTracked')}</p>
             <p className="text-2xl font-bold text-slate-800">{data.length}</p>
           </div>
           <div className="px-4 py-3 rounded-xl bg-white border border-slate-100 shadow-sm">
-            <p className="text-xs text-slate-400">Stockout ≤ 7 days</p>
+            <p className="text-xs text-slate-400">{t('forecast.stockout7')}</p>
             <p className="text-2xl font-bold text-red-600">{atRisk}</p>
           </div>
           <div className="px-4 py-3 rounded-xl bg-white border border-slate-100 shadow-sm">
-            <p className="text-xs text-slate-400">Need restock</p>
+            <p className="text-xs text-slate-400">{t('forecast.needRestock')}</p>
             <p className="text-2xl font-bold text-amber-600">{toReorder}</p>
           </div>
         </div>
@@ -164,15 +167,15 @@ const ForecastPage = () => {
                strokeWidth="2" strokeLinecap="round" className="animate-spin mb-3">
             <path d="M21 12a9 9 0 11-6.219-8.56"/>
           </svg>
-          <p className="text-sm">Analyzing sales history…</p>
+          <p className="text-sm">{t('forecast.analyzingHistory')}</p>
         </div>
       )}
 
       {/* ── Empty ── */}
       {!loading && !notConfigured && data.length === 0 && !error && (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <p className="text-sm font-medium text-slate-500">Not enough sales data yet</p>
-          <p className="text-sm text-slate-400 mt-1">Forecasts will appear after a few orders or sales.</p>
+          <p className="text-sm font-medium text-slate-500">{t('forecast.emptyTitle')}</p>
+          <p className="text-sm text-slate-400 mt-1">{t('forecast.emptyBody')}</p>
         </div>
       )}
 
@@ -188,10 +191,10 @@ const ForecastPage = () => {
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-800 truncate">{f.productName}</p>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    {f.available} in stock · {f.unitPrice.toFixed(3)} DT
+                    {t('forecast.inStock', { count: f.available, price: f.unitPrice.toFixed(3) })}
                   </p>
                 </div>
-                <TrendBadge t={f.trend} />
+                <TrendBadge trend={f.trend} />
               </div>
 
               {/* Reason */}
@@ -211,15 +214,15 @@ const ForecastPage = () => {
                   <p className={`text-lg font-bold ${stockoutTone(f.daysUntilStockout)}`}>
                     {f.daysUntilStockout === null ? '—' : `${f.daysUntilStockout}d`}
                   </p>
-                  <p className="text-[10px] text-slate-400 leading-tight mt-0.5">to stockout</p>
+                  <p className="text-[10px] text-slate-400 leading-tight mt-0.5">{t('forecast.toStockout')}</p>
                 </div>
                 <div className="text-center px-2 py-2 rounded-lg bg-slate-50">
                   <p className="text-lg font-bold text-slate-700">{f.predicted7d}</p>
-                  <p className="text-[10px] text-slate-400 leading-tight mt-0.5">next 7 days</p>
+                  <p className="text-[10px] text-slate-400 leading-tight mt-0.5">{t('forecast.next7')}</p>
                 </div>
                 <div className="text-center px-2 py-2 rounded-lg bg-slate-50">
                   <p className="text-lg font-bold text-slate-700">{f.predicted30d}</p>
-                  <p className="text-[10px] text-slate-400 leading-tight mt-0.5">next 30 days</p>
+                  <p className="text-[10px] text-slate-400 leading-tight mt-0.5">{t('forecast.next30')}</p>
                 </div>
               </div>
 
@@ -228,17 +231,17 @@ const ForecastPage = () => {
                 <div>
                   {f.reorderQuantity > 0 ? (
                     <p className="text-sm">
-                      <span className="text-slate-400">Reorder&nbsp;</span>
-                      <span className="font-bold text-amber-600">{f.reorderQuantity} units</span>
+                      <span className="text-slate-400">{t('forecast.reorder')}&nbsp;</span>
+                      <span className="font-bold text-amber-600">{t('forecast.units', { count: f.reorderQuantity })}</span>
                     </p>
                   ) : (
-                    <p className="text-sm text-emerald-600 font-medium">Stock sufficient</p>
+                    <p className="text-sm text-emerald-600 font-medium">{t('forecast.stockSufficient')}</p>
                   )}
                   <div className="mt-1"><ConfidenceDot c={f.confidence} /></div>
                 </div>
                 <div className="text-right">
                   <Sparkline data={f.weeklySeries} />
-                  <p className="text-[10px] text-slate-400 mt-0.5">sales / 12 wks</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{t('forecast.salesWeeks')}</p>
                 </div>
               </div>
             </div>

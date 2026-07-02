@@ -4,31 +4,37 @@ import { useFetch } from '../hooks/useFetch';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-const statusMeta: Record<string, { label: string; cls: string }> = {
-  trial    : { label: 'Trial',     cls: 'bg-blue-100   text-blue-700'   },
-  active   : { label: 'Active',    cls: 'bg-emerald-100 text-emerald-700'},
-  grace    : { label: 'Grace',     cls: 'bg-amber-100  text-amber-700'  },
-  expired  : { label: 'Expired',   cls: 'bg-red-100    text-red-600'    },
-  cancelled: { label: 'Cancelled', cls: 'bg-slate-200  text-slate-700'  },
-  missing  : { label: 'None',      cls: 'bg-slate-100  text-slate-500'  },
+// Status → badge colour. Labels come from the locale files (subscriptions.statusX).
+const statusCls: Record<string, string> = {
+  trial    : 'bg-blue-100   text-blue-700',
+  active   : 'bg-emerald-100 text-emerald-700',
+  grace    : 'bg-amber-100  text-amber-700',
+  expired  : 'bg-red-100    text-red-600',
+  cancelled: 'bg-slate-200  text-slate-700',
+  missing  : 'bg-slate-100  text-slate-500',
 };
+const statusKeys = Object.keys(statusCls);
+const statusLabelKey = (s: string) => `subscriptions.status${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
 const StatusBadge = ({ status }: { status: string }) => {
-  const meta = statusMeta[status] ?? statusMeta.missing;
+  const { t } = useTranslation();
+  const cls = statusCls[status] ?? statusCls.missing;
   return (
-    <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ${meta.cls}`}>
-      {meta.label}
+    <span className={`inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ${cls}`}>
+      {t(statusLabelKey(statusKeys.includes(status) ? status : 'missing'))}
     </span>
   );
 };
 
 const SubscriptionsPage = () => {
+  const { t } = useTranslation();
   const { data, loading, error, refetch } = useFetch(listSubscriptions);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
@@ -75,22 +81,22 @@ const SubscriptionsPage = () => {
     if (!action) return;
     const n = parseInt(days, 10);
     if (!Number.isInteger(n) || n <= 0) {
-      showToast('Days must be a positive integer', 'error');
+      showToast(t('subscriptions.daysPositive'), 'error');
       return;
     }
     setSubmitting(true);
     try {
       if (action.kind === 'trial') {
         await startTrial(action.row.id, n);
-        showToast(`Trial started for ${action.row.name}`);
+        showToast(t('subscriptions.trialStarted', { name: action.row.name }));
       } else {
         await extendSubscription(action.row.id, { days: n, notes: notes || undefined });
-        showToast(`Subscription extended by ${n} days`);
+        showToast(t('subscriptions.extendedBy', { days: n }));
       }
       setAction(null);
       refetch();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Action failed', 'error');
+      showToast(err?.response?.data?.message || t('common.actionFailed'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -98,13 +104,13 @@ const SubscriptionsPage = () => {
 
   const handleCancel = async (row: any) => {
     if (!row.subscription?.id) return;
-    if (!confirm(`Cancel subscription for ${row.name}? They'll be blocked immediately.`)) return;
+    if (!confirm(t('subscriptions.cancelConfirm', { name: row.name }))) return;
     try {
       await cancelSubscription(row.subscription.id);
-      showToast('Subscription cancelled');
+      showToast(t('subscriptions.cancelled'));
       refetch();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Cancel failed', 'error');
+      showToast(err?.response?.data?.message || t('subscriptions.cancelFailed'), 'error');
     }
   };
 
@@ -116,9 +122,9 @@ const SubscriptionsPage = () => {
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
 
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-slate-800">Subscriptions</h1>
+        <h1 className="text-xl font-bold text-slate-800">{t('subscriptions.title')}</h1>
         <p className="text-sm text-slate-400 mt-0.5">
-          One subscription per company — start a trial or extend manually.
+          {t('subscriptions.subtitle')}
         </p>
       </div>
 
@@ -134,7 +140,7 @@ const SubscriptionsPage = () => {
                strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <input type="text" placeholder="Search by company or email…" value={search}
+          <input type="text" placeholder={t('subscriptions.searchPlaceholder')} value={search}
                  onChange={e => { setSearch(e.target.value); setPage(1); }}
                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                             text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -144,9 +150,9 @@ const SubscriptionsPage = () => {
         <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
                 className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-600
                            outline-none cursor-pointer transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
-          <option value="">All statuses</option>
-          {Object.entries(statusMeta).map(([key, { label }]) => (
-            <option key={key} value={key}>{label}</option>
+          <option value="">{t('subscriptions.allStatuses')}</option>
+          {statusKeys.map(key => (
+            <option key={key} value={key}>{t(statusLabelKey(key))}</option>
           ))}
         </select>
 
@@ -158,7 +164,7 @@ const SubscriptionsPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
-            Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -168,17 +174,24 @@ const SubscriptionsPage = () => {
           <table className="w-full text-sm min-w-[720px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                {['Company', 'Status', 'Ends', 'Days left', 'Notes', ''].map(h => (
-                  <th key={h} className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 whitespace-nowrap">{h}</th>
+                {[
+                  ['company', t('subscriptions.colCompany')],
+                  ['status', t('subscriptions.colStatus')],
+                  ['ends', t('subscriptions.colEnds')],
+                  ['daysLeft', t('subscriptions.colDaysLeft')],
+                  ['notes', t('subscriptions.colNotes')],
+                  ['actions', ''],
+                ].map(([key, h]) => (
+                  <th key={key} className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {loading ? (
-                <tr><td colSpan={6} className="text-center text-slate-400 py-12">Loading…</td></tr>
+                <tr><td colSpan={6} className="text-center text-slate-400 py-12">{t('common.loading')}</td></tr>
               ) : paginated.length === 0 ? (
                 <tr><td colSpan={6} className="text-center text-slate-400 py-12">
-                  {hasFilters ? 'No companies match your filters.' : 'No companies.'}
+                  {hasFilters ? t('subscriptions.noMatch') : t('subscriptions.none')}
                 </td></tr>
               ) : paginated.map((c: any) => {
                 const sub = c.subscription;
@@ -202,18 +215,18 @@ const SubscriptionsPage = () => {
                         {!sub && (
                           <button onClick={() => openAction('trial', c)}
                                   className="px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-50">
-                            Start trial
+                            {t('subscriptions.startTrial')}
                           </button>
                         )}
                         <button onClick={() => openAction('extend', c)}
                                 className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
                                 style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)' }}>
-                          {sub && (status === 'active' || status === 'trial') ? 'Extend' : 'Activate'}
+                          {sub && (status === 'active' || status === 'trial') ? t('subscriptions.extend') : t('subscriptions.activate')}
                         </button>
                         {sub && status !== 'cancelled' && (
                           <button onClick={() => handleCancel(c)}
                                   className="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50">
-                            Cancel
+                            {t('common.cancel')}
                           </button>
                         )}
                       </div>
@@ -235,26 +248,26 @@ const SubscriptionsPage = () => {
 
       <Modal
         open={!!action}
-        title={action?.kind === 'trial' ? `Start trial — ${action?.row?.name}` : `Extend / activate — ${action?.row?.name}`}
+        title={action?.kind === 'trial' ? t('subscriptions.modalTrialTitle', { name: action?.row?.name }) : t('subscriptions.modalExtendTitle', { name: action?.row?.name })}
         onClose={() => setAction(null)}
         onSubmit={submitAction}
         loading={submitting}
-        submitLabel={action?.kind === 'trial' ? 'Start trial' : 'Apply'}
+        submitLabel={action?.kind === 'trial' ? t('subscriptions.startTrial') : t('common.apply')}
       >
         <div>
-          <label className={labelCls}>Days</label>
+          <label className={labelCls}>{t('subscriptions.days')}</label>
           <input type="number" min={1} className={inputCls} value={days}
                  onChange={e => setDays(e.target.value)} />
           <p className="text-[11px] text-slate-400 mt-1.5">
             {action?.kind === 'trial'
-              ? 'A fresh trial overrides any current subscription.'
-              : 'Adds these days on top of the current end date (or starts from today if expired).'}
+              ? t('subscriptions.trialHint')
+              : t('subscriptions.extendHint')}
           </p>
         </div>
         {action?.kind === 'extend' && (
           <div>
-            <label className={labelCls}>Notes (optional)</label>
-            <input type="text" className={inputCls} placeholder="e.g. bank transfer 19/05/2026"
+            <label className={labelCls}>{t('subscriptions.notesOptional')}</label>
+            <input type="text" className={inputCls} placeholder={t('subscriptions.notesPlaceholder')}
                    value={notes} onChange={e => setNotes(e.target.value)} />
           </div>
         )}

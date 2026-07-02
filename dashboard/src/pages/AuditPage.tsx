@@ -5,61 +5,67 @@ import { useAuth } from '../contexts/AuthContext';
 import Table from '../components/Table';
 import Pagination from '../components/Pagination';
 import Modal from '../components/Modal';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Action badge colours ──────────────────────────────────────────────────────
-const actionMeta: Record<string, { cls: string; label: string }> = {
-  LOGIN            : { cls: 'bg-blue-50   text-blue-600   border-blue-200',    label: 'Login'           },
-  CREATE_USER      : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create User'    },
-  UPDATE_USER      : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update User'     },
-  DELETE_USER      : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete User'     },
-  CREATE_COMPANY   : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Company' },
-  UPDATE_COMPANY   : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Company'  },
-  DELETE_COMPANY   : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Company'  },
-  CREATE_COMMANDE  : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Order'   },
-  UPDATE_COMMANDE  : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Order'    },
-  DELETE_COMMANDE  : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Order'    },
-  CREATE_CLIENT    : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Client'  },
-  UPDATE_CLIENT    : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Client'   },
-  DELETE_CLIENT    : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Client'   },
-  CREATE_PRODUIT   : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Product' },
-  UPDATE_PRODUIT   : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Product'  },
-  DELETE_PRODUIT   : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Product'  },
-  CREATE_DEPENSE   : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Expense' },
-  UPDATE_DEPENSE   : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Expense'  },
-  DELETE_DEPENSE   : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Expense'  },
-  CREATE_VENTE     : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Create Vente'   },
-  UPDATE_VENTE     : { cls: 'bg-amber-50  text-amber-600  border-amber-200',    label: 'Update Vente'   },
-  DELETE_VENTE     : { cls: 'bg-red-50    text-red-500    border-red-200',      label: 'Delete Vente'   },
-  RESTOCK_PRODUIT  : { cls: 'bg-emerald-50 text-emerald-600 border-emerald-200', label: 'Restock'        },
-  STOCK_RESERVE    : { cls: 'bg-blue-50    text-blue-600    border-blue-200',     label: 'Reserve Stock'  },
-  STOCK_RELEASE    : { cls: 'bg-slate-50   text-slate-600   border-slate-200',    label: 'Release Stock'  },
-  STOCK_CONSUME    : { cls: 'bg-violet-50  text-violet-600  border-violet-200',   label: 'Deliver Stock'  },
-  STOCK_RETURN     : { cls: 'bg-amber-50   text-amber-600   border-amber-200',    label: 'Return Stock'   },
-  STOCK_ADJUST     : { cls: 'bg-slate-50   text-slate-600   border-slate-200',    label: 'Adjust Stock'   },
+// Labels come from the locale files (audit.action.X).
+const actionCls: Record<string, string> = {
+  LOGIN            : 'bg-blue-50   text-blue-600   border-blue-200',
+  CREATE_USER      : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  UPDATE_USER      : 'bg-amber-50  text-amber-600  border-amber-200',
+  DELETE_USER      : 'bg-red-50    text-red-500    border-red-200',
+  CREATE_COMPANY   : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  UPDATE_COMPANY   : 'bg-amber-50  text-amber-600  border-amber-200',
+  DELETE_COMPANY   : 'bg-red-50    text-red-500    border-red-200',
+  CREATE_COMMANDE  : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  UPDATE_COMMANDE  : 'bg-amber-50  text-amber-600  border-amber-200',
+  DELETE_COMMANDE  : 'bg-red-50    text-red-500    border-red-200',
+  CREATE_CLIENT    : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  UPDATE_CLIENT    : 'bg-amber-50  text-amber-600  border-amber-200',
+  DELETE_CLIENT    : 'bg-red-50    text-red-500    border-red-200',
+  CREATE_PRODUIT   : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  UPDATE_PRODUIT   : 'bg-amber-50  text-amber-600  border-amber-200',
+  DELETE_PRODUIT   : 'bg-red-50    text-red-500    border-red-200',
+  CREATE_DEPENSE   : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  UPDATE_DEPENSE   : 'bg-amber-50  text-amber-600  border-amber-200',
+  DELETE_DEPENSE   : 'bg-red-50    text-red-500    border-red-200',
+  CREATE_VENTE     : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  UPDATE_VENTE     : 'bg-amber-50  text-amber-600  border-amber-200',
+  DELETE_VENTE     : 'bg-red-50    text-red-500    border-red-200',
+  RESTOCK_PRODUIT  : 'bg-emerald-50 text-emerald-600 border-emerald-200',
+  STOCK_RESERVE    : 'bg-blue-50    text-blue-600    border-blue-200',
+  STOCK_RELEASE    : 'bg-slate-50   text-slate-600   border-slate-200',
+  STOCK_CONSUME    : 'bg-violet-50  text-violet-600  border-violet-200',
+  STOCK_RETURN     : 'bg-amber-50   text-amber-600   border-amber-200',
+  STOCK_ADJUST     : 'bg-slate-50   text-slate-600   border-slate-200',
 };
 
-
 const ActionBadge = ({ action }: { action: string }) => {
-  const meta = actionMeta[action] ?? { cls: 'bg-slate-50 text-slate-500 border-slate-200', label: action };
+  const { t } = useTranslation();
+  const cls = actionCls[action] ?? 'bg-slate-50 text-slate-500 border-slate-200';
+  const label = actionCls[action] ? t(`audit.action.${action}`) : action;
   return (
-    <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${meta.cls}`}>
-      {meta.label}
+    <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${cls}`}>
+      {label}
     </span>
   );
 };
 
 // ── Role badge ────────────────────────────────────────────────────────────────
-const roleMeta: Record<string, string> = {
+const roleCls: Record<string, string> = {
   SUPER_ADMIN     : 'bg-violet-100 text-violet-700',
   COMPANY_MANAGER : 'bg-blue-100   text-blue-700',
   REPARTITEUR     : 'bg-amber-100  text-amber-700',
   TRANSPORTEUR    : 'bg-green-100  text-green-700',
 };
-const RoleBadge = ({ role }: { role: string }) => (
-  <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize whitespace-nowrap ${roleMeta[role] ?? 'bg-slate-100 text-slate-600'}`}>
-    {role.replace('_', ' ').toLowerCase()}
-  </span>
-);
+const RoleBadge = ({ role }: { role: string }) => {
+  const { t } = useTranslation();
+  return (
+    <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${roleCls[role] ?? 'bg-slate-100 text-slate-600'}`}>
+      {t(`roles.${role}`)}
+    </span>
+  );
+};
 
 // ── Avatar initials ───────────────────────────────────────────────────────────
 const Avatar = ({ name }: { name: string }) => {
@@ -77,7 +83,8 @@ const Avatar = ({ name }: { name: string }) => {
 
 // ── JSON diff viewer ──────────────────────────────────────────────────────────
 const DiffView = ({ before, after }: { before: any; after: any }) => {
-  if (!before && !after) return <p className="text-sm text-slate-400">No snapshot available.</p>;
+  const { t } = useTranslation();
+  if (!before && !after) return <p className="text-sm text-slate-400">{t('audit.noSnapshot')}</p>;
 
   // Collect all keys from both objects
   const keys = Array.from(new Set([
@@ -124,6 +131,7 @@ const DiffView = ({ before, after }: { before: any; after: any }) => {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const AuditPage = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
 
   const [page, setPage]         = useState(1);
@@ -164,7 +172,7 @@ const AuditPage = () => {
   };
 
   const entities = ['Commande','Client','Produit','Depense','User','Company','Vente','Auth'];
-  const actions  = Object.keys( actionMeta);
+  const actions  = Object.keys(actionCls);
 
 
   return (
@@ -173,9 +181,9 @@ const AuditPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Audit Logs</h1>
+          <h1 className="text-xl font-bold text-slate-800">{t('audit.title')}</h1>
           <p className="text-sm text-slate-400 mt-0.5">
-            Auto-deleted after 60 days
+            {t('audit.subtitle')}
           </p>
         </div>
         {/* Info chip */}
@@ -183,7 +191,7 @@ const AuditPage = () => {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6c63ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
-          <span className="text-xs font-medium text-indigo-600">Read-only — click any row to see details</span>
+          <span className="text-xs font-medium text-indigo-600">{t('audit.readonly')}</span>
         </div>
       </div>
 
@@ -197,9 +205,9 @@ const AuditPage = () => {
           className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700
                      outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         >
-          <option value="">All actions</option>
+          <option value="">{t('audit.allActions')}</option>
           { actions.map(a => (
-                <option key={a} value={a}>{actionMeta[a].label}</option>
+                <option key={a} value={a}>{t(`audit.action.${a}`)}</option>
               ))}
         </select>
 
@@ -210,8 +218,8 @@ const AuditPage = () => {
           className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700
                      outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         >
-          <option value="">All entities</option>
-          {entities.map(e => <option key={e} value={e}>{e}</option>)}
+          <option value="">{t('audit.allEntities')}</option>
+          {entities.map(e => <option key={e} value={e}>{t(`audit.entity.${e}`)}</option>)}
         </select>
 
         {/* Company filter — SUPER_ADMIN only */}
@@ -222,7 +230,7 @@ const AuditPage = () => {
             className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700
                        outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
           >
-            <option value="">All companies</option>
+            <option value="">{t('audit.allCompanies')}</option>
             {companies.map((c: any) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -253,7 +261,7 @@ const AuditPage = () => {
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
-            Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -272,7 +280,7 @@ const AuditPage = () => {
         onDetails={(log: any) => setSelectedLog(log)}
         columns={[
           {
-            key: 'userName', label: 'User',
+            key: 'userName', label: t('audit.colUser'),
             render: (l: any) => (
               <div className="flex items-center gap-3">
                 <Avatar name={l.userName} />
@@ -284,32 +292,32 @@ const AuditPage = () => {
             ),
           },
           {
-            key: 'action', label: 'Action',
+            key: 'action', label: t('audit.colAction'),
             render: (l: any) => <ActionBadge action={l.action} />,
           },
           {
-            key: 'entity', label: 'Entity',
+            key: 'entity', label: t('audit.colEntity'),
             render: (l: any) => (
               <div>
-                <span className="text-sm text-slate-700 font-medium">{l.entity}</span>
+                <span className="text-sm text-slate-700 font-medium">{t(`audit.entity.${l.entity}`)}</span>
               </div>
             ),
           },
           // Company column — only visible to SUPER_ADMIN
           ...(user?.role === 'SUPER_ADMIN' ? [{
-            key: 'company', label: 'Company',
+            key: 'company', label: t('common.company'),
             render: (l: any) => (
               <span className="text-sm text-slate-600">{l.company?.name ?? <span className="text-slate-300">—</span>}</span>
             ),
           }] : []),
           {
-            key: 'ip', label: 'IP',
+            key: 'ip', label: t('audit.colIp'),
             render: (l: any) => (
               <span className="text-xs font-mono text-slate-400">{l.ip || '—'}</span>
             ),
           },
           {
-            key: 'createdAt', label: 'Date',
+            key: 'createdAt', label: t('common.date'),
             render: (l: any) => (
               <div>
                 <p className="text-xs text-slate-600">
@@ -337,7 +345,7 @@ const AuditPage = () => {
       {/* ── Detail Modal ── */}
       <Modal
         open={!!selectedLog}
-        title="Log Entry Details"
+        title={t('audit.detailTitle')}
         onClose={() => setSelectedLog(null)}
         onSubmit={() => setSelectedLog(null)}
         hideFooter={true}
@@ -348,23 +356,23 @@ const AuditPage = () => {
             {/* Meta row */}
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">User</p>
+                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{t('audit.colUser')}</p>
                 <p className="text-sm font-medium text-slate-800">{selectedLog.userName}</p>
                 <RoleBadge role={selectedLog.userRole} />
               </div>
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Action</p>
+                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{t('audit.colAction')}</p>
                 <ActionBadge action={selectedLog.action} />
               </div>
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Entity</p>
+                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{t('audit.colEntity')}</p>
                 <p className="text-sm font-medium text-slate-700">
-                  {selectedLog.entity}
+                  {t(`audit.entity.${selectedLog.entity}`)}
                   {selectedLog.entityId && <span className="ml-1 text-xs text-slate-400 font-mono">#{selectedLog.entityId}</span>}
                 </p>
               </div>
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Date & Time</p>
+                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{t('audit.fDateTime')}</p>
                 <p className="text-sm text-slate-700">
                   {new Date(selectedLog.createdAt).toLocaleDateString('fr-TN')}
                 </p>
@@ -374,13 +382,13 @@ const AuditPage = () => {
               </div>
               {selectedLog.ip && (
                 <div className="bg-slate-50 rounded-xl p-3 col-span-2">
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">IP Address</p>
+                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{t('audit.fIp')}</p>
                   <p className="text-sm font-mono text-slate-700">{selectedLog.ip}</p>
                 </div>
               )}
               {selectedLog.company && (
                 <div className="bg-slate-50 rounded-xl p-3 col-span-2">
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Company</p>
+                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{t('common.company')}</p>
                   <p className="text-sm font-medium text-slate-700">{selectedLog.company.name}</p>
                 </div>
               )}
@@ -390,7 +398,7 @@ const AuditPage = () => {
             {(selectedLog.before || selectedLog.after) && (
               <div>
                 <p className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">
-                  {selectedLog.before && selectedLog.after ? 'Changes (before → after)' : selectedLog.after ? 'Created with' : 'Deleted record'}
+                  {selectedLog.before && selectedLog.after ? t('audit.changesBeforeAfter') : selectedLog.after ? t('audit.createdWith') : t('audit.deletedRecord')}
                 </p>
                 <DiffView before={selectedLog.before} after={selectedLog.after} />
               </div>

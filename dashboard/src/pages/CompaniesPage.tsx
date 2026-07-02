@@ -7,6 +7,7 @@ import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -37,6 +38,7 @@ const CompanyAvatar = ({ name }: { name: string }) => {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const CompaniesPage = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { data, loading, error, refetch } = useFetch(getCompanies);
 
@@ -93,20 +95,20 @@ const CompaniesPage = () => {
       if (editingCompany) {
         const changes = diff(originalFormData.current, formData);
         if (Object.keys(changes).length === 0) {
-          showToast('No changes to save');
+          showToast(t('common.noChanges'));
           setModalOpen(false);
           return;
         }
         await updateCompany(editingCompany.id, changes);
-        showToast('Company updated successfully');
+        showToast(t('companies.updated'));
       } else {
         await createCompany(formData);
-        showToast('Company added successfully');
+        showToast(t('companies.addedMsg'));
       }
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to save company', 'error');
+      showToast(err?.response?.data?.message || t('companies.saveFailed'), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -117,10 +119,10 @@ const CompaniesPage = () => {
     try {
       await deleteCompany(deleteConfirm.id);
       setPage(1);
-      showToast('Company deleted');
+      showToast(t('companies.deleted'));
       refetch();
     } catch {
-      showToast('Failed to delete company', 'error');
+      showToast(t('companies.deleteFailed'), 'error');
     } finally {
       setDeleteConfirm(null);
     }
@@ -137,7 +139,7 @@ const CompaniesPage = () => {
     return (
       <div className="p-8">
         <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-700">
-          You don't have permission to manage companies.
+          {t('companies.noPermission')}
         </div>
       </div>
     );
@@ -151,8 +153,8 @@ const CompaniesPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Companies</h1>
-          
+          <h1 className="text-xl font-bold text-slate-800">{t('companies.title')}</h1>
+
         </div>
         <button onClick={openAdd}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white
@@ -162,7 +164,7 @@ const CompaniesPage = () => {
                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
-          Add Company
+          {t('companies.add')}
         </button>
       </div>
 
@@ -180,7 +182,7 @@ const CompaniesPage = () => {
                strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <input type="text" placeholder="Search companies…" value={search}
+          <input type="text" placeholder={t('companies.searchPlaceholder')} value={search}
                  onChange={e => { setSearch(e.target.value); setPage(1); }}
                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                             text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -194,7 +196,7 @@ const CompaniesPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
-            Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -207,7 +209,7 @@ const CompaniesPage = () => {
         onDelete={(id) => setDeleteConfirm(allCompanies.find((c: any) => c.id === id))}
         columns={[
           {
-            key: 'name', label: 'Company',
+            key: 'name', label: t('companies.colCompany'),
             render: (c: any) => (
               <div className="flex items-center gap-3">
                 <CompanyAvatar name={c.name} />
@@ -219,19 +221,19 @@ const CompaniesPage = () => {
             ),
           },
           {
-            key: 'phone', label: 'Phone', mobileLabel: 'Phone',
+            key: 'phone', label: t('common.phone'), mobileLabel: t('common.phone'),
             render: (c: any) => (
               <span className="text-sm text-slate-600">{c.phone || <span className="text-slate-300">—</span>}</span>
             ),
           },
           {
-            key: 'address', label: 'Address', mobileLabel: 'Address',
+            key: 'address', label: t('common.address'), mobileLabel: t('common.address'),
             render: (c: any) => (
               <span className="text-sm text-slate-600">{c.address || <span className="text-slate-300">—</span>}</span>
             ),
           },
           {
-            key: '_count.users', label: 'Users', mobileLabel: 'Users',
+            key: '_count.users', label: t('companies.colUsers'), mobileLabel: t('companies.colUsers'),
             hiddenOnMobile: true,
             render: (c: any) => (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
@@ -246,7 +248,7 @@ const CompaniesPage = () => {
             ),
           },
           {
-            key: 'createdAt', label: 'Added', mobileLabel: 'Added',
+            key: 'createdAt', label: t('common.added'), mobileLabel: t('common.added'),
             hiddenOnMobile: true,
             render: (c: any) => (
               <span className="text-xs text-slate-400">
@@ -267,34 +269,34 @@ const CompaniesPage = () => {
       {/* ── Add / Edit Modal ── */}
       <Modal
         open={modalOpen}
-        title={editingCompany ? 'Edit Company' : 'Add Company'}
+        title={editingCompany ? t('companies.editTitle') : t('companies.addTitle')}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
         loading={formLoading}
-        submitLabel={editingCompany ? 'Update' : 'Add Company'}
+        submitLabel={editingCompany ? t('common.update') : t('companies.add')}
       >
         <div>
-          <label className={labelCls}>Company Name *</label>
-          <input type="text" className={inputCls} placeholder="Company Name" required {...field('name')} />
+          <label className={labelCls}>{t('companies.nameLabel')}</label>
+          <input type="text" className={inputCls} placeholder={t('companies.namePlaceholder')} required {...field('name')} />
         </div>
         <div>
-          <label className={labelCls}>Email *</label>
-          <input type="email" className={inputCls} placeholder="contact@company.com" required {...field('email')} />
+          <label className={labelCls}>{t('companies.emailLabel')}</label>
+          <input type="email" className={inputCls} placeholder={t('companies.emailPlaceholder')} required {...field('email')} />
         </div>
         <div>
-          <label className={labelCls}>Phone</label>
-          <input type="tel" className={inputCls} placeholder="+216 XX XXX XXX" {...field('phone')} />
+          <label className={labelCls}>{t('common.phone')}</label>
+          <input type="tel" className={inputCls} placeholder={t('companies.phonePlaceholder')} {...field('phone')} />
         </div>
         <div>
-          <label className={labelCls}>Address</label>
-          <textarea className={textareaCls} placeholder="City, Region" rows={3} {...field('address')} />
+          <label className={labelCls}>{t('common.address')}</label>
+          <textarea className={textareaCls} placeholder={t('companies.addressPlaceholder')} rows={3} {...field('address')} />
         </div>
       </Modal>
 
       {/* ── Delete confirm ── */}
-      <Modal open={!!deleteConfirm} title="Delete Company"
+      <Modal open={!!deleteConfirm} title={t('companies.deleteTitle')}
              onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
-             submitLabel="Delete">
+             submitLabel={t('common.delete')}>
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
@@ -306,10 +308,10 @@ const CompaniesPage = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-slate-800">
-              Delete <span className="text-indigo-600">{deleteConfirm?.name}</span>?
+              {t('common.deletePrefix')}<span className="text-indigo-600">{deleteConfirm?.name}</span>{t('common.deleteSuffix')}
             </p>
             <p className="text-sm text-slate-400 mt-1">
-              All associated users, clients, and data will be permanently removed.
+              {t('companies.deleteBody')}
             </p>
           </div>
         </div>

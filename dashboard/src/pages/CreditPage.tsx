@@ -3,6 +3,7 @@ import { getCreditClients, getClientCredit, recordPayment, recordBulkPayment } f
 import { useFetch } from '../hooks/useFetch';
 import Modal from '../components/Modal';
 import Toast from '../components/Toast';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
@@ -24,6 +25,7 @@ const statusMeta: Record<string, string> = {
 };
 
 const CreditPage = () => {
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [toast, setToast]   = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
@@ -48,7 +50,7 @@ const CreditPage = () => {
       const r = await getClientCredit(clientId);
       setDetail(r.data);
     } catch (e: any) {
-      setToast({ msg: e?.response?.data?.message || 'Failed to load client credit', type: 'error' });
+      setToast({ msg: e?.response?.data?.message || t('credit.loadFailed'), type: 'error' });
       setActiveClientId(null);
     } finally {
       setDetailLoading(false);
@@ -78,7 +80,7 @@ const CreditPage = () => {
     if (!activeClientId) return;
     const amt = parseFloat(bulkAmount);
     if (!(amt > 0)) {
-      setToast({ msg: 'Enter a positive amount', type: 'error' });
+      setToast({ msg: t('credit.enterPositiveAmount'), type: 'error' });
       return;
     }
     setBulkSubmitting(true);
@@ -86,14 +88,17 @@ const CreditPage = () => {
       const r = await recordBulkPayment(activeClientId, amt, bulkNotes || undefined);
       const { allocations, settledCount } = r.data;
       setToast({
-        msg : `Payment recorded · ${allocations.length} order${allocations.length !== 1 ? 's' : ''}${settledCount ? `, ${settledCount} settled` : ''}`,
+        msg : t('credit.paymentRecordedBulk', {
+          count: allocations.length,
+          settled: settledCount ? t('credit.settledSuffix', { count: settledCount }) : '',
+        }),
         type: 'success',
       });
       setBulkOpen(false);
       await openClient(activeClientId);
       refetch();
     } catch (err: any) {
-      setToast({ msg: err?.response?.data?.message || 'Failed to record payment', type: 'error' });
+      setToast({ msg: err?.response?.data?.message || t('credit.recordFailed'), type: 'error' });
     } finally {
       setBulkSubmitting(false);
     }
@@ -126,19 +131,19 @@ const CreditPage = () => {
     if (!payTarget) return;
     const amt = parseFloat(payAmount);
     if (!(amt > 0)) {
-      setToast({ msg: 'Enter a positive amount', type: 'error' });
+      setToast({ msg: t('credit.enterPositiveAmount'), type: 'error' });
       return;
     }
     setPaying(true);
     try {
       await recordPayment(payTarget.id, amt, payNotes || undefined);
-      setToast({ msg: 'Payment recorded', type: 'success' });
+      setToast({ msg: t('credit.paymentRecorded'), type: 'success' });
       setPayTarget(null);
       // Refresh both the drill-down and the outer list.
       if (activeClientId) await openClient(activeClientId);
       refetch();
     } catch (err: any) {
-      setToast({ msg: err?.response?.data?.message || 'Failed to record payment', type: 'error' });
+      setToast({ msg: err?.response?.data?.message || t('credit.recordFailed'), type: 'error' });
     } finally {
       setPaying(false);
     }
@@ -155,17 +160,17 @@ const CreditPage = () => {
       {toast && <Toast message={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
 
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-slate-800">Client credit</h1>
-        <p className="text-sm text-slate-400 mt-0.5">Outstanding amounts and credit-order history per client.</p>
+        <h1 className="text-xl font-bold text-slate-800">{t('credit.title')}</h1>
+        <p className="text-sm text-slate-400 mt-0.5">{t('credit.subtitle')}</p>
       </div>
 
       {/* KPI bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         {[
-          { label: 'Outstanding',  value: fmtTND(totals.outstanding), bg: 'bg-amber-50 text-amber-700' },
-          { label: 'On credit',    value: fmtTND(totals.totalTaken),  bg: 'bg-indigo-50 text-indigo-700' },
-          { label: 'Paid back',    value: fmtTND(totals.totalPaid),   bg: 'bg-emerald-50 text-emerald-700' },
-          { label: 'Clients',      value: totals.clients,             bg: 'bg-slate-50 text-slate-700', sub: `${totals.ordersCount} orders` },
+          { label: t('credit.kpiOutstanding'), value: fmtTND(totals.outstanding), bg: 'bg-amber-50 text-amber-700' },
+          { label: t('credit.kpiOnCredit'),    value: fmtTND(totals.totalTaken),  bg: 'bg-indigo-50 text-indigo-700' },
+          { label: t('credit.kpiPaidBack'),    value: fmtTND(totals.totalPaid),   bg: 'bg-emerald-50 text-emerald-700' },
+          { label: t('credit.kpiClients'),     value: totals.clients,             bg: 'bg-slate-50 text-slate-700', sub: t('credit.kpiOrders', { count: totals.ordersCount }) },
         ].map((k, i) => (
           <div key={i} className="bg-white rounded-2xl p-3 border border-slate-100 shadow-sm">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{k.label}</p>
@@ -187,7 +192,7 @@ const CreditPage = () => {
                strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <input type="text" placeholder="Search client…" value={search}
+          <input type="text" placeholder={t('credit.searchPlaceholder')} value={search}
                  onChange={e => setSearch(e.target.value)}
                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                             text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -201,17 +206,25 @@ const CreditPage = () => {
           <table className="w-full text-sm min-w-[760px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
-                {['Client', 'Orders', 'Taken', 'Paid', 'Outstanding', 'Last payment', ''].map(h => (
-                  <th key={h} className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 whitespace-nowrap">{h}</th>
+                {[
+                  ['client', t('credit.colClient')],
+                  ['orders', t('credit.colOrders')],
+                  ['taken', t('credit.colTaken')],
+                  ['paid', t('credit.colPaid')],
+                  ['outstanding', t('credit.colOutstanding')],
+                  ['lastPayment', t('credit.colLastPayment')],
+                  ['actions', ''],
+                ].map(([key, h]) => (
+                  <th key={key} className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {loading ? (
-                <tr><td colSpan={7} className="text-center text-slate-400 py-12">Loading…</td></tr>
+                <tr><td colSpan={7} className="text-center text-slate-400 py-12">{t('common.loading')}</td></tr>
               ) : clients.length === 0 ? (
                 <tr><td colSpan={7} className="text-center text-slate-400 py-12">
-                  No client has taken anything on credit yet.
+                  {t('credit.empty')}
                 </td></tr>
               ) : clients.map((c: any) => (
                 <tr key={c.clientId} className="hover:bg-slate-50/60 transition-colors">
@@ -229,7 +242,7 @@ const CreditPage = () => {
                       </span>
                     ) : (
                       <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
-                        Settled
+                        {t('credit.settled')}
                       </span>
                     )}
                   </td>
@@ -238,7 +251,7 @@ const CreditPage = () => {
                     <button onClick={() => openClient(c.clientId)}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium
                          bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors">
-                      Details
+                      {t('credit.details')}
                     </button>
                   </td>
                 </tr>
@@ -251,19 +264,19 @@ const CreditPage = () => {
       {/* Drill-down modal */}
       <Modal
         open={!!activeClientId}
-        title={detail?.client ? `${detail.client.name} — credit history` : 'Loading…'}
+        title={detail?.client ? t('credit.historyTitle', { name: detail.client.name }) : t('credit.loading')}
         onClose={closeClient}
         hideFooter
       >
         {detailLoading ? (
-          <p className="text-sm text-slate-400 text-center py-8">Loading…</p>
+          <p className="text-sm text-slate-400 text-center py-8">{t('credit.loading')}</p>
         ) : !detail ? null : (
           <div className="space-y-4">
             {/* Per-client totals */}
             <div className="grid grid-cols-3 gap-2">
-              <Cell label="Taken"       value={fmtTND(detail.totals.totalTaken)} accent="text-indigo-700 bg-indigo-50 border-indigo-100" />
-              <Cell label="Paid"        value={fmtTND(detail.totals.totalPaid)}  accent="text-emerald-700 bg-emerald-50 border-emerald-100" />
-              <Cell label="Outstanding" value={fmtTND(detail.totals.outstanding)} accent="text-amber-700 bg-amber-50 border-amber-100" />
+              <Cell label={t('credit.cellTaken')}       value={fmtTND(detail.totals.totalTaken)} accent="text-indigo-700 bg-indigo-50 border-indigo-100" />
+              <Cell label={t('credit.cellPaid')}        value={fmtTND(detail.totals.totalPaid)}  accent="text-emerald-700 bg-emerald-50 border-emerald-100" />
+              <Cell label={t('credit.cellOutstanding')} value={fmtTND(detail.totals.outstanding)} accent="text-amber-700 bg-amber-50 border-amber-100" />
             </div>
 
             {/* Bulk-payment trigger — FIFO across all of this client's credit */}
@@ -277,15 +290,15 @@ const CreditPage = () => {
                      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>
                 </svg>
-                Record payment
-                <span className="ml-auto text-xs opacity-80">{fmtTND(detail.totals.outstanding)} outstanding</span>
+                {t('credit.recordPayment')}
+                <span className="ml-auto text-xs opacity-80">{t('credit.outstandingSuffix', { amount: fmtTND(detail.totals.outstanding) })}</span>
               </button>
             )}
 
             {/* Commandes list */}
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Credit orders ({detail.commandes.length})
+                {t('credit.creditOrders', { count: detail.commandes.length })}
               </p>
               <div className="space-y-3">
                 {detail.commandes.map((c: any) => (
@@ -294,7 +307,7 @@ const CreditPage = () => {
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-xs font-bold text-slate-400">#{c.id}</span>
                         <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusMeta[c.status] ?? 'bg-slate-100 text-slate-600'}`}>
-                          {String(c.status).replace('_',' ')}
+                          {t(`common.orderStatus.${c.status}`)}
                         </span>
                         <span className="text-[10px] text-slate-400">{fmtDate(c.date)}</span>
                       </div>
@@ -302,16 +315,16 @@ const CreditPage = () => {
                         <button onClick={() => openPay(c)}
                                 className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
                                 style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)' }}>
-                          Payment
+                          {t('credit.payment')}
                         </button>
                       ) : (
-                        <span className="text-[10px] font-semibold text-emerald-700">Paid</span>
+                        <span className="text-[10px] font-semibold text-emerald-700">{t('credit.paid')}</span>
                       )}
                     </div>
                     <div className="flex gap-4 text-[11px] text-slate-500">
-                      <span>Total <span className="font-semibold text-slate-700">{fmtTND(c.totalPrice ?? 0)}</span></span>
-                      <span>Paid <span className="font-semibold text-emerald-700">{fmtTND(c.amountPaid ?? 0)}</span></span>
-                      <span>Remaining <span className={`font-semibold ${c.remaining > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>{fmtTND(c.remaining)}</span></span>
+                      <span>{t('credit.total')} <span className="font-semibold text-slate-700">{fmtTND(c.totalPrice ?? 0)}</span></span>
+                      <span>{t('credit.paid')} <span className="font-semibold text-emerald-700">{fmtTND(c.amountPaid ?? 0)}</span></span>
+                      <span>{t('credit.remaining')} <span className={`font-semibold ${c.remaining > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>{fmtTND(c.remaining)}</span></span>
                     </div>
                     {c.payments?.length > 0 && (
                       <div className="mt-2 pt-2 border-t border-slate-200 space-y-1">
@@ -326,7 +339,7 @@ const CreditPage = () => {
                   </div>
                 ))}
                 {detail.commandes.length === 0 && (
-                  <p className="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">No credit orders.</p>
+                  <p className="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">{t('credit.noCreditOrders')}</p>
                 )}
               </div>
             </div>
@@ -337,27 +350,27 @@ const CreditPage = () => {
       {/* Record payment modal */}
       <Modal
         open={!!payTarget}
-        title={payTarget ? `Record payment — Order #${payTarget.id}` : ''}
+        title={payTarget ? t('credit.recordTitleOrder', { id: payTarget.id }) : ''}
         onClose={() => setPayTarget(null)}
         onSubmit={submitPayment}
         loading={paying}
-        submitLabel="Record"
+        submitLabel={t('credit.record')}
       >
         {payTarget && (
           <div className="space-y-3">
             <div className="bg-slate-50 rounded-xl p-3 text-sm">
-              <div className="flex justify-between"><span className="text-slate-500">Total</span><span className="font-semibold">{fmtTND(payTarget.totalPrice ?? 0)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Paid</span><span className="font-semibold text-emerald-700">{fmtTND(payTarget.amountPaid ?? 0)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Remaining</span><span className="font-semibold text-amber-700">{fmtTND((payTarget.totalPrice ?? 0) - (payTarget.amountPaid ?? 0))}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">{t('credit.total')}</span><span className="font-semibold">{fmtTND(payTarget.totalPrice ?? 0)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">{t('credit.paid')}</span><span className="font-semibold text-emerald-700">{fmtTND(payTarget.amountPaid ?? 0)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">{t('credit.remaining')}</span><span className="font-semibold text-amber-700">{fmtTND((payTarget.totalPrice ?? 0) - (payTarget.amountPaid ?? 0))}</span></div>
             </div>
             <div>
-              <label className={labelCls}>Amount (DT) *</label>
+              <label className={labelCls}>{t('credit.amountLabel')}</label>
               <input type="number" min="0.001" step="0.001" className={inputCls}
                      value={payAmount} onChange={e => setPayAmount(e.target.value)} autoFocus />
             </div>
             <div>
-              <label className={labelCls}>Notes (optional)</label>
-              <input type="text" className={inputCls} placeholder="e.g. cash 21/05/2026"
+              <label className={labelCls}>{t('credit.notesOptional')}</label>
+              <input type="text" className={inputCls} placeholder={t('credit.notesPlaceholderCash')}
                      value={payNotes} onChange={e => setPayNotes(e.target.value)} />
             </div>
           </div>
@@ -367,24 +380,24 @@ const CreditPage = () => {
       {/* Bulk-payment modal — distributes one amount across multiple credit orders (FIFO) */}
       <Modal
         open={bulkOpen}
-        title={detail?.client ? `Record payment — ${detail.client.name}` : 'Record payment'}
+        title={detail?.client ? t('credit.recordTitleClient', { name: detail.client.name }) : t('credit.recordTitleGeneric')}
         onClose={() => setBulkOpen(false)}
         onSubmit={submitBulk}
         loading={bulkSubmitting}
-        submitLabel="Record"
+        submitLabel={t('credit.record')}
       >
         {bulkOpen && detail && (
           <div className="space-y-3">
             <div className="bg-slate-50 rounded-xl p-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-slate-500">Outstanding</span>
+                <span className="text-slate-500">{t('credit.cellOutstanding')}</span>
                 <span className="font-semibold text-amber-700">{fmtTND(detail.totals.outstanding)}</span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">Applied oldest-first.</p>
+              <p className="text-[11px] text-slate-400 mt-1">{t('credit.appliedOldest')}</p>
             </div>
 
             <div>
-              <label className={labelCls}>Amount (DT) *</label>
+              <label className={labelCls}>{t('credit.amountLabel')}</label>
               <input type="number" min="0.001" step="0.001" className={inputCls}
                      value={bulkAmount} onChange={e => setBulkAmount(e.target.value)} autoFocus />
             </div>
@@ -397,17 +410,17 @@ const CreditPage = () => {
               return (
                 <div className="rounded-xl bg-slate-50 p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                    Will be applied to
+                    {t('credit.willBeApplied')}
                   </p>
                   {allocations.length === 0 ? (
-                    <p className="text-xs text-slate-500">Nothing to allocate.</p>
+                    <p className="text-xs text-slate-500">{t('credit.nothingAllocate')}</p>
                   ) : (
                     <div className="space-y-1">
                       {allocations.map(a => (
                         <div key={a.id} className="flex items-center justify-between text-xs">
                           <span className="text-slate-700 font-semibold">
                             #{a.id}
-                            {a.settled && <span className="ml-2 text-[10px] font-bold text-emerald-700">· settled</span>}
+                            {a.settled && <span className="ml-2 text-[10px] font-bold text-emerald-700">{t('credit.settledTag')}</span>}
                           </span>
                           <span className="text-slate-800 font-bold">
                             {fmtTND(a.applied)}
@@ -419,7 +432,7 @@ const CreditPage = () => {
                   )}
                   {leftover > 0 && (
                     <p className="mt-2 text-[11px] font-semibold text-red-600">
-                      {fmtTND(leftover)} exceeds outstanding — adjust the amount.
+                      {t('credit.exceeds', { amount: fmtTND(leftover) })}
                     </p>
                   )}
                 </div>
@@ -427,8 +440,8 @@ const CreditPage = () => {
             })()}
 
             <div>
-              <label className={labelCls}>Notes (optional)</label>
-              <input type="text" className={inputCls} placeholder="e.g. cash from delivery run"
+              <label className={labelCls}>{t('credit.notesOptional')}</label>
+              <input type="text" className={inputCls} placeholder={t('credit.bulkNotesPlaceholder')}
                      value={bulkNotes} onChange={e => setBulkNotes(e.target.value)} />
             </div>
           </div>

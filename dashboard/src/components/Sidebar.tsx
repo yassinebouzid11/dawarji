@@ -3,6 +3,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import * as api from '../services/api';
 import NotificationBell from './NotificationBell';
+import LanguageSwitcher from './LanguageSwitcher';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
@@ -28,45 +30,46 @@ const icons: Record<string, string> = {
   logout    : 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9',
 };
 
-const roleMeta: Record<string, { label: string; className: string }> = {
-  SUPER_ADMIN     : { label: 'Super Admin',  className: 'bg-violet-100 text-violet-700' },
-  COMPANY_MANAGER : { label: 'Manager',      className: 'bg-blue-100   text-blue-700'   },
-  REPARTITEUR     : { label: 'Répartiteur',  className: 'bg-amber-100  text-amber-700'  },
-  TRANSPORTEUR    : { label: 'Transporteur', className: 'bg-green-100  text-green-700'  },
+const roleClassName: Record<string, string> = {
+  SUPER_ADMIN     : 'bg-violet-100 text-violet-700',
+  COMPANY_MANAGER : 'bg-blue-100   text-blue-700',
+  REPARTITEUR     : 'bg-amber-100  text-amber-700',
+  TRANSPORTEUR    : 'bg-green-100  text-green-700',
 };
 
+// `groupKey` maps to nav.groups.* and `key` maps to nav.* in the locale files.
 const navGroups = [
   {
-    label: 'General',
+    groupKey: 'general',
     items: [
-      { path: '/dashboard',     key: 'dashboard', label: 'Dashboard',     roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
-      { path: '/companies',     key: 'companies', label: 'Companies',     roles: ['SUPER_ADMIN'] },
-      { path: '/subscriptions', key: 'subs',      label: 'Subscriptions', roles: ['SUPER_ADMIN'] },
+      { path: '/dashboard',     key: 'dashboard', roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
+      { path: '/companies',     key: 'companies', roles: ['SUPER_ADMIN'] },
+      { path: '/subscriptions', key: 'subs',      roles: ['SUPER_ADMIN'] },
     ],
   },
   {
-    label: 'Management',
+    groupKey: 'management',
     items: [
-      { path: '/users',     key: 'users',     label: 'Users',     roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/clients',   key: 'clients',   label: 'Clients',   roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/credit',    key: 'credit',    label: 'Client credit',   roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/commandes', key: 'commandes', label: 'orders', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/produits',  key: 'produits',  label: 'Stock',     roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/forecast',  key: 'forecast',  label: 'AI forecasts', roles: ['COMPANY_MANAGER'] },
-      { path: '/depenses',  key: 'depenses',  label: 'Expenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
-      { path: '/ventes',    key: 'ventes',    label: 'Direct Sales',    roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/users',     key: 'users',     roles: ['SUPER_ADMIN','COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/clients',   key: 'clients',   roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/credit',    key: 'credit',    roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/commandes', key: 'commandes', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/produits',  key: 'produits',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/forecast',  key: 'forecast',  roles: ['COMPANY_MANAGER'] },
+      { path: '/depenses',  key: 'depenses',  roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/ventes',    key: 'ventes',    roles: ['COMPANY_MANAGER','REPARTITEUR'] },
     ],
   },
   {
-    label: 'Reports',
+    groupKey: 'reports',
     items: [
-      { path: '/daily-summary', key: 'daily', label: 'Daily Summary', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
+      { path: '/daily-summary', key: 'daily', roles: ['COMPANY_MANAGER','REPARTITEUR'] },
     ],
   },
   {
-    label: 'System',
+    groupKey: 'system',
     items: [
-      { path: '/audit', key: 'audit', label: 'Audit Logs', roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
+      { path: '/audit', key: 'audit', roles: ['SUPER_ADMIN','COMPANY_MANAGER'] },
     ],
   },
 ];
@@ -78,6 +81,7 @@ interface SidebarProps {
 
 const SidebarContent = ({ onClose }: { onClose: () => void }) => {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
   const location = useLocation();
   const [companyName, setCompanyName] = useState<string | null>(null);
 
@@ -91,7 +95,8 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
 
   if (!user) return null;
 
-  const role = roleMeta[user.role] ?? { label: user.role, className: 'bg-slate-100 text-slate-600' };
+  const roleLabel = t(`roles.${user.role}`);
+  const roleClass = roleClassName[user.role] ?? 'bg-slate-100 text-slate-600';
   const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
   const initials = user.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
@@ -138,9 +143,9 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
           const visible = group.items.filter(i => i.roles.includes(user.role));
           if (!visible.length) return null;
           return (
-            <div key={group.label}>
+            <div key={group.groupKey}>
               <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                {group.label}
+                {t(`nav.groups.${group.groupKey}`)}
               </p>
               <div className="space-y-0.5">
                 {visible.map(item => (
@@ -160,7 +165,7 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
                     <span className={isActive(item.path) ? 'text-white' : 'text-slate-400'}>
                       <Icon d={icons[item.key]} />
                     </span>
-                    {item.label}
+                    {t(`nav.${item.key}`)}
                   </Link>
                 ))}
               </div>
@@ -182,10 +187,11 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
             <p className="text-xs text-slate-400 truncate">{companyName ?? user.email}</p>
           </div>
         </Link>
-        <div className="px-2">
-          <span className={`inline-block text-[10px] font-semibold px-2.5 py-1 rounded-full ${role.className}`}>
-            {role.label}
+        <div className="px-2 flex items-center justify-between gap-2">
+          <span className={`inline-block text-[10px] font-semibold px-2.5 py-1 rounded-full ${roleClass}`}>
+            {roleLabel}
           </span>
+          <LanguageSwitcher />
         </div>
         <button
           onClick={() => { logout(); onClose(); }}
@@ -195,7 +201,7 @@ const SidebarContent = ({ onClose }: { onClose: () => void }) => {
           <span className="text-slate-400">
             <Icon d={icons.logout} />
           </span>
-          Logout
+          {t('common.logout')}
         </button>
       </div>
     </div>

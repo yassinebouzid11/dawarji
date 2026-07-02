@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login as loginApi } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 const LoginPage = () => {
   const [email, setEmail]       = useState('');
@@ -11,6 +12,7 @@ const LoginPage = () => {
   const [loading, setLoading]   = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { t } = useTranslation();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -21,7 +23,7 @@ const LoginPage = () => {
       login(data.user, data.token);
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Login failed');
+      setError(err?.response?.data?.message || t('login.failed'));
     } finally {
       setLoading(false);
     }
@@ -134,8 +136,8 @@ const LoginPage = () => {
           {/* ── Right panel ── */}
           <div className="flex flex-col flex-1 justify-center px-10 py-12">
 
-            <h1 className="text-2xl font-bold text-[#1a1a2e] mb-1">Welcome back!</h1>
-            <p className="text-sm text-slate-400 mb-8">Sign in to your account</p>
+            <h1 className="text-2xl font-bold text-[#1a1a2e] mb-1">{t('login.welcome')}</h1>
+            <p className="text-sm text-slate-400 mb-8">{t('login.subtitle')}</p>
 
             {error && (
               <div className="animate-shake mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
@@ -147,7 +149,7 @@ const LoginPage = () => {
 
               {/* Email */}
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">Email</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">{t('login.email')}</label>
                 <input
                   type="email"
                   className="input-field"
@@ -161,12 +163,12 @@ const LoginPage = () => {
 
               {/* Password */}
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">Password</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1.5">{t('login.password')}</label>
                 <div className="relative">
                   <input
                     type={showPwd ? 'text' : 'password'}
                     className="input-field pr-11"
-                    placeholder="6+ characters"
+                    placeholder={t('login.passwordPlaceholder')}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -176,7 +178,7 @@ const LoginPage = () => {
                     type="button"
                     onClick={() => setShowPwd(v => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-500 transition-colors p-1"
-                    aria-label="Toggle password"
+                    aria-label={t('login.togglePassword')}
                   >
                     {showPwd ? (
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -213,14 +215,14 @@ const LoginPage = () => {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="white" strokeWidth="3"/>
                       <path className="opacity-75" fill="white" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
                     </svg>
-                    Signing in…
+                    {t('login.signingIn')}
                   </span>
-                ) : 'Sign In'}
+                ) : t('login.signIn')}
               </button>
             </form>
 
             <p className="mt-6 text-center text-xs text-slate-400 leading-relaxed">
-              Don't have access? Contact your administrator<br />to get an account.
+              {t('login.noAccess1')}<br />{t('login.noAccess2')}
             </p>
           </div>
 

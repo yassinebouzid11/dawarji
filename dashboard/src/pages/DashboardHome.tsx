@@ -2,6 +2,7 @@ import { getDashboard } from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../contexts/AuthContext';
 import { useState } from 'react';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Tiny SVG icon helper ──────────────────────────────────────────────────────
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
@@ -31,12 +32,13 @@ const Sparkline = ({ values, color }: { values: number[]; color: string }) => {
 
 // ── Top Products horizontal bar chart ────────────────────────────────────────
 const TopProductsChart = ({ data }: { data: { name: string; quantity: number }[] }) => {
+  const { t } = useTranslation();
   if (!data.length) return (
     <div className="h-40 flex flex-col items-center justify-center gap-2 text-slate-300">
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
       </svg>
-      <span className="text-sm">No product data yet</span>
+      <span className="text-sm">{t('dashboard.noProductData')}</span>
     </div>
   );
   const max = Math.max(...data.map(d => d.quantity), 1);
@@ -67,7 +69,8 @@ const TopProductsChart = ({ data }: { data: { name: string; quantity: number }[]
 // ── Bar chart ─────────────────────────────────────────────────────────────────
 const BarChart = ({ data, labelKey, valueKey, color = '#6c63ff' }:
   { data: any[]; labelKey: string; valueKey: string; color?: string }) => {
-  if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">No data</div>;
+  const { t } = useTranslation();
+  if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">{t('dashboard.noData')}</div>;
   const max = Math.max(...data.map(d => d[valueKey]), 1);
   const n = data.length;
   const barW = Math.max(6, Math.floor(300 / n) - 3);
@@ -93,7 +96,8 @@ const BarChart = ({ data, labelKey, valueKey, color = '#6c63ff' }:
 
 // ── Orders trend line chart (30 days) ────────────────────────────────────────
 const OrdersTrendLine = ({ data }: { data: { day: string; orders: number }[] }) => {
-  if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">No data</div>;
+  const { t } = useTranslation();
+  if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">{t('dashboard.noData')}</div>;
   const max = Math.max(...data.map(d => d.orders), 1);
   const W = 300; const H = 90;
   const pts = data.map((d, i) => `${(i / (data.length - 1)) * W},${H - (d.orders / max) * H}`).join(' ');
@@ -130,6 +134,7 @@ const OrdersTrendLine = ({ data }: { data: { day: string; orders: number }[] }) 
 
 // ── Donut chart ───────────────────────────────────────────────────────────────
 const DonutChart = ({ data }: { data: { label: string; value: number; color: string }[] }) => {
+  const { t } = useTranslation();
   const total = data.reduce((s, d) => s + d.value, 0) || 1;
   const R = 36; const cx = 44; const cy = 44;
   const circ = 2 * Math.PI * R;
@@ -151,7 +156,7 @@ const DonutChart = ({ data }: { data: { label: string; value: number; color: str
         })}
         <text x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="middle"
               fontSize="13" fontWeight="700" fill="#1e293b">{total}</text>
-        <text x={cx} y={cy + 13} textAnchor="middle" fontSize="7" fill="#94a3b8">users</text>
+        <text x={cx} y={cy + 13} textAnchor="middle" fontSize="7" fill="#94a3b8">{t('dashboard.users')}</text>
       </svg>
       <div className="space-y-1.5 flex-1">
         {data.map((d, i) => (
@@ -170,6 +175,7 @@ const DonutChart = ({ data }: { data: { label: string; value: number; color: str
 
 // ── Status badge ──────────────────────────────────────────────────────────────
 const StatusBadge = ({ status }: { status: string }) => {
+  const { t } = useTranslation();
   const map: Record<string, string> = {
     pending     : 'bg-amber-50 text-amber-600 border-amber-200',
     in_progress : 'bg-blue-50 text-blue-600 border-blue-200',
@@ -177,8 +183,8 @@ const StatusBadge = ({ status }: { status: string }) => {
     cancelled   : 'bg-red-50 text-red-500 border-red-200',
   };
   return (
-    <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border capitalize ${map[status] ?? 'bg-slate-50 text-slate-500 border-slate-200'}`}>
-      {status.replace('_', ' ')}
+    <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${map[status] ?? 'bg-slate-50 text-slate-500 border-slate-200'}`}>
+      {map[status] ? t(`common.orderStatus.${status}`) : status.replace('_', ' ')}
     </span>
   );
 };
@@ -276,9 +282,10 @@ const RankBar = ({ items, nameKey, valueKey, format }: {
 
 // ── Actions trend line (30 days) ─────────────────────────────────────────────
 const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }) => {
+  const { t } = useTranslation();
   const [hovered, setHovered] = useState<{ idx: number; x: number; y: number } | null>(null);
 
-  if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">No data</div>;
+  if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">{t('dashboard.noData')}</div>;
 
   const max       = Math.max(...data.map(d => d.actions), 1);
   const total     = data.reduce((s, d) => s + d.actions, 0);
@@ -371,7 +378,7 @@ const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }
             <text x={tooltipX + tooltipW / 2} y={tooltipY + 11}
                   textAnchor="middle" fontSize="7.5" fontWeight="600" fill="white">{h.day}</text>
             <text x={tooltipX + tooltipW / 2} y={tooltipY + 23}
-                  textAnchor="middle" fontSize="9" fontWeight="700" fill="#a5b4fc">{h.actions} actions</text>
+                  textAnchor="middle" fontSize="9" fontWeight="700" fill="#a5b4fc">{h.actions} {t('dashboard.actionsUnit')}</text>
           </g>
         )}
       </svg>
@@ -380,15 +387,15 @@ const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }
       <div className="flex items-center gap-6 mt-3 pt-3 border-t border-slate-50">
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-rose-400 flex-shrink-0" />
-          <span className="text-xs text-slate-500">Peak: <span className="font-semibold text-slate-700">{peak.day} — {peak.actions} actions</span></span>
+          <span className="text-xs text-slate-500">{t('dashboard.peak')}: <span className="font-semibold text-slate-700">{peak.day} — {peak.actions} {t('dashboard.actionsUnit')}</span></span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-indigo-400 flex-shrink-0" />
-          <span className="text-xs text-slate-500">Total: <span className="font-semibold text-slate-700">{total}</span></span>
+          <span className="text-xs text-slate-500">{t('dashboard.total')}: <span className="font-semibold text-slate-700">{total}</span></span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-slate-300 flex-shrink-0" />
-          <span className="text-xs text-slate-500">Avg/day: <span className="font-semibold text-slate-700">{avgPerDay}</span></span>
+          <span className="text-xs text-slate-500">{t('dashboard.avgPerDay')}: <span className="font-semibold text-slate-700">{avgPerDay}</span></span>
         </div>
       </div>
     </div>
@@ -399,6 +406,7 @@ const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }
 // SUPER ADMIN DASHBOARD
 // ══════════════════════════════════════════════════════════════════════════════
 const SuperAdminDashboard = ({ data }: { data: any }) => {
+  const { t } = useTranslation();
   const { kpis, actionsChart, roleBreakdown, topActiveCompanies } = data;
 
   const roleColors: Record<string, string> = {
@@ -407,15 +415,9 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
     TRANSPORTEUR    : '#f59e0b',
     SUPER_ADMIN     : '#f43f5e',
   };
-  const roleLabels: Record<string, string> = {
-    COMPANY_MANAGER : 'Company Managers',
-    REPARTITEUR     : 'Répartiteurs',
-    TRANSPORTEUR    : 'Transporteurs',
-    SUPER_ADMIN     : 'Super Admins',
-  };
 
   const donutData = roleBreakdown.map((r: any) => ({
-    label : roleLabels[r.role] ?? r.role,
+    label : t(`dashboard.rolePlural.${r.role}`),
     value : r.count,
     color : roleColors[r.role] ?? '#94a3b8',
   }));
@@ -427,28 +429,28 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
 
       {/* ── Row 1: KPI cards ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <KpiCard label="TOTAL COMPANIES" value={kpis.totalCompanies}
-          sub={`+${kpis.newCompaniesThisMonth} this month`}
+        <KpiCard label={t('dashboard.kpiTotalCompanies')} value={kpis.totalCompanies}
+          sub={t('dashboard.thisMonthSuffix', { count: kpis.newCompaniesThisMonth })}
           icon="M3 21h18 M9 8h1m5 0h1M9 12h1m5 0h1M9 16h1m5 0h1 M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16"
           gradient="linear-gradient(135deg,#6c63ff,#8b85ff)" />
 
-        <KpiCard label="ACTIVE COMPANIES" value={kpis.activeCompanies}
-          sub="active last 30 days"
+        <KpiCard label={t('dashboard.kpiActiveCompanies')} value={kpis.activeCompanies}
+          sub={t('dashboard.activeLast30')}
           icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
           gradient="linear-gradient(135deg,#10b981,#34d399)" />
 
-        <KpiCard label="NEW COMPANIES THIS MONTH" value={kpis.newCompaniesThisMonth}
-          sub={`+${kpis.newUsersThisMonth} new users`}
+        <KpiCard label={t('dashboard.kpiNewCompanies')} value={kpis.newCompaniesThisMonth}
+          sub={t('dashboard.newUsersSuffix', { count: kpis.newUsersThisMonth })}
           icon="M12 5v14 M5 12l7-7 7 7"
           gradient="linear-gradient(135deg,#f59e0b,#fbbf24)" />
 
-        <KpiCard label="TOTAL USERS" value={kpis.totalUsers}
-          sub={`+${kpis.newUsersThisMonth} this month`}
+        <KpiCard label={t('dashboard.kpiTotalUsers')} value={kpis.totalUsers}
+          sub={t('dashboard.thisMonthSuffix', { count: kpis.newUsersThisMonth })}
           icon="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2 M9 7a4 4 0 100 8 4 4 0 000-8z M23 21v-2a4 4 0 00-3-3.87 M16 3.13a4 4 0 010 7.75"
           gradient="linear-gradient(135deg,#8b5cf6,#a78bfa)" />
 
-        <KpiCard label="INACTIVE COMPANIES" value={kpis.inactiveCompanies}
-          sub="no activity in 60+ days"
+        <KpiCard label={t('dashboard.kpiInactiveCompanies')} value={kpis.inactiveCompanies}
+          sub={t('dashboard.noActivity60')}
           icon="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z M12 9v4 M12 17h.01"
           gradient={kpis.inactiveCompanies > 0
             ? 'linear-gradient(135deg,#f43f5e,#fb7185)'
@@ -457,13 +459,13 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
 
       {/* ── Row 2: Actions trend + Role breakdown ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card title="Platform Activity — Actions Last 30 Days" className="lg:col-span-2">
+        <Card title={t('dashboard.cardPlatformActivity')} className="lg:col-span-2">
           <ActionsTrendLine data={actionsChart} />
         </Card>
 
-        <Card title="Users by Role">
+        <Card title={t('dashboard.cardUsersByRole')}>
           {donutData.length === 0
-            ? <p className="text-sm text-slate-300 text-center py-6">No data</p>
+            ? <p className="text-sm text-slate-300 text-center py-6">{t('dashboard.noData')}</p>
             : (
               <>
                 <DonutChart data={donutData} />
@@ -486,9 +488,9 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
       {/* ── Row 3: Most active companies + Active users card ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
-        <Card title="Most Active Companies — Last 30 Days" className="lg:col-span-2">
+        <Card title={t('dashboard.cardMostActiveCompanies')} className="lg:col-span-2">
           {(!topActiveCompanies || topActiveCompanies.length === 0)
-            ? <p className="text-sm text-slate-300 text-center py-6">No activity recorded yet</p>
+            ? <p className="text-sm text-slate-300 text-center py-6">{t('dashboard.noActivityYet')}</p>
             : (
               <div className="space-y-4">
                 {topActiveCompanies.map((c: any, i: number) => {
@@ -505,7 +507,7 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-sm font-medium text-slate-700 truncate">{c.name}</span>
                           <span className="text-sm font-bold text-slate-800 ml-3 flex-shrink-0">
-                            {c.actionCount} <span className="text-xs font-normal text-slate-400">actions</span>
+                            {c.actionCount} <span className="text-xs font-normal text-slate-400">{t('dashboard.actionsUnit')}</span>
                           </span>
                         </div>
                         <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -522,7 +524,7 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
 
         {/* Active users: week + today in one card */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col gap-4">
-          <h2 className="text-sm font-semibold text-slate-700">Active Users</h2>
+          <h2 className="text-sm font-semibold text-slate-700">{t('dashboard.activeUsers')}</h2>
 
           <div className="flex-1 flex flex-col gap-3">
             {/* This week */}
@@ -533,10 +535,10 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
                   </svg>
                 </div>
-                <span className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">This Week</span>
+                <span className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">{t('dashboard.thisWeek')}</span>
               </div>
               <p className="text-3xl font-bold text-indigo-700">{kpis.activeUsersWeek}</p>
-              <p className="text-xs text-indigo-400 mt-1">unique users with activity</p>
+              <p className="text-xs text-indigo-400 mt-1">{t('dashboard.uniqueWithActivity')}</p>
             </div>
 
             {/* Today */}
@@ -547,10 +549,10 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
                     <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                   </svg>
                 </div>
-                <span className="text-xs font-semibold text-emerald-500 uppercase tracking-wider">Today</span>
+                <span className="text-xs font-semibold text-emerald-500 uppercase tracking-wider">{t('dashboard.today')}</span>
               </div>
               <p className="text-3xl font-bold text-emerald-700">{kpis.activeUsersToday}</p>
-              <p className="text-xs text-emerald-400 mt-1">unique users so far</p>
+              <p className="text-xs text-emerald-400 mt-1">{t('dashboard.uniqueSoFar')}</p>
             </div>
           </div>
         </div>
@@ -564,6 +566,7 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
 // COMPANY MANAGER DASHBOARD
 // ══════════════════════════════════════════════════════════════════════════════
 const ManagerDashboard = ({ data }: { data: any }) => {
+  const { t } = useTranslation();
   const { kpis, topClients, topTransporteurs, monthlyChart, ordersByDay, recentCommandes, lowStockItems } = data;
   const avatarColors = [
     'bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
@@ -573,21 +576,21 @@ const ManagerDashboard = ({ data }: { data: any }) => {
     <div className="space-y-6">
       {/* KPI row 1 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard label="REVENUE THIS MONTH" value={fmt(kpis.thisMonthRevenue)}
-          sub={`last month: ${fmt(kpis.lastMonthRevenue)}`} change={kpis.revenueChange}
+        <KpiCard label={t('dashboard.kpiRevenue')} value={fmt(kpis.thisMonthRevenue)}
+          sub={t('dashboard.lastMonthValue', { value: fmt(kpis.lastMonthRevenue) })} change={kpis.revenueChange}
           icon="M12 1v22 M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"
           gradient="linear-gradient(135deg,#10b981,#34d399)"
           sparkValues={monthlyChart.map((m: any) => m.revenue)} sparkColor="#10b981" />
-        <KpiCard label="EXPENSES THIS MONTH" value={fmt(kpis.thisMonthExpenses)}
-          sub={`last month: ${fmt(kpis.lastMonthExpenses)}`} change={kpis.expensesChange}
+        <KpiCard label={t('dashboard.kpiExpenses')} value={fmt(kpis.thisMonthExpenses)}
+          sub={t('dashboard.lastMonthValue', { value: fmt(kpis.lastMonthExpenses) })} change={kpis.expensesChange}
           icon="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"
           gradient="linear-gradient(135deg,#f43f5e,#fb7185)"
           sparkValues={monthlyChart.map((m: any) => m.expenses)} sparkColor="#f43f5e" />
-        <KpiCard label="ACTIVE ORDERS" value={kpis.activeOrders}
-          sub={`${kpis.ordersToday} today · ${kpis.ordersThisMonth} delivered this month`}
+        <KpiCard label={t('dashboard.kpiActiveOrders')} value={kpis.activeOrders}
+          sub={t('dashboard.ordersTodayDelivered', { today: kpis.ordersToday, month: kpis.ordersThisMonth })}
           icon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2 M9 5a2 2 0 002 2h2a2 2 0 002-2 M9 5a2 2 0 012-2h2a2 2 0 012 2"
           gradient="linear-gradient(135deg,#f59e0b,#fbbf24)" />
-        <KpiCard label="TOTAL CLIENTS" value={kpis.totalClients}
+        <KpiCard label={t('dashboard.kpiTotalClients')} value={kpis.totalClients}
           icon="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2 M12 3a4 4 0 100 8 4 4 0 000-8z"
           gradient="linear-gradient(135deg,#6c63ff,#8b85ff)" />
       </div>
@@ -595,10 +598,10 @@ const ManagerDashboard = ({ data }: { data: any }) => {
       {/* KPI row 2 — team & alerts */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Répartiteurs', value: kpis.repartiteurs, icon: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2 M9 7a4 4 0 100 8 4 4 0 000-8z', cls: 'bg-violet-50 text-violet-600' },
-          { label: 'Transporteurs', value: kpis.transporteurs, icon: 'M1 3h15v13H1z M16 8h4l3 5v3h-7V8z M5.5 21a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M18.5 21a2.5 2.5 0 100-5 2.5 2.5 0 000 5z', cls: 'bg-blue-50 text-blue-600' },
-          { label: 'Net This Month', value: fmt(kpis.thisMonthRevenue - kpis.thisMonthExpenses), icon: 'M22 12h-4l-3 9L9 3l-3 9H2', cls: (kpis.thisMonthRevenue - kpis.thisMonthExpenses) >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500' },
-          { label: 'Low Stock Items', value: kpis.lowStockCount, icon: 'M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z M12 9v4 M12 17h.01', cls: kpis.lowStockCount > 0 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600' },
+          { label: t('dashboard.statRepartiteurs'), value: kpis.repartiteurs, icon: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2 M9 7a4 4 0 100 8 4 4 0 000-8z', cls: 'bg-violet-50 text-violet-600' },
+          { label: t('dashboard.statTransporteurs'), value: kpis.transporteurs, icon: 'M1 3h15v13H1z M16 8h4l3 5v3h-7V8z M5.5 21a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M18.5 21a2.5 2.5 0 100-5 2.5 2.5 0 000 5z', cls: 'bg-blue-50 text-blue-600' },
+          { label: t('dashboard.statNetThisMonth'), value: fmt(kpis.thisMonthRevenue - kpis.thisMonthExpenses), icon: 'M22 12h-4l-3 9L9 3l-3 9H2', cls: (kpis.thisMonthRevenue - kpis.thisMonthExpenses) >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500' },
+          { label: t('dashboard.statLowStock'), value: kpis.lowStockCount, icon: 'M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z M12 9v4 M12 17h.01', cls: kpis.lowStockCount > 0 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600' },
         ].map((s, i) => (
           <div key={i} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${s.cls}`}>
@@ -614,7 +617,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card title="Top Products by Quantity Sold" className="lg:col-span-2">
+        <Card title={t('dashboard.cardTopProducts')} className="lg:col-span-2">
           <TopProductsChart data={data.topProducts ?? []} />
         </Card>
 
@@ -626,36 +629,36 @@ const ManagerDashboard = ({ data }: { data: any }) => {
               <Icon d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" size={15} />
             </div>
             <div>
-              <p className="text-[10px] font-semibold tracking-widest text-slate-400 uppercase">Direct Sales</p>
-              <p className="text-xs text-slate-400">This month</p>
+              <p className="text-[10px] font-semibold tracking-widest text-slate-400 uppercase">{t('dashboard.directSales')}</p>
+              <p className="text-xs text-slate-400">{t('dashboard.thisMonth')}</p>
             </div>
           </div>
           <div>
             <p className="text-3xl font-bold text-slate-800">{kpis.thisMonthVentesCount ?? 0}</p>
-            <p className="text-xs text-slate-400 mt-1">sales recorded</p>
+            <p className="text-xs text-slate-400 mt-1">{t('dashboard.salesRecorded')}</p>
           </div>
           <div className="pt-3 border-t border-slate-50">
             <p className="text-sm font-semibold text-violet-600">{fmt(kpis.thisMonthVentesRevenue ?? 0)}</p>
-            <p className="text-xs text-slate-400 mt-0.5">revenue from direct sales</p>
+            <p className="text-xs text-slate-400 mt-0.5">{t('dashboard.revenueFromSales')}</p>
           </div>
         </div>
       </div>
 
       {/* Rankings */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card title="Top Clients by Revenue">
+        <Card title={t('dashboard.cardTopClients')}>
           {topClients.length === 0
-            ? <p className="text-sm text-slate-300 text-center py-6">No data yet</p>
+            ? <p className="text-sm text-slate-300 text-center py-6">{t('dashboard.noDataYet')}</p>
             : <RankBar items={topClients} nameKey="name" valueKey="revenue" format={fmt} />}
         </Card>
-        <Card title="Top Transporteurs">
+        <Card title={t('dashboard.cardTopTransporteurs')}>
           {topTransporteurs.length === 0
-            ? <p className="text-sm text-slate-300 text-center py-6">No data yet</p>
+            ? <p className="text-sm text-slate-300 text-center py-6">{t('dashboard.noDataYet')}</p>
             : (
               <div className="space-y-2">
-                {topTransporteurs.map((t: any, i: number) => {
+                {topTransporteurs.map((tr: any, i: number) => {
                   const max = topTransporteurs[0]?.totalCount || 1;
-                  const initials = t.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
+                  const initials = tr.name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
                   return (
                     <div key={i} className="flex items-center gap-3">
                       <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${avatarColors[i % avatarColors.length]}`}>
@@ -663,19 +666,19 @@ const ManagerDashboard = ({ data }: { data: any }) => {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between mb-0.5">
-                          <span className="text-sm font-medium text-slate-700 truncate">{t.name}</span>
+                          <span className="text-sm font-medium text-slate-700 truncate">{tr.name}</span>
                           <span className="text-xs font-semibold text-slate-600 ml-2 flex-shrink-0 text-right">
-                            <span className="text-indigo-600">{t.orderCount}</span>
-                            <span className="text-slate-400 font-normal"> orders</span>
-                            {t.venteCount > 0 && (
-                              <> · <span className="text-violet-600">{t.venteCount}</span>
-                              <span className="text-slate-400 font-normal"> ventes</span></>
+                            <span className="text-indigo-600">{tr.orderCount}</span>
+                            <span className="text-slate-400 font-normal"> {t('dashboard.ordersUnit')}</span>
+                            {tr.venteCount > 0 && (
+                              <> · <span className="text-violet-600">{tr.venteCount}</span>
+                              <span className="text-slate-400 font-normal"> {t('dashboard.ventesUnit')}</span></>
                             )}
                           </span>
                         </div>
                         <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                           <div className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-violet-400"
-                               style={{ width: `${(t.totalCount / max) * 100}%` }} />
+                               style={{ width: `${(tr.totalCount / max) * 100}%` }} />
                         </div>
                       </div>
                     </div>
@@ -688,16 +691,22 @@ const ManagerDashboard = ({ data }: { data: any }) => {
 
       {/* Recent orders + Low stock */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card title="Recent Orders" className="lg:col-span-2">
+        <Card title={t('dashboard.cardRecentOrders')} className="lg:col-span-2">
           {recentCommandes.length === 0
-            ? <p className="text-sm text-slate-300 text-center py-6">No orders yet</p>
+            ? <p className="text-sm text-slate-300 text-center py-6">{t('dashboard.noOrdersYet')}</p>
             : (
               <div className="overflow-x-auto -mx-1">
                 <table className="w-full text-sm min-w-[480px]">
                   <thead>
                     <tr className="border-b border-slate-50">
-                      {['Client', 'Transporteur', 'Status', 'Amount', 'Date'].map(h => (
-                        <th key={h} className="text-left text-xs font-medium text-slate-400 pb-2 pr-3 whitespace-nowrap">{h}</th>
+                      {[
+                        ['client', t('dashboard.thClient')],
+                        ['transporteur', t('dashboard.thTransporteur')],
+                        ['status', t('dashboard.thStatus')],
+                        ['amount', t('dashboard.thAmount')],
+                        ['date', t('dashboard.thDate')],
+                      ].map(([key, h]) => (
+                        <th key={key} className="text-left text-xs font-medium text-slate-400 pb-2 pr-3 whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -718,14 +727,14 @@ const ManagerDashboard = ({ data }: { data: any }) => {
             )}
         </Card>
 
-        <Card title="Low Stock Alert">
+        <Card title={t('dashboard.cardLowStock')}>
           {lowStockItems.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-6 text-center">
               <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
                 <Icon d="M20 6L9 17l-5-5" size={18} />
               </div>
-              <p className="text-sm font-medium text-slate-600">All stock healthy</p>
-              <p className="text-xs text-slate-400">No items below 10 units</p>
+              <p className="text-sm font-medium text-slate-600">{t('dashboard.allStockHealthy')}</p>
+              <p className="text-xs text-slate-400">{t('dashboard.noItemsBelow10')}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -739,7 +748,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
                   </div>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ml-2
                     ${item.quantity === 0 ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'}`}>
-                    {item.quantity} left
+                    {t('dashboard.unitsLeft', { count: item.quantity })}
                   </span>
                 </div>
               ))}
@@ -751,14 +760,14 @@ const ManagerDashboard = ({ data }: { data: any }) => {
       {/* ── Orders trend + Activity by user ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
-        <Card title="Orders — Last 30 Days">
+        <Card title={t('dashboard.cardOrders30')}>
           <OrdersTrendLine data={ordersByDay} />
         </Card>
 
         {/* Activity by user */}
-        <Card title="Activity by User — This Month" className="lg:col-span-2">
+        <Card title={t('dashboard.cardActivityByUser')} className="lg:col-span-2">
           {(!data.activityByUser || data.activityByUser.length === 0)
-            ? <p className="text-sm text-slate-300 text-center py-6">No activity recorded this month</p>
+            ? <p className="text-sm text-slate-300 text-center py-6">{t('dashboard.noActivityMonth')}</p>
             : (
               <div className="space-y-3">
                 {data.activityByUser.map((u: any, i: number) => {
@@ -781,7 +790,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-sm font-medium text-slate-700 truncate">{u.name}</span>
                           <span className="text-sm font-bold text-slate-800 ml-3 flex-shrink-0">
-                            {u.actionCount} <span className="text-xs font-normal text-slate-400">actions</span>
+                            {u.actionCount} <span className="text-xs font-normal text-slate-400">{t('dashboard.actionsUnit')}</span>
                           </span>
                         </div>
                         <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -805,14 +814,15 @@ const ManagerDashboard = ({ data }: { data: any }) => {
 // MAIN PAGE
 // ══════════════════════════════════════════════════════════════════════════════
 const DashboardHome = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { data, loading, error } = useFetch(getDashboard);
 
   const greeting = () => {
     const h = new Date().getHours();
-    if (h < 12) return 'Good morning';
-    if (h < 18) return 'Good afternoon';
-    return 'Good evening';
+    if (h < 12) return t('dashboard.goodMorning');
+    if (h < 18) return t('dashboard.goodAfternoon');
+    return t('dashboard.goodEvening');
   };
 
   if (loading) return <DashSkeleton />;
@@ -823,7 +833,7 @@ const DashboardHome = () => {
         <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center mx-auto mb-3">
           <Icon d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z M12 9v4 M12 17h.01" size={20} />
         </div>
-        <p className="text-sm font-semibold text-red-700 mb-1">Failed to load dashboard</p>
+        <p className="text-sm font-semibold text-red-700 mb-1">{t('dashboard.loadFailed')}</p>
         <p className="text-xs text-red-400">{error}</p>
       </div>
     </div>
@@ -847,7 +857,7 @@ const DashboardHome = () => {
           <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center">
             <Icon d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z M9 22V12h6v10" size={22} />
           </div>
-          <p className="text-slate-500 font-medium text-sm">Dashboard overview not available for your role.</p>
+          <p className="text-slate-500 font-medium text-sm">{t('dashboard.noRoleView')}</p>
         </div>
       )}
     </div>

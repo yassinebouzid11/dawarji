@@ -7,6 +7,7 @@ import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import MapPicker from '../components/MapPicker';
 import { diff } from '../utils/diff';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Shared field style ────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -32,6 +33,7 @@ const Avatar = ({ name }: { name: string }) => {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const ClientsPage = () => {
+  const { t } = useTranslation();
   const [page, setPage]             = useState(1);
   const [limit, setLimit]           = useState(10);
   const [search, setSearch]         = useState('');
@@ -130,20 +132,20 @@ const ClientsPage = () => {
       if (editingClient) {
         const changes = diff(originalFormData.current, formData);
         if (Object.keys(changes).length === 0) {
-          showToast('No changes to save');
+          showToast(t('common.noChanges'));
           setModalOpen(false);
           return;
         }
         await updateClient(editingClient.id, changes);
-        showToast('Client updated successfully');
+        showToast(t('clients.updated'));
       } else {
         await createClient(formData);
-        showToast('Client added successfully');
+        showToast(t('clients.addedMsg'));
       }
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to save client', 'error');
+      showToast(err?.response?.data?.message || t('clients.saveFailed'), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -153,11 +155,11 @@ const ClientsPage = () => {
     if (!deleteConfirm) return;
     try {
       await deleteClient(deleteConfirm.id);
-      showToast('Client deleted');
+      showToast(t('clients.deleted'));
       setPage(1);
       refetch();
     } catch {
-      showToast('Failed to delete client', 'error');
+      showToast(t('clients.deleteFailed'), 'error');
     } finally {
       setDeleteConfirm(null);
     }
@@ -179,7 +181,7 @@ const ClientsPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Clients</h1>
+          <h1 className="text-xl font-bold text-slate-800">{t('clients.title')}</h1>
 
         </div>
         <button onClick={openAdd}
@@ -189,7 +191,7 @@ const ClientsPage = () => {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
-          Add Client
+          {t('clients.add')}
         </button>
       </div>
 
@@ -201,7 +203,7 @@ const ClientsPage = () => {
                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <input type="text" placeholder="Search clients…" value={search}
+          <input type="text" placeholder={t('clients.searchPlaceholder')} value={search}
                  onChange={e => { setSearch(e.target.value); setPage(1); }}
                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                             text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -214,7 +216,7 @@ const ClientsPage = () => {
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
-            Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -234,7 +236,7 @@ const ClientsPage = () => {
         onDelete={(id) => setDeleteConfirm(clients.find((c: any) => c.id === id))}
         columns={[
           {
-            key: 'name', label: 'Client',
+            key: 'name', label: t('clients.colClient'),
             render: (c: any) => (
               <div className="flex items-center gap-3">
                 <Avatar name={c.name} />
@@ -246,19 +248,19 @@ const ClientsPage = () => {
             ),
           },
           {
-            key: 'phone', label: 'Phone',
+            key: 'phone', label: t('common.phone'),
             render: (c: any) => (
               <span className="text-slate-600">{c.phone || <span className="text-slate-300">—</span>}</span>
             ),
           },
           {
-            key: 'address', label: 'Address',
+            key: 'address', label: t('common.address'),
             render: (c: any) => (
               <span className="text-slate-600">{c.address || <span className="text-slate-300">—</span>}</span>
             ),
           },
           {
-            key: 'createdAt', label: 'Added',
+            key: 'createdAt', label: t('common.added'),
             render: (c: any) => (
               <span className="text-xs text-slate-400">
                 {c.createdAt ? new Date(c.createdAt).toLocaleDateString('fr-TN') : '—'}
@@ -279,37 +281,37 @@ const ClientsPage = () => {
       />
 
       {/* ── Add / Edit Modal ── */}
-      <Modal open={modalOpen} title={editingClient ? 'Edit Client' : 'Add Client'}
+      <Modal open={modalOpen} title={editingClient ? t('clients.editTitle') : t('clients.addTitle')}
              onClose={() => setModalOpen(false)} onSubmit={handleSubmit}
-             loading={formLoading} submitLabel={editingClient ? 'Update' : 'Add Client'}>
+             loading={formLoading} submitLabel={editingClient ? t('common.update') : t('clients.add')}>
         <div>
-          <label className={labelCls}>Name *</label>
-          <input type="text" className={inputCls} placeholder="Client name" required {...field('name')} />
+          <label className={labelCls}>{t('clients.nameLabel')}</label>
+          <input type="text" className={inputCls} placeholder={t('clients.namePlaceholder')} required {...field('name')} />
         </div>
         <div>
-          <label className={labelCls}>Email</label>
-          <input type="email" className={inputCls} placeholder="email@example.com" {...field('email')} />
+          <label className={labelCls}>{t('common.email')}</label>
+          <input type="email" className={inputCls} placeholder={t('clients.emailPlaceholder')} {...field('email')} />
         </div>
         <div>
-          <label className={labelCls}>Phone</label>
-          <input type="tel" className={inputCls} placeholder="+216 XX XXX XXX" {...field('phone')} />
+          <label className={labelCls}>{t('common.phone')}</label>
+          <input type="tel" className={inputCls} placeholder={t('clients.phonePlaceholder')} {...field('phone')} />
         </div>
         <div>
-          <label className={labelCls}>Address</label>
-          <input type="text" className={inputCls} placeholder="City, Region" {...field('address')} />
+          <label className={labelCls}>{t('common.address')}</label>
+          <input type="text" className={inputCls} placeholder={t('clients.addressPlaceholder')} {...field('address')} />
         </div>
 
         {/* Map picker — only show if we have something to anchor on, or after the user types an address */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className={`${labelCls} mb-0`}>Pin location on map</label>
+            <label className={`${labelCls} mb-0`}>{t('clients.pinLabel')}</label>
             <div className="flex items-center gap-2">
               {geocoding && (
                 <span className="flex items-center gap-1 text-[11px] font-medium text-indigo-500">
                   <svg className="animate-spin" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                     <path d="M21 12a9 9 0 11-6.219-8.56"/>
                   </svg>
-                  Resolving address…
+                  {t('clients.resolving')}
                 </span>
               )}
               {formData.latitude != null && formData.longitude != null && (
@@ -326,7 +328,7 @@ const ClientsPage = () => {
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                   </svg>
-                  Remove pin
+                  {t('clients.removePin')}
                 </button>
               )}
             </div>
@@ -342,19 +344,19 @@ const ClientsPage = () => {
                 <span className="font-mono text-slate-500">
                   {formData.latitude.toFixed(5)}, {formData.longitude.toFixed(5)}
                 </span>
-                <span className="ml-2">— click or drag the pin to fine-tune.</span>
+                <span className="ml-2">{t('clients.fineTune')}</span>
               </>
             ) : (
-              <>Type an address above to auto-locate, or click on the map to drop a pin.</>
+              <>{t('clients.pinHint')}</>
             )}
           </p>
         </div>
       </Modal>
 
       {/* ── Delete confirm Modal ── */}
-      <Modal open={!!deleteConfirm} title="Delete Client"
+      <Modal open={!!deleteConfirm} title={t('clients.deleteTitle')}
              onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
-             submitLabel="Delete">
+             submitLabel={t('common.delete')}>
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -365,9 +367,9 @@ const ClientsPage = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-slate-800">
-              Delete <span className="text-indigo-600">{deleteConfirm?.name}</span>?
+              {t('common.deletePrefix')}<span className="text-indigo-600">{deleteConfirm?.name}</span>{t('common.deleteSuffix')}
             </p>
-            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
+            <p className="text-sm text-slate-400 mt-1">{t('common.cannotUndo')}</p>
           </div>
         </div>
       </Modal>

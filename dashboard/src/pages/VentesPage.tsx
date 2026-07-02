@@ -7,6 +7,7 @@ import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -28,6 +29,7 @@ interface SearchDropdownProps {
 }
 
 const SearchDropdown = ({ value, onChange, options, placeholder }: SearchDropdownProps) => {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [open, setOpen]   = useState(false);
   const ref               = useRef<HTMLDivElement>(null);
@@ -57,7 +59,7 @@ const SearchDropdown = ({ value, onChange, options, placeholder }: SearchDropdow
         <div className="absolute top-full left-0 right-0 z-20 mt-1.5 max-h-44 overflow-y-auto
                         rounded-xl border border-slate-200 bg-white shadow-lg">
           {filtered.length === 0
-            ? <p className="px-4 py-3 text-sm text-slate-400">No results</p>
+            ? <p className="px-4 py-3 text-sm text-slate-400">{t('ventes.noResults')}</p>
             : filtered.map(o => (
               <button key={o.id} type="button"
                       onClick={() => { onChange(String(o.id)); setOpen(false); setQuery(''); }}
@@ -89,6 +91,7 @@ interface ClientPickerProps {
 }
 
 const ClientPicker = ({ name, selectedId, onChangeName, onPick }: ClientPickerProps) => {
+  const { t } = useTranslation();
   const [matches, setMatches] = useState<ClientHit[]>([]);
   const [open, setOpen]       = useState(false);
   const [loading, setLoading] = useState(false);
@@ -151,7 +154,7 @@ const ClientPicker = ({ name, selectedId, onChangeName, onPick }: ClientPickerPr
           value={name}
           onChange={e => onChangeName(e.target.value)}
           onFocus={() => { if (matches.length > 0) setOpen(true); }}
-          placeholder="Search or type a new client"
+          placeholder={t('ventes.clientSearchPlaceholder')}
           required
         />
         <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
@@ -161,7 +164,7 @@ const ClientPicker = ({ name, selectedId, onChangeName, onPick }: ClientPickerPr
                    strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12"/>
               </svg>
-              Existing
+              {t('ventes.existing')}
             </span>
           ) : loading ? (
             <span className="w-3 h-3 rounded-full border-2 border-slate-200 border-t-indigo-500 animate-spin" />
@@ -186,7 +189,7 @@ const ClientPicker = ({ name, selectedId, onChangeName, onPick }: ClientPickerPr
             </button>
           ))}
           <p className="px-4 py-2 text-[11px] text-slate-400 bg-slate-50">
-            Tap to reuse, or keep typing to create a new client.
+            {t('ventes.reuseHint')}
           </p>
         </div>
       )}
@@ -203,6 +206,7 @@ const ProduitLineItem = ({
   item: ProduitLine; index: number;
   produits: any[]; onChange: (i: number, val: ProduitLine) => void; onRemove: (i: number) => void;
 }) => {
+  const { t } = useTranslation();
   const selected = produits.find(p => p.id === item.produitId);
   const options  = produits.map(p => ({ id: p.id, label: `${p.productName} — ${Number(p.unitPrice).toFixed(3)} DT` }));
 
@@ -213,7 +217,7 @@ const ProduitLineItem = ({
           value={item.produitId ? String(item.produitId) : ''}
           onChange={val => onChange(index, { ...item, produitId: parseInt(val) })}
           options={options}
-          placeholder="Search product…"
+          placeholder={t('ventes.searchProduct')}
         />
       </div>
       <div className="w-20 flex-shrink-0">
@@ -223,7 +227,7 @@ const ProduitLineItem = ({
           onChange={e => onChange(index, { ...item, quantity: parseInt(e.target.value) || 1 })}
           className="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                      text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 text-center"
-          placeholder="Qty"
+          placeholder={t('ventes.qty')}
         />
       </div>
       {selected && (
@@ -244,6 +248,7 @@ const ProduitLineItem = ({
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const VentesPage = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
 
   const [page, setPage]         = useState(1);
@@ -334,9 +339,9 @@ const VentesPage = () => {
   };
 
   const handleSubmit = async () => {
-    if (!formData.clientName.trim()) return showToast('Client name is required', 'error');
-    if (!produitLines.length) return showToast('Add at least one product', 'error');
-    if (produitLines.some(p => !p.produitId)) return showToast('All product lines must have a product selected', 'error');
+    if (!formData.clientName.trim()) return showToast(t('ventes.clientNameRequired'), 'error');
+    if (!produitLines.length) return showToast(t('ventes.addOneProduct'), 'error');
+    if (produitLines.some(p => !p.produitId)) return showToast(t('ventes.allLinesProduct'), 'error');
 
     setFormLoading(true);
     try {
@@ -349,24 +354,24 @@ const VentesPage = () => {
           changes.produits = currentProduits;
         }
         if (Object.keys(changes).length === 0) {
-          showToast('No changes to save');
+          showToast(t('common.noChanges'));
           setModalOpen(false);
           return;
         }
         await updateVente(editingVente.id, changes);
-        showToast('Vente updated successfully');
+        showToast(t('ventes.updated'));
       } else {
         await createVente({
           ...(selectedClientId != null ? { clientId: selectedClientId } : {}),
           ...formData,
           produits: currentProduits,
         });
-        showToast('Vente created successfully');
+        showToast(t('ventes.created'));
       }
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to save vente', 'error');
+      showToast(err?.response?.data?.message || t('ventes.saveFailed'), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -376,11 +381,11 @@ const VentesPage = () => {
     if (!deleteConfirm) return;
     try {
       await deleteVente(deleteConfirm.id);
-      showToast('Vente deleted');
+      showToast(t('ventes.deleted'));
       setPage(1);
       refetch();
     } catch {
-      showToast('Failed to delete vente', 'error');
+      showToast(t('ventes.deleteFailed'), 'error');
     } finally {
       setDeleteConfirm(null);
     }
@@ -401,7 +406,7 @@ const VentesPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Direct Sales</h1>
+          <h1 className="text-xl font-bold text-slate-800">{t('ventes.title')}</h1>
 
         </div>
         <button onClick={openAdd}
@@ -412,7 +417,7 @@ const VentesPage = () => {
                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
-          New Vente
+          {t('ventes.newVente')}
         </button>
       </div>
 
@@ -428,7 +433,7 @@ const VentesPage = () => {
                  viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
             </svg>
-            <input type="text" placeholder="Filter by client…" value={searchClient}
+            <input type="text" placeholder={t('ventes.filterClient')} value={searchClient}
                    onChange={e => { setSearchClient(e.target.value); setPage(1); }}
                    className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                               text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -440,7 +445,7 @@ const VentesPage = () => {
                    viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="text" placeholder="Filter by user…" value={searchUser}
+              <input type="text" placeholder={t('ventes.filterUser')} value={searchUser}
                      onChange={e => { setSearchUser(e.target.value); setPage(1); }}
                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                                 text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -468,7 +473,7 @@ const VentesPage = () => {
                    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
-              Clear
+              {t('common.clear')}
             </button>
           )}
         </div>
@@ -483,7 +488,7 @@ const VentesPage = () => {
         onDelete={(id) => setDeleteConfirm(ventes.find((v: any) => v.id === id))}
         columns={[
           {
-            key: 'clientName', label: 'Client',
+            key: 'clientName', label: t('ventes.colClient'),
             render: (v: any) => (
               <div>
                 <p className="font-medium text-slate-800 text-sm">{v.clientName}</p>
@@ -492,7 +497,7 @@ const VentesPage = () => {
             ),
           },
           {
-            key: 'totalPrice', label: 'Total', mobileLabel: 'Total',
+            key: 'totalPrice', label: t('ventes.colTotal'), mobileLabel: t('ventes.colTotal'),
             render: (v: any) => (
               <span className="text-sm font-semibold text-slate-700">
                 {Number(v.totalPrice ?? 0).toFixed(3)}
@@ -501,16 +506,16 @@ const VentesPage = () => {
             ),
           },
           {
-            key: 'venteProduits', label: 'Items', mobileLabel: 'Items',
+            key: 'venteProduits', label: t('ventes.colItems'), mobileLabel: t('ventes.colItems'),
             hiddenOnMobile: true,
             render: (v: any) => (
               <span className="text-xs text-slate-500">
-                {v.venteProduits?.length ?? 0} product{v.venteProduits?.length !== 1 ? 's' : ''}
+                {t('ventes.products', { count: v.venteProduits?.length ?? 0 })}
               </span>
             ),
           },
           {
-            key: 'date', label: 'Date', mobileLabel: 'Date',
+            key: 'date', label: t('common.date'), mobileLabel: t('common.date'),
             hiddenOnMobile: true,
             render: (v: any) => (
               <span className="text-xs text-slate-400">{v.date ?? '—'}</span>
@@ -527,16 +532,16 @@ const VentesPage = () => {
       />
 
       {/* ── Details Modal ── */}
-      <Modal open={detailsOpen} title="Vente Details"
+      <Modal open={detailsOpen} title={t('ventes.detailsTitle')}
              onClose={() => setDetailsOpen(false)} hideFooter>
         {detailsVente && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               {[
-                { label: 'Client',  value: detailsVente.clientName },
-                { label: 'User',    value: detailsVente.user?.name },
-                { label: 'Date',    value: detailsVente.date },
-                { label: 'Address', value: detailsVente.clientAddress },
+                { label: t('ventes.colClient'),  value: detailsVente.clientName },
+                { label: t('ventes.metaUser'),    value: detailsVente.user?.name },
+                { label: t('common.date'),    value: detailsVente.date },
+                { label: t('common.address'), value: detailsVente.clientAddress },
               ].map(({ label, value }) => (
                 <div key={label} className="bg-slate-50 rounded-xl p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{label}</p>
@@ -546,12 +551,12 @@ const VentesPage = () => {
             </div>
             {detailsVente.description && (
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{t('common.description')}</p>
                 <p className="text-sm text-slate-700">{detailsVente.description}</p>
               </div>
             )}
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Products</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">{t('ventes.productsTitle')}</p>
               <div className="space-y-2">
                 {detailsVente.venteProduits?.length > 0
                   ? detailsVente.venteProduits.map((item: any) => (
@@ -568,12 +573,12 @@ const VentesPage = () => {
                       </span>
                     </div>
                   ))
-                  : <p className="text-sm text-slate-400 text-center py-4">No products</p>
+                  : <p className="text-sm text-slate-400 text-center py-4">{t('ventes.noProducts')}</p>
                 }
               </div>
             </div>
             <div className="flex items-center justify-between px-4 py-3 rounded-xl border border-indigo-100 bg-indigo-50">
-              <span className="text-sm font-semibold text-indigo-700">Total</span>
+              <span className="text-sm font-semibold text-indigo-700">{t('ventes.total')}</span>
               <span className="text-base font-bold text-indigo-700">
                 {Number(detailsVente.totalPrice ?? 0).toFixed(3)} DT
               </span>
@@ -583,13 +588,13 @@ const VentesPage = () => {
       </Modal>
 
       {/* ── Add / Edit Modal ── */}
-      <Modal open={modalOpen} title={editingVente ? 'Edit Vente' : 'New Vente'}
+      <Modal open={modalOpen} title={editingVente ? t('ventes.editTitle') : t('ventes.addTitle')}
              onClose={() => setModalOpen(false)} onSubmit={handleSubmit}
-             loading={formLoading} submitLabel={editingVente ? 'Update' : 'Create Vente'}>
+             loading={formLoading} submitLabel={editingVente ? t('common.update') : t('ventes.createVente')}>
         <div>
-          <label className={labelCls}>Client Name *</label>
+          <label className={labelCls}>{t('ventes.clientNameLabel')}</label>
           {editingVente ? (
-            <input type="text" className={inputCls} placeholder="Client name" required {...field('clientName')} />
+            <input type="text" className={inputCls} placeholder={t('ventes.clientNamePlaceholder')} required {...field('clientName')} />
           ) : (
             <ClientPicker
               name={formData.clientName}
@@ -612,17 +617,17 @@ const VentesPage = () => {
           )}
         </div>
         <div>
-          <label className={labelCls}>Client Address</label>
-          <input type="text" className={inputCls} placeholder="City, Region" {...field('clientAddress')} />
+          <label className={labelCls}>{t('ventes.clientAddressLabel')}</label>
+          <input type="text" className={inputCls} placeholder={t('ventes.clientAddressPlaceholder')} {...field('clientAddress')} />
         </div>
 
         {/* Products */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className={`${labelCls} mb-0`}>Products *</label>
+            <label className={`${labelCls} mb-0`}>{t('ventes.productsLabel')}</label>
             {produitLines.length > 0 && (
               <span className="text-xs font-semibold text-indigo-600">
-                Total: {totalPrice.toFixed(3)} DT
+                {t('ventes.totalWithAmount', { amount: totalPrice.toFixed(3) })}
               </span>
             )}
           </div>
@@ -644,22 +649,22 @@ const VentesPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            Add Product
+            {t('ventes.addProduct')}
           </button>
         </div>
 
         <div>
-          <label className={labelCls}>Description</label>
-          <textarea className={textareaCls} rows={2} placeholder="Optional notes…"
+          <label className={labelCls}>{t('common.description')}</label>
+          <textarea className={textareaCls} rows={2} placeholder={t('ventes.descriptionPlaceholder')}
                     value={formData.description}
                     onChange={e => setFormData({ ...formData, description: e.target.value })} />
         </div>
       </Modal>
 
       {/* ── Delete confirm Modal ── */}
-      <Modal open={!!deleteConfirm} title="Delete Vente"
+      <Modal open={!!deleteConfirm} title={t('ventes.deleteTitle')}
              onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
-             submitLabel="Delete">
+             submitLabel={t('common.delete')}>
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
@@ -671,9 +676,9 @@ const VentesPage = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-slate-800">
-              Delete vente for <span className="text-indigo-600">{deleteConfirm?.clientName}</span>?
+              {t('ventes.deleteForPrefix')}<span className="text-indigo-600">{deleteConfirm?.clientName}</span>{t('common.deleteSuffix')}
             </p>
-            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
+            <p className="text-sm text-slate-400 mt-1">{t('common.cannotUndo')}</p>
           </div>
         </div>
       </Modal>

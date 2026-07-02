@@ -6,6 +6,7 @@ import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -24,15 +25,17 @@ const STOCK_CRITICAL = 5;
 const STOCK_LOW      = 40;
 
 const StockBadge = ({ qty }: { qty: number }) => {
-  if (qty === 0)              return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-100    text-red-600">Out of stock</span>;
-  if (qty <= STOCK_CRITICAL)  return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-100    text-red-600">Critical · {qty}</span>;
-  if (qty <= STOCK_LOW)       return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100  text-amber-600">Low · {qty}</span>;
-  return                             <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-600">Available · {qty}</span>;
+  const { t } = useTranslation();
+  if (qty === 0)              return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-100    text-red-600">{t('produits.stockOut')}</span>;
+  if (qty <= STOCK_CRITICAL)  return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-100    text-red-600">{t('produits.stockCritical', { qty })}</span>;
+  if (qty <= STOCK_LOW)       return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100  text-amber-600">{t('produits.stockLow', { qty })}</span>;
+  return                             <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-600">{t('produits.stockAvailable', { qty })}</span>;
 };
 
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const ProduitsPage = () => {
+  const { t } = useTranslation();
   const [page, setPage]               = useState(1);
   const [limit, setLimit]             = useState(10);
   const [search, setSearch]           = useState('');
@@ -91,17 +94,17 @@ const ProduitsPage = () => {
     if (!restockTarget) return;
     const n = parseInt(restockDelta, 10);
     if (!Number.isInteger(n) || n <= 0) {
-      showToast('Enter a positive whole number', 'error');
+      showToast(t('produits.enterPositive'), 'error');
       return;
     }
     setRestockLoading(true);
     try {
       await restockProduit(restockTarget.id, n);
-      showToast(`Added ${n} units to ${restockTarget.productName}`);
+      showToast(t('produits.addedUnits', { count: n, name: restockTarget.productName }));
       setRestockTarget(null);
       refetch();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to restock', 'error');
+      showToast(err?.response?.data?.message || t('produits.restockFailed'), 'error');
     } finally {
       setRestockLoading(false);
     }
@@ -115,24 +118,24 @@ const ProduitsPage = () => {
         if ('quantity'  in changes) changes.quantity  = parseInt(formData.quantity, 10) || 0;
         if ('unitPrice' in changes) changes.unitPrice = parseFloat(formData.unitPrice)  || 0;
         if (Object.keys(changes).length === 0) {
-          showToast('No changes to save');
+          showToast(t('common.noChanges'));
           setModalOpen(false);
           return;
         }
         await updateProduit(editingProduit.id, changes);
-        showToast('Product updated successfully');
+        showToast(t('produits.updated'));
       } else {
         await createProduit({
           ...formData,
           quantity : parseInt(formData.quantity, 10) || 0,
           unitPrice: parseFloat(formData.unitPrice)  || 0,
         });
-        showToast('Product added successfully');
+        showToast(t('produits.addedMsg'));
       }
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to save product', 'error');
+      showToast(err?.response?.data?.message || t('produits.saveFailed'), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -142,10 +145,10 @@ const ProduitsPage = () => {
     try {
       await deleteProduit(deleteConfirm.id);
       setPage(1);
-      showToast('Product deleted');
+      showToast(t('produits.deleted'));
       refetch();
     } catch {
-      showToast('Failed to delete product', 'error');
+      showToast(t('produits.deleteFailed'), 'error');
     } finally {
       setDeleteConfirm(null);
     }
@@ -165,7 +168,7 @@ const ProduitsPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Stock</h1>
+          <h1 className="text-xl font-bold text-slate-800">{t('produits.title')}</h1>
         </div>
         <button onClick={openAdd}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white
@@ -175,7 +178,7 @@ const ProduitsPage = () => {
                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
-          Add Product
+          {t('produits.add')}
         </button>
       </div>
 
@@ -193,7 +196,7 @@ const ProduitsPage = () => {
                strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <input type="text" placeholder="Search products…" value={search}
+          <input type="text" placeholder={t('produits.searchPlaceholder')} value={search}
                  onChange={e => { setSearch(e.target.value); setPage(1); }}
                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                             text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -207,7 +210,7 @@ const ProduitsPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
-            Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -221,7 +224,7 @@ const ProduitsPage = () => {
         onDelete={(id) => setDeleteConfirm(produits.find((p: any) => p.id === id))}
         columns={[
           {
-            key: 'productName', label: 'Product',
+            key: 'productName', label: t('produits.colProduct'),
             render: (p: any) => (
               <div className="flex items-center gap-3">
                   <p className="font-medium text-slate-800 text-sm">{p.productName}</p>
@@ -232,36 +235,36 @@ const ProduitsPage = () => {
             ),
           },
           {
-            key: 'available', label: 'Available', mobileLabel: 'Available',
+            key: 'available', label: t('produits.colAvailable'), mobileLabel: t('produits.colAvailable'),
             render: (p: any) => <StockBadge qty={Number(p.available ?? 0)} />,
           },
           {
-            key: 'quantityInProgress', label: 'In progress', mobileLabel: 'In progress',
+            key: 'quantityInProgress', label: t('produits.colInProgress'), mobileLabel: t('produits.colInProgress'),
             render: (p: any) => {
               const n = Number(p.quantityInProgress ?? 0);
               if (n === 0) return <span className="text-xs text-slate-300">—</span>;
               return (
                 <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">
-                  {n} in orders
+                  {t('produits.inOrders', { count: n })}
                 </span>
               );
             },
           },
           {
-            key: 'quantityDelivered', label: 'Delivered', mobileLabel: 'Delivered',
+            key: 'quantityDelivered', label: t('produits.colDelivered'), mobileLabel: t('produits.colDelivered'),
             hiddenOnMobile: true,
             render: (p: any) => {
               const n = Number(p.quantityDelivered ?? 0);
               if (n === 0) return <span className="text-xs text-slate-300">—</span>;
               return (
                 <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-                  {n} shipped
+                  {t('produits.shipped', { count: n })}
                 </span>
               );
             },
           },
           {
-            key: 'unitPrice', label: 'Unit Price', mobileLabel: 'Price',
+            key: 'unitPrice', label: t('produits.colUnitPrice'), mobileLabel: t('produits.colPriceMobile'),
             render: (p: any) => (
               <span className="text-sm font-semibold text-slate-700">
                 {Number(p.unitPrice).toFixed(3)}
@@ -270,7 +273,7 @@ const ProduitsPage = () => {
             ),
           },
           {
-            key: 'createdAt', label: 'Added', mobileLabel: 'Added',
+            key: 'createdAt', label: t('common.added'), mobileLabel: t('common.added'),
             hiddenOnMobile: true,
             render: (p: any) => (
               <span className="text-xs text-slate-400">
@@ -294,48 +297,48 @@ const ProduitsPage = () => {
       {/* ── Add / Edit Modal ── */}
       <Modal
         open={modalOpen}
-        title={editingProduit ? 'Edit Product' : 'Add Product'}
+        title={editingProduit ? t('produits.editTitle') : t('produits.addTitle')}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
         loading={formLoading}
-        submitLabel={editingProduit ? 'Update' : 'Add Product'}
+        submitLabel={editingProduit ? t('common.update') : t('produits.add')}
       >
         <div>
-          <label className={labelCls}>Product Name *</label>
-          <input type="text" className={inputCls} placeholder="e.g. Huile moteur 5L" required {...field('productName')} />
+          <label className={labelCls}>{t('produits.nameLabel')}</label>
+          <input type="text" className={inputCls} placeholder={t('produits.namePlaceholder')} required {...field('productName')} />
         </div>
         {!editingProduit ? (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelCls}>Initial Quantity *</label>
+              <label className={labelCls}>{t('produits.initialQty')}</label>
               <input type="number" className={inputCls} placeholder="0" min="0" required {...field('quantity')} />
             </div>
             <div>
-              <label className={labelCls}>Unit Price (DT) *</label>
+              <label className={labelCls}>{t('produits.unitPriceLabel')}</label>
               <input type="number" className={inputCls} placeholder="0.000" min="0" step="0.001" required {...field('unitPrice')} />
             </div>
           </div>
         ) : (
           <>
             <div>
-              <label className={labelCls}>Unit Price (DT) *</label>
+              <label className={labelCls}>{t('produits.unitPriceLabel')}</label>
               <input type="number" className={inputCls} placeholder="0.000" min="0" step="0.001" required {...field('unitPrice')} />
             </div>
             <p className="text-[11px] text-slate-400 -mt-1">
-              Use the <span className="font-semibold text-emerald-600">Restock</span> button in the table to add stock.
+              {t('produits.restockHint1')}<span className="font-semibold text-emerald-600">{t('produits.restockHintBold')}</span>{t('produits.restockHint2')}
             </p>
           </>
         )}
         <div>
-          <label className={labelCls}>Description</label>
-          <textarea className={textareaCls} placeholder="Optional description…" rows={3} {...field('description')} />
+          <label className={labelCls}>{t('common.description')}</label>
+          <textarea className={textareaCls} placeholder={t('produits.descriptionPlaceholder')} rows={3} {...field('description')} />
         </div>
       </Modal>
 
       {/* ── Delete confirm ── */}
-      <Modal open={!!deleteConfirm} title="Delete Product"
+      <Modal open={!!deleteConfirm} title={t('produits.deleteTitle')}
              onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
-             submitLabel="Delete">
+             submitLabel={t('common.delete')}>
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
@@ -347,19 +350,19 @@ const ProduitsPage = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-slate-800">
-              Delete <span className="text-indigo-600">{deleteConfirm?.productName}</span>?
+              {t('common.deletePrefix')}<span className="text-indigo-600">{deleteConfirm?.productName}</span>{t('common.deleteSuffix')}
             </p>
-            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
+            <p className="text-sm text-slate-400 mt-1">{t('common.cannotUndo')}</p>
           </div>
         </div>
       </Modal>
 
       {/* ── Restock Modal ── */}
-      <Modal open={!!restockTarget} title="Add stock"
+      <Modal open={!!restockTarget} title={t('produits.restockTitle')}
              onClose={() => setRestockTarget(null)}
              onSubmit={handleRestock}
              loading={restockLoading}
-             submitLabel="Add to stock">
+             submitLabel={t('produits.restockSubmit')}>
         {restockTarget && (
           <div className="space-y-4">
             <div className="flex items-start gap-3 px-3 py-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -374,29 +377,29 @@ const ProduitsPage = () => {
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-800 truncate">{restockTarget.productName}</p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  <span className="font-semibold text-slate-700">{restockTarget.quantity}</span> on hand
+                  <span className="font-semibold text-slate-700">{restockTarget.quantity}</span> {t('produits.onHand')}
                   {Number(restockTarget.quantityInProgress ?? 0) > 0 && (
-                    <> · <span className="text-blue-600 font-medium">{restockTarget.quantityInProgress} in progress</span></>
+                    <> · <span className="text-blue-600 font-medium">{t('produits.inProgressCount', { count: restockTarget.quantityInProgress })}</span></>
                   )}
                 </p>
               </div>
             </div>
 
             <div>
-              <label className={labelCls}>Units to add *</label>
+              <label className={labelCls}>{t('produits.unitsToAdd')}</label>
               <input
                 type="number" min="1" step="1" autoFocus
                 value={restockDelta}
                 onChange={e => setRestockDelta(e.target.value)}
-                placeholder="e.g. 50"
+                placeholder={t('produits.unitsPlaceholder')}
                 className={inputCls}
               />
               {restockDelta && /^\d+$/.test(restockDelta) && parseInt(restockDelta, 10) > 0 && (
                 <p className="text-xs text-slate-500 mt-1.5">
-                  New total will be{' '}
+                  {t('produits.newTotalPre')}{' '}
                   <span className="font-semibold text-emerald-600">
                     {restockTarget.quantity + parseInt(restockDelta, 10)}
-                  </span>{' '}units.
+                  </span>{' '}{t('produits.newTotalPost')}
                 </p>
               )}
             </div>

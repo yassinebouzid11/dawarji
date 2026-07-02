@@ -6,6 +6,7 @@ import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -20,6 +21,7 @@ const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 const DepensesPage = () => {
+  const { t } = useTranslation();
   const [page, setPage]               = useState(1);
   const [limit, setLimit]             = useState(10);
   const [search, setSearch]           = useState('');
@@ -88,20 +90,20 @@ const DepensesPage = () => {
           else delete changes.amount;
         }
         if (Object.keys(changes).length === 0) {
-          showToast('No changes to save');
+          showToast(t('common.noChanges'));
           setModalOpen(false);
           return;
         }
         await updateDepense(editingDepense.id, changes);
-        showToast('Expense updated successfully');
+        showToast(t('expenses.updated'));
       } else {
         await createDepense({ ...formData, amount: parseFloat(formData.amount) || 0 });
-        showToast('Expense added successfully');
+        showToast(t('expenses.addedMsg'));
       }
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || 'Failed to save expense', 'error');
+      showToast(err?.response?.data?.message || t('expenses.saveFailed'), 'error');
     } finally {
       setFormLoading(false);
     }
@@ -112,10 +114,10 @@ const DepensesPage = () => {
     try {
       await deleteDepense(deleteConfirm.id);
       setPage(1);
-      showToast('Expense deleted');
+      showToast(t('expenses.deleted'));
       refetch();
     } catch {
-      showToast('Failed to delete expense', 'error');
+      showToast(t('expenses.deleteFailed'), 'error');
     } finally {
       setDeleteConfirm(null);
     }
@@ -135,7 +137,7 @@ const DepensesPage = () => {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Expenses</h1>
+          <h1 className="text-xl font-bold text-slate-800">{t('expenses.title')}</h1>
         </div>
         <button onClick={openAdd}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white
@@ -145,7 +147,7 @@ const DepensesPage = () => {
                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
-          Add Expense
+          {t('expenses.add')}
         </button>
       </div>
 
@@ -165,7 +167,7 @@ const DepensesPage = () => {
                strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
-          <input type="text" placeholder="Search by spender…" value={search}
+          <input type="text" placeholder={t('expenses.searchPlaceholder')} value={search}
                  onChange={e => { setSearch(e.target.value); setPage(1); }}
                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm
                             text-slate-700 placeholder:text-slate-400 outline-none transition
@@ -196,7 +198,7 @@ const DepensesPage = () => {
                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
-            Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -210,7 +212,7 @@ const DepensesPage = () => {
         onDelete={(id) => setDeleteConfirm(depenses.find((d: any) => d.id === id))}
         columns={[
           {
-            key: 'description', label: 'Expense',
+            key: 'description', label: t('expenses.colExpense'),
             render: (d: any) => (
               <div>
                 <p className="font-medium text-slate-800 text-sm">{d.description}</p>
@@ -228,7 +230,7 @@ const DepensesPage = () => {
             ),
           },
           {
-            key: 'user.name', label: 'Spender', mobileLabel: 'Spender',
+            key: 'user.name', label: t('expenses.colSpender'), mobileLabel: t('expenses.colSpender'),
             render: (d: any) => (
               <span className="text-sm text-slate-600">
                 {d.user?.name ?? <span className="text-slate-300">—</span>}
@@ -236,7 +238,7 @@ const DepensesPage = () => {
             ),
           },
           {
-            key: 'amount', label: 'Amount', mobileLabel: 'Amount',
+            key: 'amount', label: t('common.amount'), mobileLabel: t('common.amount'),
             render: (d: any) => (
               <span className="text-sm font-semibold text-slate-700">
                 {Number(d.amount).toFixed(3)}
@@ -245,7 +247,7 @@ const DepensesPage = () => {
             ),
           },
           {
-            key: 'date', label: 'Date', mobileLabel: 'Date',
+            key: 'date', label: t('common.date'), mobileLabel: t('common.date'),
             
             render: (d: any) => (
               <span className="text-xs text-slate-400">
@@ -267,22 +269,22 @@ const DepensesPage = () => {
       />
 
       {/* ── Details Modal ── */}
-      <Modal open={detailsOpen} title="Expense Details"
+      <Modal open={detailsOpen} title={t('expenses.detailsTitle')}
              onClose={() => setDetailsOpen(false)} hideFooter>
         {detailsDepense && (
           <div className="space-y-4">
             {/* Meta grid */}
             <div className="grid grid-cols-2 gap-3">
               {[
-                { label: 'Spender', value: detailsDepense.user?.name },
-                { label: 'Date',    value: detailsDepense.date },
-                { label: 'Amount',  value: (
+                { label: t('expenses.spender'), value: detailsDepense.user?.name },
+                { label: t('common.date'),    value: detailsDepense.date },
+                { label: t('common.amount'),  value: (
                   <span>
                     {Number(detailsDepense.amount).toFixed(3)}
                     <span className="text-xs font-normal text-slate-400 ml-1">DT</span>
                   </span>
                 ) },
-                { label: 'Location', value: detailsDepense.localisation },
+                { label: t('common.location'), value: detailsDepense.localisation },
               ].map(({ label, value }) => (
                 <div key={label} className="bg-slate-50 rounded-xl p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{label}</p>
@@ -294,7 +296,7 @@ const DepensesPage = () => {
             {/* Description */}
             {detailsDepense.description && (
               <div className="bg-slate-50 rounded-xl p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Description</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{t('common.description')}</p>
                 <p className="text-sm text-slate-700 whitespace-pre-wrap">{detailsDepense.description}</p>
               </div>
             )}
@@ -323,7 +325,7 @@ const DepensesPage = () => {
                              text-white hover:opacity-90 active:scale-[0.98] transition-all"
                   style={{ background: 'linear-gradient(135deg,#6c63ff,#8b85ff)' }}
                 >
-                  View on map
+                  {t('expenses.viewOnMap')}
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                        strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
@@ -340,30 +342,30 @@ const DepensesPage = () => {
       {/* ── Add / Edit Modal ── */}
       <Modal
         open={modalOpen}
-        title={editingDepense ? 'Edit Expense' : 'Add Expense'}
+        title={editingDepense ? t('expenses.editTitle') : t('expenses.addTitle')}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
         loading={formLoading}
-        submitLabel={editingDepense ? 'Update' : 'Add Expense'}
+        submitLabel={editingDepense ? t('common.update') : t('expenses.add')}
       >
         <div>
-          <label className={labelCls}>Description *</label>
-          <textarea className={textareaCls} placeholder="What was this expense for?" rows={3} required {...field('description')} />
+          <label className={labelCls}>{t('expenses.descriptionLabel')}</label>
+          <textarea className={textareaCls} placeholder={t('expenses.descriptionPlaceholder')} rows={3} required {...field('description')} />
         </div>
         <div>
-          <label className={labelCls}>Location</label>
-          <input type="text" className={inputCls} placeholder="e.g. Tunis, Sfax…" {...field('localisation')} />
+          <label className={labelCls}>{t('expenses.locationLabel')}</label>
+          <input type="text" className={inputCls} placeholder={t('expenses.locationPlaceholder')} {...field('localisation')} />
         </div>
         <div>
-          <label className={labelCls}>Amount (DT) *</label>
+          <label className={labelCls}>{t('expenses.amountLabel')}</label>
           <input type="number" className={inputCls} placeholder="0.000" min="0" step="0.001" required {...field('amount')} />
         </div>
       </Modal>
 
       {/* ── Delete confirm ── */}
-      <Modal open={!!deleteConfirm} title="Delete Expense"
+      <Modal open={!!deleteConfirm} title={t('expenses.deleteTitle')}
              onClose={() => setDeleteConfirm(null)} onSubmit={handleDelete}
-             submitLabel="Delete">
+             submitLabel={t('common.delete')}>
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444"
@@ -375,9 +377,9 @@ const DepensesPage = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-slate-800">
-              Delete <span className="text-indigo-600">"{deleteConfirm?.description}"</span>?
+              {t('common.deletePrefix')}<span className="text-indigo-600">"{deleteConfirm?.description}"</span>{t('common.deleteSuffix')}
             </p>
-            <p className="text-sm text-slate-400 mt-1">This action cannot be undone.</p>
+            <p className="text-sm text-slate-400 mt-1">{t('common.cannotUndo')}</p>
           </div>
         </div>
       </Modal>
