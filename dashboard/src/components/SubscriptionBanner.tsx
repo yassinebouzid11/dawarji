@@ -1,4 +1,5 @@
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 const WARN_DAYS = 7;
 
@@ -14,6 +15,7 @@ const WARN_DAYS = 7;
  */
 const SubscriptionBanner = () => {
   const { subscription, superAdmin } = useSubscription();
+  const { t } = useTranslation();
   if (superAdmin) return null;
   if (!subscription) return null;
 
@@ -23,19 +25,19 @@ const SubscriptionBanner = () => {
   let text = '';
   if (status === 'trial') {
     cls = 'bg-blue-50 border-blue-200 text-blue-700';
-    text = `Trial — ${Math.max(0, daysLeft)} day${daysLeft === 1 ? '' : 's'} left.`;
+    text = t('subBanner.trial', { days: Math.max(0, daysLeft) });
   } else if (status === 'active' && daysLeft <= WARN_DAYS) {
     cls = 'bg-amber-50 border-amber-200 text-amber-700';
-    text = `Subscription expires in ${Math.max(0, daysLeft)} day${daysLeft === 1 ? '' : 's'} — contact your administrator to renew.`;
+    text = t('subBanner.expiring', { days: Math.max(0, daysLeft) });
   } else if (status === 'grace') {
     cls = 'bg-amber-50 border-amber-200 text-amber-700';
-    text = 'Subscription expired — the platform is read-only until renewal.';
+    text = t('subBanner.grace');
   } else if (status === 'expired') {
     cls = 'bg-red-50 border-red-200 text-red-700';
-    text = 'Subscription inactive — contact your administrator to renew.';
+    text = t('subBanner.expired');
   } else if (status === 'cancelled') {
     cls = 'bg-red-50 border-red-200 text-red-700';
-    text = 'Subscription cancelled — contact your administrator.';
+    text = t('subBanner.cancelled');
   } else {
     return null;
   }

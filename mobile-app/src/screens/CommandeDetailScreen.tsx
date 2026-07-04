@@ -9,6 +9,7 @@ import { api } from '../api';
 import { Commande } from '../types';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -24,6 +25,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
   const { id } = route.params;
   const { show } = useToast();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
 
@@ -46,7 +48,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
       const data = await api.getCommandeById(id);
       setCommande(data);
     } catch {
-      show('Failed to load order', 'error');
+      show(t('orderDetail.loadFailed'), 'error');
     } finally {
       setLoading(false);
     }
@@ -72,10 +74,10 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
     try {
       setPrinting(true);
       await printCommande(commande, companyName, printer);
-      show('Ticket sent to printer', 'success');
+      show(t('orderDetail.ticketSent'), 'success');
     } catch (e: any) {
       if (e instanceof NoPrinterError) { setPickerVisible(true); return; }
-      show(e?.message || 'Failed to print', 'error');
+      show(e?.message || t('orderDetail.printFailed'), 'error');
     } finally {
       setPrinting(false);
     }
@@ -95,7 +97,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
       show(msg, 'success');
       await load();
     } catch {
-      show('Failed to update order', 'error');
+      show(t('orderDetail.updateFailed'), 'error');
     } finally {
       setUpdating(false);
     }
@@ -109,7 +111,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
 
   const confirmComplete = async () => {
     setCompleteOpen(false);
-    await updateStatus('completed', 'Delivery completed', pendingMode);
+    await updateStatus('completed', t('orders.deliveryCompleted'), pendingMode);
   };
 
   if (loading) {
@@ -123,8 +125,8 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
   if (!commande) {
     return (
       <View style={styles.flex}>
-        <ScreenHeader title="Order" onBack={() => navigation.goBack()} />
-        <Text style={styles.errorText}>Order not found</Text>
+        <ScreenHeader title={t('orderDetail.notFoundHeader')} onBack={() => navigation.goBack()} />
+        <Text style={styles.errorText}>{t('orderDetail.notFound')}</Text>
       </View>
     );
   }
@@ -134,22 +136,22 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
   return (
     <View style={styles.flex}>
       <ScreenHeader
-        title={`Order #${commande.id}`}
+        title={t('orders.orderNum', { id: commande.id })}
         onBack={() => navigation.goBack()}
       />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Status hero */}
         <Card style={styles.hero} padding={18}>
-          <Text style={styles.heroLabel}>Status</Text>
+          <Text style={styles.heroLabel}>{t('orderDetail.status')}</Text>
           <View style={{ marginVertical: 6 }}>
             <StatusBadge status={commande.status} />
           </View>
-          <Text style={styles.heroDate}>Date: {commande.date}</Text>
+          <Text style={styles.heroDate}>{t('orderDetail.dateLabel', { date: commande.date })}</Text>
         </Card>
 
         {/* Client */}
-        <Text style={styles.section}>Client</Text>
+        <Text style={styles.section}>{t('common.client')}</Text>
         <Card padding={14}>
           <Row icon="person-circle-outline" label={commande.client?.name || '—'} />
           {commande.client?.phone ? <Row icon="call-outline" label={commande.client.phone} /> : null}
@@ -167,7 +169,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
               )}
             >
               <Ionicons name="navigate" size={16} color="#fff" />
-              <Text style={styles.navigateText}>Navigate to client</Text>
+              <Text style={styles.navigateText}>{t('orderDetail.navigate')}</Text>
             </TouchableOpacity>
           ) : null}
         </Card>
@@ -175,7 +177,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
         {/* Products */}
         {commande.commandeProduits && commande.commandeProduits.length > 0 ? (
           <>
-            <Text style={styles.section}>Items ({commande.commandeProduits.length})</Text>
+            <Text style={styles.section}>{t('orderDetail.items', { count: commande.commandeProduits.length })}</Text>
             <Card padding={0}>
               {commande.commandeProduits.map((cp, i) => {
                 const unitPrice = cp.produit?.unitPrice;
@@ -190,11 +192,11 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
                     <View style={styles.itemDot} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.itemName}>
-                        {cp.produit?.productName || `Product #${cp.produitId}`}
+                        {cp.produit?.productName || t('common.productNum', { id: cp.produitId })}
                       </Text>
                       {unitPrice != null ? (
                         <Text style={styles.itemUnit}>
-                          {Number(unitPrice).toFixed(3)} TND/unit · ×{cp.quantity}
+                          {t('common.perUnit', { price: Number(unitPrice).toFixed(3), qty: cp.quantity })}
                         </Text>
                       ) : (
                         <Text style={styles.itemUnit}>×{cp.quantity}</Text>
@@ -215,7 +217,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
         {/* Description */}
         {commande.description ? (
           <>
-            <Text style={styles.section}>Notes</Text>
+            <Text style={styles.section}>{t('orderDetail.notes')}</Text>
             <Card padding={14}>
               <Text style={styles.description}>{commande.description}</Text>
             </Card>
@@ -224,7 +226,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
 
         {/* Total */}
         <Card style={styles.totalCard} padding={16}>
-          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>{t('common.total')}</Text>
           <Text style={styles.totalValue}>{total} TND</Text>
         </Card>
 
@@ -252,7 +254,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
                       color={isCompleted ? colors.primary : colors.slate400}
                     />
                     <Text style={[styles.printText, !isCompleted && styles.printTextDisabled]}>
-                      Print ticket
+                      {t('orderDetail.printTicket')}
                     </Text>
                   </>
                 )}
@@ -260,13 +262,13 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
               {isCompleted ? (
                 <TouchableOpacity onPress={() => setPickerVisible(true)} activeOpacity={0.7}>
                   <Text style={styles.printerLine}>
-                    {savedPrinter ? `Printer: ${savedPrinter.name}` : 'No printer selected'}
-                    <Text style={styles.printerChange}>  ·  Change</Text>
+                    {savedPrinter ? t('orderDetail.printerLabel', { name: savedPrinter.name }) : t('orderDetail.noPrinter')}
+                    <Text style={styles.printerChange}>  ·  {t('orderDetail.change')}</Text>
                   </Text>
                 </TouchableOpacity>
               ) : (
                 <Text style={styles.printerLine}>
-                  Available once the delivery is marked completed.
+                  {t('orderDetail.printAfterComplete')}
                 </Text>
               )}
             </>
@@ -276,15 +278,15 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
         {/* Actions */}
         {commande.status === 'pending' && (
           <PrimaryButton
-            label="Start delivery"
-            onPress={() => updateStatus('in_progress', 'Delivery started')}
+            label={t('orders.startDelivery')}
+            onPress={() => updateStatus('in_progress', t('orders.deliveryStarted'))}
             loading={updating}
             style={{ marginTop: 8 }}
           />
         )}
         {commande.status === 'in_progress' && (
           <PrimaryButton
-            label="Mark as delivered"
+            label={t('orderDetail.markDelivered')}
             onPress={openCompleteModal}
             loading={updating}
             variant="success"
@@ -310,8 +312,8 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
       >
         <View style={styles.modalWrap}>
           <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
-            <Text style={styles.modalTitle}>Mark order #{commande.id} as delivered</Text>
-            <Text style={styles.modalSubtitle}>Confirm how the client paid.</Text>
+            <Text style={styles.modalTitle}>{t('orderDetail.modalTitle', { id: commande.id })}</Text>
+            <Text style={styles.modalSubtitle}>{t('orderDetail.modalSubtitle')}</Text>
 
             <View style={styles.modeRow}>
               {(['cash', 'credit'] as const).map(m => {
@@ -330,10 +332,10 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
                     />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.modeLabel, selected && styles.modeLabelSelected]}>
-                        {m === 'cash' ? 'Cash' : 'Credit'}
+                        {m === 'cash' ? t('orderDetail.cash') : t('orderDetail.credit')}
                       </Text>
                       <Text style={styles.modeSub}>
-                        {m === 'cash' ? 'Paid on delivery' : 'Pay later'}
+                        {m === 'cash' ? t('orderDetail.cashSub') : t('orderDetail.creditSub')}
                       </Text>
                     </View>
                     {selected && <Ionicons name="checkmark-circle" size={18} color={colors.primary} />}
@@ -348,7 +350,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
                 style={[styles.modalBtn, styles.modalCancel]}
                 activeOpacity={0.7}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={confirmComplete}
@@ -356,7 +358,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
                 style={[styles.modalBtn, styles.modalConfirm]}
                 activeOpacity={0.85}
               >
-                <Text style={styles.modalConfirmText}>{updating ? 'Completing…' : 'Confirm delivery'}</Text>
+                <Text style={styles.modalConfirmText}>{updating ? t('orderDetail.completing') : t('orderDetail.confirmDelivery')}</Text>
               </TouchableOpacity>
             </View>
           </View>

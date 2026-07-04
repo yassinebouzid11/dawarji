@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -29,6 +30,7 @@ const STATUS_TONE: Record<string, { bg: string; fg: string }> = {
 export const ClientCreditScreen = ({ route, navigation }: any) => {
   const { clientId } = route.params as { clientId: number };
   const { show } = useToast();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   const [loading, setLoading]     = useState(true);
@@ -49,7 +51,7 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
       const r = await api.getClientCredit(clientId);
       setData(r);
     } catch (e: any) {
-      show(e?.response?.data?.message || 'Failed to load credit', 'error');
+      show(e?.response?.data?.message || t('clientCredit.loadFailed'), 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -85,15 +87,18 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
 
   const submitBulk = async () => {
     const amt = parseFloat(bulkAmount);
-    if (!(amt > 0)) { show('Enter a positive amount', 'error'); return; }
+    if (!(amt > 0)) { show(t('clientCredit.enterPositive'), 'error'); return; }
     setBulkSubmitting(true);
     try {
       const r = await api.recordBulkPayment(clientId, amt, bulkNotes || undefined);
-      show(`Payment recorded · ${r.allocations.length} order${r.allocations.length !== 1 ? 's' : ''}${r.settledCount ? `, ${r.settledCount} settled` : ''}`, 'success');
+      show(t('clientCredit.bulkRecorded', {
+        count: r.allocations.length,
+        settled: r.settledCount ? t('clientCredit.settledSuffix', { count: r.settledCount }) : '',
+      }), 'success');
       setBulkOpen(false);
       await load();
     } catch (err: any) {
-      show(err?.response?.data?.message || 'Failed to record payment', 'error');
+      show(err?.response?.data?.message || t('clientCredit.recordFailed'), 'error');
     } finally {
       setBulkSubmitting(false);
     }
@@ -119,15 +124,15 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
   const submitPayment = async () => {
     if (!payTarget) return;
     const amt = parseFloat(payAmount);
-    if (!(amt > 0)) { show('Enter a positive amount', 'error'); return; }
+    if (!(amt > 0)) { show(t('clientCredit.enterPositive'), 'error'); return; }
     setPaying(true);
     try {
       await api.recordPayment(payTarget.id, amt, payNotes || undefined);
-      show('Payment recorded', 'success');
+      show(t('clientCredit.paymentRecorded'), 'success');
       setPayTarget(null);
       await load();
     } catch (err: any) {
-      show(err?.response?.data?.message || 'Failed to record payment', 'error');
+      show(err?.response?.data?.message || t('clientCredit.recordFailed'), 'error');
     } finally {
       setPaying(false);
     }
@@ -148,8 +153,8 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
   return (
     <View style={styles.flex}>
       <ScreenHeader
-        title={client?.name ?? 'Client credit'}
-        subtitle={`${totals.ordersCount} credit order${totals.ordersCount !== 1 ? 's' : ''}`}
+        title={client?.name ?? t('clientCredit.fallbackTitle')}
+        subtitle={t('clientCredit.subtitle', { count: totals.ordersCount })}
         onBack={() => navigation.goBack()}
       />
 
@@ -161,24 +166,24 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
       >
         {/* Totals strip */}
         <View style={styles.totalsRow}>
-          <Stat label="Taken"       value={fmtTND(totals.totalTaken)}  tone="indigo"   />
-          <Stat label="Paid"        value={fmtTND(totals.totalPaid)}   tone="emerald"  />
-          <Stat label="Outstanding" value={fmtTND(totals.outstanding)} tone="amber"    />
+          <Stat label={t('clientCredit.statTaken')}       value={fmtTND(totals.totalTaken)}  tone="indigo"   />
+          <Stat label={t('clientCredit.statPaid')}        value={fmtTND(totals.totalPaid)}   tone="emerald"  />
+          <Stat label={t('clientCredit.statOutstanding')} value={fmtTND(totals.outstanding)} tone="amber"    />
         </View>
 
         {/* Bulk-payment trigger — spreads one amount across multiple orders (FIFO) */}
         {totals.outstanding > 0 && (
           <TouchableOpacity style={styles.bulkBtn} onPress={openBulk} activeOpacity={0.85}>
             <Ionicons name="cash" size={16} color="#fff" />
-            <Text style={styles.bulkBtnText}>Record payment</Text>
-            <Text style={styles.bulkBtnSub}>{fmtTND(totals.outstanding)} outstanding</Text>
+            <Text style={styles.bulkBtnText}>{t('clientCredit.recordPayment')}</Text>
+            <Text style={styles.bulkBtnSub}>{t('clientCredit.outstandingSuffix', { amount: fmtTND(totals.outstanding) })}</Text>
           </TouchableOpacity>
         )}
 
         {/* Commandes */}
         {commandes.length === 0 ? (
           <View style={{ marginTop: 24 }}>
-            <EmptyState icon="cash-outline" title="No credit" subtitle="This client has no open credit orders" />
+            <EmptyState icon="cash-outline" title={t('clientCredit.emptyTitle')} subtitle={t('clientCredit.emptySubtitle')} />
           </View>
         ) : commandes.map((c: any) => {
           const remaining = +((c.totalPrice ?? 0) - (c.amountPaid ?? 0)).toFixed(3);
@@ -188,20 +193,20 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
               <View style={styles.cardTop}>
                 <Text style={styles.orderId}>#{c.id}</Text>
                 <View style={[styles.statusBadge, { backgroundColor: tone.bg }]}>
-                  <Text style={[styles.statusText, { color: tone.fg }]}>{String(c.status).replace('_', ' ')}</Text>
+                  <Text style={[styles.statusText, { color: tone.fg }]}>{t(`common.orderStatus.${c.status}`)}</Text>
                 </View>
                 <Text style={styles.cardDate}>{fmtDate(c.date)}</Text>
               </View>
 
               <View style={styles.amountsRow}>
-                <Amount label="Total"     value={fmtTND(c.totalPrice ?? 0)} fg={colors.slate700} />
-                <Amount label="Paid"      value={fmtTND(c.amountPaid ?? 0)} fg="#047857" />
-                <Amount label="Remaining" value={fmtTND(remaining)}         fg={remaining > 0 ? '#b45309' : '#047857'} />
+                <Amount label={t('common.total')}          value={fmtTND(c.totalPrice ?? 0)} fg={colors.slate700} />
+                <Amount label={t('clientCredit.paid')}      value={fmtTND(c.amountPaid ?? 0)} fg="#047857" />
+                <Amount label={t('clientCredit.remaining')} value={fmtTND(remaining)}         fg={remaining > 0 ? '#b45309' : '#047857'} />
               </View>
 
               {c.payments?.length > 0 && (
                 <View style={styles.paymentsBlock}>
-                  <Text style={styles.paymentsHead}>Payments</Text>
+                  <Text style={styles.paymentsHead}>{t('clientCredit.payments')}</Text>
                   {c.payments.map((p: any) => (
                     <View key={p.id} style={styles.payRow}>
                       <Text style={styles.payMeta} numberOfLines={1}>
@@ -216,12 +221,12 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
               {remaining > 0 ? (
                 <TouchableOpacity style={styles.payBtn} onPress={() => openPay(c)} activeOpacity={0.85}>
                   <Ionicons name="cash" size={14} color="#fff" />
-                  <Text style={styles.payBtnText}>Payment</Text>
+                  <Text style={styles.payBtnText}>{t('clientCredit.payment')}</Text>
                 </TouchableOpacity>
               ) : (
                 <View style={styles.paidPill}>
                   <Ionicons name="checkmark-circle" size={14} color="#047857" />
-                  <Text style={styles.paidPillText}>Fully paid</Text>
+                  <Text style={styles.paidPillText}>{t('clientCredit.fullyPaid')}</Text>
                 </View>
               )}
             </Card>
@@ -239,18 +244,18 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
       >
         <View style={[styles.modalWrap, { paddingBottom: keyboardHeight }]}>
           <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
-            <Text style={styles.modalTitle}>Record payment — Order #{payTarget?.id}</Text>
+            <Text style={styles.modalTitle}>{t('clientCredit.modalTitleOrder', { id: payTarget?.id })}</Text>
 
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 4 }}>
               {payTarget && (
                 <View style={styles.modalSummary}>
-                  <Text style={styles.modalSummaryRow}>Total: <Text style={{ fontWeight: '700' }}>{fmtTND(payTarget.totalPrice ?? 0)}</Text></Text>
-                  <Text style={styles.modalSummaryRow}>Paid:  <Text style={{ fontWeight: '700', color: '#047857' }}>{fmtTND(payTarget.amountPaid ?? 0)}</Text></Text>
-                  <Text style={styles.modalSummaryRow}>Remaining: <Text style={{ fontWeight: '700', color: '#b45309' }}>{fmtTND((payTarget.totalPrice ?? 0) - (payTarget.amountPaid ?? 0))}</Text></Text>
+                  <Text style={styles.modalSummaryRow}>{t('common.total')}: <Text style={{ fontWeight: '700' }}>{fmtTND(payTarget.totalPrice ?? 0)}</Text></Text>
+                  <Text style={styles.modalSummaryRow}>{t('clientCredit.paid')}: <Text style={{ fontWeight: '700', color: '#047857' }}>{fmtTND(payTarget.amountPaid ?? 0)}</Text></Text>
+                  <Text style={styles.modalSummaryRow}>{t('clientCredit.remaining')}: <Text style={{ fontWeight: '700', color: '#b45309' }}>{fmtTND((payTarget.totalPrice ?? 0) - (payTarget.amountPaid ?? 0))}</Text></Text>
                 </View>
               )}
 
-              <Text style={styles.label}>Amount (TND) *</Text>
+              <Text style={styles.label}>{t('clientCredit.amountLabel')}</Text>
               <TextInput
                 value={payAmount}
                 onChangeText={setPayAmount}
@@ -258,21 +263,21 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
                 placeholder="0.000"
                 style={styles.input}
               />
-              <Text style={styles.label}>Notes (optional)</Text>
+              <Text style={styles.label}>{t('clientCredit.notesLabel')}</Text>
               <TextInput
                 value={payNotes}
                 onChangeText={setPayNotes}
-                placeholder="e.g. cash on delivery"
+                placeholder={t('clientCredit.notesPlaceholderCash')}
                 style={styles.input}
               />
             </ScrollView>
 
             <View style={styles.modalBtns}>
               <TouchableOpacity onPress={() => setPayTarget(null)} style={[styles.modalBtn, styles.modalCancel]} activeOpacity={0.7}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={submitPayment} disabled={paying} style={[styles.modalBtn, styles.modalConfirm]} activeOpacity={0.85}>
-                <Text style={styles.modalConfirmText}>{paying ? 'Recording…' : 'Record'}</Text>
+                <Text style={styles.modalConfirmText}>{paying ? t('clientCredit.recording') : t('clientCredit.record')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -289,19 +294,19 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
       >
         <View style={[styles.modalWrap, { paddingBottom: keyboardHeight }]}>
           <View style={[styles.modalCard, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
-            <Text style={styles.modalTitle}>Record payment — {client?.name ?? 'Client'}</Text>
+            <Text style={styles.modalTitle}>{t('clientCredit.modalTitleClient', { name: client?.name ?? t('common.client') })}</Text>
 
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 4 }}>
               <View style={styles.modalSummary}>
                 <Text style={styles.modalSummaryRow}>
-                  Outstanding: <Text style={{ fontWeight: '700', color: '#b45309' }}>{fmtTND(totals.outstanding)}</Text>
+                  {t('clientCredit.outstanding')}: <Text style={{ fontWeight: '700', color: '#b45309' }}>{fmtTND(totals.outstanding)}</Text>
                 </Text>
                 <Text style={[styles.modalSummaryRow, { fontSize: 11, color: colors.slate500 }]}>
-                  Applied oldest-first.
+                  {t('clientCredit.appliedOldest')}
                 </Text>
               </View>
 
-              <Text style={styles.label}>Amount (TND) *</Text>
+              <Text style={styles.label}>{t('clientCredit.amountLabel')}</Text>
               <TextInput
                 value={bulkAmount}
                 onChangeText={setBulkAmount}
@@ -317,13 +322,13 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
                 const { allocations, leftover } = previewAllocations(amt, commandes);
                 return (
                   <View style={styles.previewBlock}>
-                    <Text style={styles.previewHead}>Will be applied to</Text>
+                    <Text style={styles.previewHead}>{t('clientCredit.willBeApplied')}</Text>
                     {allocations.length === 0 ? (
-                      <Text style={styles.previewEmpty}>Nothing to allocate.</Text>
+                      <Text style={styles.previewEmpty}>{t('clientCredit.nothingAllocate')}</Text>
                     ) : allocations.map(a => (
                       <View key={a.id} style={styles.previewRow}>
                         <Text style={styles.previewMeta}>
-                          #{a.id} {a.settled ? <Text style={{ color: '#047857', fontWeight: '700' }}>· settled</Text> : null}
+                          #{a.id} {a.settled ? <Text style={{ color: '#047857', fontWeight: '700' }}>{t('clientCredit.settledTag')}</Text> : null}
                         </Text>
                         <Text style={styles.previewAmount}>
                           {fmtTND(a.applied)}<Text style={styles.previewOf}>{a.settled ? '' : ` / ${fmtTND(a.remaining)}`}</Text>
@@ -332,28 +337,28 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
                     ))}
                     {leftover > 0 && (
                       <Text style={styles.previewLeftover}>
-                        {fmtTND(leftover)} exceeds outstanding — adjust the amount.
+                        {t('clientCredit.exceeds', { amount: fmtTND(leftover) })}
                       </Text>
                     )}
                   </View>
                 );
               })()}
 
-              <Text style={styles.label}>Notes (optional)</Text>
+              <Text style={styles.label}>{t('clientCredit.notesLabel')}</Text>
               <TextInput
                 value={bulkNotes}
                 onChangeText={setBulkNotes}
-                placeholder="e.g. cash from delivery run"
+                placeholder={t('clientCredit.notesPlaceholderRun')}
                 style={styles.input}
               />
             </ScrollView>
 
             <View style={styles.modalBtns}>
               <TouchableOpacity onPress={() => setBulkOpen(false)} style={[styles.modalBtn, styles.modalCancel]} activeOpacity={0.7}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={submitBulk} disabled={bulkSubmitting} style={[styles.modalBtn, styles.modalConfirm]} activeOpacity={0.85}>
-                <Text style={styles.modalConfirmText}>{bulkSubmitting ? 'Recording…' : 'Record'}</Text>
+                <Text style={styles.modalConfirmText}>{bulkSubmitting ? t('clientCredit.recording') : t('clientCredit.record')}</Text>
               </TouchableOpacity>
             </View>
           </View>

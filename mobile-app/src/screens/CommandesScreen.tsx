@@ -10,6 +10,7 @@ import { api } from '../api';
 import { Commande, CommandeStatus } from '../types';
 import { useToast } from '../contexts/ToastContext';
 import { useRealtime } from '../contexts/RealtimeContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -25,12 +26,8 @@ type SortMode = 'recent' | 'route';
 // and, in route mode, its 1-based position in the optimized sequence.
 type RowCommande = Commande & { _distanceKm: number | null; _seq: number | null };
 
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all',         label: 'All'         },
-  { key: 'pending',     label: 'Pending'     },
-  { key: 'in_progress', label: 'In Progress' },
-  { key: 'completed',   label: 'Completed'   },
-];
+// Labels come from the locale files: 'all' → orders.filterAll, the rest → common.orderStatus.*
+const FILTERS: Filter[] = ['all', 'pending', 'in_progress', 'completed'];
 
 const hasCoords = (c: Commande): boolean =>
   typeof c.client?.latitude === 'number' && typeof c.client?.longitude === 'number';
@@ -45,6 +42,9 @@ const todayLocal = (): string => {
 export const CommandesScreen = ({ navigation }: any) => {
   const { show } = useToast();
   const { ordersTick } = useRealtime();
+  const { t } = useTranslation();
+  // Filter chip label: 'all' has its own key; the rest reuse the order statuses.
+  const filterLabel = (f: Filter) => f === 'all' ? t('orders.filterAll') : t(`common.orderStatus.${f}`);
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -61,7 +61,7 @@ export const CommandesScreen = ({ navigation }: any) => {
       const data = await api.getCommandes(1, 50, today, today);
       setCommandes(data.data);
     } catch {
-      show('Failed to load orders', 'error');
+      show(t('orders.loadFailed'), 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -126,7 +126,7 @@ export const CommandesScreen = ({ navigation }: any) => {
       show(msg, 'success');
       load();
     } catch {
-      show('Failed to update order', 'error');
+      show(t('orders.updateFailed'), 'error');
     }
   };
 
@@ -141,18 +141,18 @@ export const CommandesScreen = ({ navigation }: any) => {
   return (
     <View style={styles.flex}>
       <ScreenHeader
-        title="My Deliveries"
-        subtitle={`Today · ${rows.length} ${filter === 'all' ? '' : filter.replace('_', ' ') + ' '}order${rows.length !== 1 ? 's' : ''}`}
+        title={t('orders.title')}
+        subtitle={t('orders.subtitle', { count: rows.length })}
         right={<NotificationBell />}
       />
 
       <View style={styles.filtersWrap}>
         {FILTERS.map(f => {
-          const active = filter === f.key;
+          const active = filter === f;
           return (
             <TouchableOpacity
-              key={f.key}
-              onPress={() => setFilter(f.key)}
+              key={f}
+              onPress={() => setFilter(f)}
               style={[styles.chip, active && styles.chipActive]}
               activeOpacity={0.7}
             >
@@ -160,7 +160,7 @@ export const CommandesScreen = ({ navigation }: any) => {
                 style={[styles.chipText, active && styles.chipTextActive]}
                 numberOfLines={1}
               >
-                {f.label}
+                {filterLabel(f)}
               </Text>
             </TouchableOpacity>
           );
@@ -169,7 +169,7 @@ export const CommandesScreen = ({ navigation }: any) => {
 
       {/* ── Sort: Recent vs Optimized route ── */}
       <View style={styles.sortWrap}>
-        {([['recent', 'Recent', 'time-outline'], ['route', 'Optimized route', 'navigate-outline']] as const).map(
+        {([['recent', t('orders.sortRecent'), 'time-outline'], ['route', t('orders.sortRoute'), 'navigate-outline']] as const).map(
           ([key, label, icon]) => {
             const active = sortMode === key;
             return (
@@ -193,14 +193,14 @@ export const CommandesScreen = ({ navigation }: any) => {
           <TouchableOpacity style={styles.locNotice} activeOpacity={0.8} onPress={fetchLocation}>
             <Ionicons name="location-outline" size={15} color={colors.primary} />
             <Text style={styles.locNoticeText}>
-              {locDenied ? 'Location off — tap to enable nearest-first ordering' : 'Getting your location…'}
+              {locDenied ? t('orders.locOff') : t('orders.locGetting')}
             </Text>
           </TouchableOpacity>
         ) : routeStops > 0 ? (
           <View style={styles.routeBanner}>
             <Ionicons name="navigate" size={15} color={colors.primary} />
             <Text style={styles.routeBannerText}>
-              Optimized route · {routeStops} stop{routeStops !== 1 ? 's' : ''} · ~{formatKm(routeKm)} total
+              {t('orders.routeSummary', { stops: routeStops, km: formatKm(routeKm) })}
             </Text>
           </View>
         ) : null
@@ -215,8 +215,8 @@ export const CommandesScreen = ({ navigation }: any) => {
             seq={item._seq}
             distanceKm={item._distanceKm}
             onPress={() => navigation.navigate('CommandeDetail', { id: item.id })}
-            onStart={() => updateStatus(item.id, 'in_progress', 'Delivery started')}
-            onComplete={() => updateStatus(item.id, 'completed', 'Delivery completed')}
+            onStart={() => updateStatus(item.id, 'in_progress', t('orders.deliveryStarted'))}
+            onComplete={() => updateStatus(item.id, 'completed', t('orders.deliveryCompleted'))}
           />
         )}
         contentContainerStyle={styles.listContent}
@@ -226,8 +226,8 @@ export const CommandesScreen = ({ navigation }: any) => {
         ListEmptyComponent={
           <EmptyState
             icon="checkbox-outline"
-            title="No orders today"
-            subtitle={filter === 'all' ? 'You have no deliveries assigned for today.' : `No ${filter.replace('_', ' ')} orders today.`}
+            title={t('orders.emptyTitle')}
+            subtitle={filter === 'all' ? t('orders.emptyAll') : t('orders.emptyFiltered')}
           />
         }
       />
@@ -244,7 +244,9 @@ const CommandeRow = ({
   onPress: () => void;
   onStart: () => void;
   onComplete: () => void;
-}) => (
+}) => {
+  const { t } = useTranslation();
+  return (
   <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
     <Card style={styles.card} padding={14}>
       <View style={styles.cardTop}>
@@ -258,7 +260,7 @@ const CommandeRow = ({
               <Ionicons name="cube-outline" size={14} color={colors.primary} />
             </View>
           )}
-          <Text style={styles.idText}>Order #{item.id}</Text>
+          <Text style={styles.idText}>{t('orders.orderNum', { id: item.id })}</Text>
         </View>
         {distanceKm != null ? (
           <View style={styles.distPill}>
@@ -270,7 +272,7 @@ const CommandeRow = ({
         )}
       </View>
 
-      <Text style={styles.clientName}>{item.client?.name || 'Unknown client'}</Text>
+      <Text style={styles.clientName}>{item.client?.name || t('orders.unknownClient')}</Text>
       {item.client?.address ? (
         <View style={styles.row}>
           <Ionicons name="location-outline" size={13} color={colors.slate400} />
@@ -286,7 +288,7 @@ const CommandeRow = ({
       {item.status === 'pending' && (
         <TouchableOpacity onPress={onStart} style={[styles.actionBtn, { backgroundColor: colors.primary }]} activeOpacity={0.85}>
           <Ionicons name="play-circle" size={16} color="#fff" />
-          <Text style={styles.actionText}>Start delivery</Text>
+          <Text style={styles.actionText}>{t('orders.startDelivery')}</Text>
         </TouchableOpacity>
       )}
       {/* {item.status === 'in_progress' && (
@@ -297,7 +299,8 @@ const CommandeRow = ({
       )} */}
     </Card>
   </TouchableOpacity>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.background },

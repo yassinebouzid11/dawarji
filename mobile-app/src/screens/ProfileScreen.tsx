@@ -9,6 +9,7 @@ import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
 import { NotificationBell } from '../ui/NotificationBell';
+import { useTranslation, Lang } from '../i18n/LanguageProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const initials = (name: string) =>
@@ -24,6 +25,7 @@ const Storage = async () => {
 
 export const ProfileScreen = ({ navigation }: any) => {
   const { user, logout } = useAuth();
+  const { t, lang, setLang } = useTranslation();
   const [companyName, setCompanyName] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,9 +37,9 @@ export const ProfileScreen = ({ navigation }: any) => {
 
   Storage(); // DEBUG: log AsyncStorage contents on every render
   const handleLogout = () => {
-    Alert.alert('Sign out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => logout() },
+    Alert.alert(t('profile.signOut'), t('profile.signOutConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('profile.signOut'), style: 'destructive', onPress: () => logout() },
     ]);
   };
 
@@ -45,7 +47,7 @@ export const ProfileScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Profile" right={<NotificationBell />} />
+      <ScreenHeader title={t('profile.title')} right={<NotificationBell />} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* User card */}
@@ -61,34 +63,59 @@ export const ProfileScreen = ({ navigation }: any) => {
         </View>
 
         {/* Quick links */}
-        <Text style={styles.section}>Quick access</Text>
+        <Text style={styles.section}>{t('profile.quickAccess')}</Text>
         <Card padding={0}>
           <NavRow
             icon="people-outline"
             iconBg={colors.primarySoft}
             iconFg={colors.primary}
-            label="Browse clients"
-            sub="Addresses & Contact info"
+            label={t('profile.browseClients')}
+            sub={t('profile.browseClientsSub')}
             onPress={() => navigation.navigate('Clients')}
           />
         </Card>
 
-        {/* Account info */}
-        <Text style={styles.section}>Account</Text>
+        {/* Preferences — language */}
+        <Text style={styles.section}>{t('profile.preferences')}</Text>
         <Card padding={0}>
-          <InfoRow icon="person-outline"  label="Full name"  value={user.name} />
+          <View style={styles.langRow}>
+            <View style={styles.infoIcon}>
+              <Ionicons name="language-outline" size={14} color={colors.slate500} />
+            </View>
+            <Text style={styles.langLabel}>{t('common.language')}</Text>
+            <View style={styles.langSwitch}>
+              {(['fr', 'ar', 'en'] as Lang[]).map(code => (
+                <TouchableOpacity
+                  key={code}
+                  onPress={() => setLang(code)}
+                  activeOpacity={0.7}
+                  style={[styles.langChip, lang === code && styles.langChipActive]}
+                >
+                  <Text style={[styles.langChipText, lang === code && styles.langChipTextActive]}>
+                    {code.toUpperCase()}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </Card>
+
+        {/* Account info */}
+        <Text style={styles.section}>{t('profile.account')}</Text>
+        <Card padding={0}>
+          <InfoRow icon="person-outline"  label={t('profile.fullName')}  value={user.name} />
           <Divider />
-          <InfoRow icon="mail-outline"    label="Email"      value={user.email} />
+          <InfoRow icon="mail-outline"    label={t('profile.email')}      value={user.email} />
           <Divider />
-          <InfoRow icon="briefcase-outline" label="Role"     value={user.role.replace('_', ' ')} />
+          <InfoRow icon="briefcase-outline" label={t('profile.role')}     value={user.role.replace('_', ' ')} />
           <Divider />
-          <InfoRow icon="business-outline" label="Company" value={companyName ?? `#${user.companyId}`} />
+          <InfoRow icon="business-outline" label={t('profile.company')} value={companyName ?? `#${user.companyId}`} />
         </Card>
 
         {/* Logout */}
         <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn} activeOpacity={0.85}>
           <Ionicons name="log-out-outline" size={18} color={colors.danger} />
-          <Text style={styles.logoutText}>Sign out</Text>
+          <Text style={styles.logoutText}>{t('profile.signOut')}</Text>
         </TouchableOpacity>
 
         <Text style={styles.version}>Dawarji - v1.0.0</Text>
@@ -186,6 +213,20 @@ const styles = StyleSheet.create({
   },
   infoLabel: { fontSize: 11, color: colors.slate400, fontWeight: '600' },
   infoValue: { fontSize: 14, color: colors.slate700, marginTop: 1, fontWeight: '600' },
+
+  langRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 14, paddingVertical: 12,
+  },
+  langLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.slate800 },
+  langSwitch: {
+    flexDirection: 'row', gap: 4,
+    backgroundColor: colors.slate100, borderRadius: 999, padding: 3,
+  },
+  langChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  langChipActive: { backgroundColor: colors.white, ...shadow.card },
+  langChipText: { fontSize: 12, fontWeight: '700', color: colors.slate500 },
+  langChipTextActive: { color: colors.primary },
 
   divider: { height: 1, backgroundColor: colors.slate100, marginLeft: 56 },
 

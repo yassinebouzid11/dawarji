@@ -4,6 +4,22 @@
     "ar": "العربية",
     "en": "English"
   },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "emailInvalid": "أدخل بريدًا إلكترونيًا صالحًا",
+    "passwordMin": "يجب أن تحتوي كلمة المرور على 6 أحرف على الأقل",
+    "passwordsDontMatch": "كلمتا المرور غير متطابقتين",
+    "min0": "يجب أن تكون 0 أو أكثر",
+    "minPositive": "يجب أن تكون أكبر من 0",
+    "integer": "يجب أن يكون رقمًا صحيحًا",
+    "latRange": "يجب أن يكون خط العرض بين -90 و 90",
+    "lngRange": "يجب أن يكون خط الطول بين -180 و 180",
+    "selectClient": "اختر عميلاً",
+    "selectTransporteur": "اختر ناقلاً",
+    "atLeastOneProduct": "أضف منتجًا واحدًا على الأقل",
+    "eachLineNeedsProduct": "يجب أن يحتوي كل سطر على منتج محدد",
+    "quantityMin1": "يجب أن تكون الكمية 1 على الأقل"
+  },
   "nav": {
     "groups": {
       "general": "عام",
@@ -60,6 +76,13 @@
     "deletePrefix": "حذف ",
     "deleteSuffix": "؟",
     "actionFailed": "فشل الإجراء",
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ…",
+    "close": "إغلاق",
+    "view": "عرض",
+    "actions": "إجراءات",
+    "restock": "إعادة تخزين",
+    "noResults": "لم يتم العثور على نتائج",
     "orderStatus": {
       "pending": "قيد الانتظار",
       "in_progress": "قيد التنفيذ",
@@ -78,7 +101,10 @@
     "signingIn": "جارٍ تسجيل الدخول…",
     "failed": "فشل تسجيل الدخول",
     "noAccess1": "ليس لديك حساب؟ تواصل مع المسؤول",
-    "noAccess2": "للحصول على حساب."
+    "noAccess2": "للحصول على حساب.",
+    "emailRequired": "البريد الإلكتروني مطلوب",
+    "emailInvalid": "أدخل بريدًا إلكترونيًا صالحًا",
+    "passwordRequired": "كلمة المرور مطلوبة"
   },
   "profile": {
     "title": "الملف الشخصي",
@@ -646,5 +672,26 @@
     "cardOrders30": "الطلبات — آخر 30 يومًا",
     "cardActivityByUser": "النشاط حسب المستخدم — هذا الشهر",
     "noActivityMonth": "لم يُسجَّل أي نشاط هذا الشهر"
+  },
+  "pagination": {
+    "eachPage": "لكل صفحة:",
+    "foundResults": "تم العثور على {{count}} نتيجة"
+  },
+  "subBanner": {
+    "trial": "تجريبي — {{days}} يوم متبقٍ.",
+    "expiring": "ينتهي الاشتراك خلال {{days}} يوم — تواصل مع المسؤول للتجديد.",
+    "grace": "انتهى الاشتراك — المنصة للقراءة فقط حتى التجديد.",
+    "expired": "الاشتراك غير نشط — تواصل مع المسؤول للتجديد.",
+    "cancelled": "أُلغي الاشتراك — تواصل مع المسؤول."
+  },
+  "notifBell": {
+    "title": "الإشعارات",
+    "newCount": "· {{count}} جديدة",
+    "markAllRead": "تعليم الكل كمقروء",
+    "empty": "لا توجد إشعارات",
+    "timeJustNow": "الآن",
+    "timeMinutes": "قبل {{count}} د",
+    "timeHours": "قبل {{count}} س",
+    "timeDays": "قبل {{count}} ي"
   }
 }

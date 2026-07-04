@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../api';
 import { Client } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -30,6 +31,7 @@ const initials = (name: string) =>
 
 export const ClientsScreen = ({ navigation }: any) => {
   const { show } = useToast();
+  const { t } = useTranslation();
   const [items, setItems] = useState<Client[]>([]);
   const [creditMap, setCreditMap] = useState<Map<number, { outstanding: number; ordersCount: number }>>(new Map());
   const [search, setSearch] = useState('');
@@ -51,7 +53,7 @@ export const ClientsScreen = ({ navigation }: any) => {
       }
       setCreditMap(m);
     } catch {
-      show('Failed to load clients', 'error');
+      show(t('clients.loadFailed'), 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -79,8 +81,8 @@ export const ClientsScreen = ({ navigation }: any) => {
   return (
     <View style={styles.flex}>
       <ScreenHeader
-        title="Clients"
-        subtitle={`${items.length} client${items.length !== 1 ? 's' : ''}`}
+        title={t('clients.title')}
+        subtitle={t('clients.subtitle', { count: items.length })}
         onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
       />
 
@@ -89,7 +91,7 @@ export const ClientsScreen = ({ navigation }: any) => {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Search clients"
+          placeholder={t('clients.search')}
           placeholderTextColor={colors.slate400}
           returnKeyType="search"
           style={styles.searchInput}
@@ -137,7 +139,7 @@ export const ClientsScreen = ({ navigation }: any) => {
                     ) : credit ? (
                       <View style={styles.settledPill}>
                         <Ionicons name="checkmark-circle" size={11} color="#047857" />
-                        <Text style={styles.settledPillText}>Settled</Text>
+                        <Text style={styles.settledPillText}>{t('clients.settled')}</Text>
                       </View>
                     ) : null}
                     <Ionicons name="chevron-forward" size={16} color={colors.slate400} />
@@ -152,7 +154,7 @@ export const ClientsScreen = ({ navigation }: any) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
-          <EmptyState icon="people-outline" title="No clients" subtitle="No clients match your search" />
+          <EmptyState icon="people-outline" title={t('clients.emptyTitle')} subtitle={t('clients.emptySubtitle')} />
         }
       />
     </View>

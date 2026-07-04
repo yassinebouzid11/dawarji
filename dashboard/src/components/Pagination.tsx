@@ -1,3 +1,5 @@
+import { useTranslation } from '../i18n/LanguageProvider';
+
 interface PaginationProps {
   page: number;
   pages: number;
@@ -12,6 +14,7 @@ const Pagination = ({
   page, pages, total, limit, onChange, onLimitChange,
   limitOptions = [10, 20, 50, 100],
 }: PaginationProps) => {
+  const { t } = useTranslation();
   const getPages = (): (number | '...')[] => {
     if (pages <= 5) return Array.from({ length: Math.max(pages, 1) }, (_, i) => i + 1);
     if (page <= 3)           return [1, 2, 3, 4, '...', pages];
@@ -29,7 +32,7 @@ const Pagination = ({
       {/* Left: count + per-page */}
       <div className="flex items-center gap-3 text-sm text-slate-400">
         <div className="flex items-center gap-1.5">
-          <span className="text-xs">each page:</span>
+          <span className="text-xs">{t('pagination.eachPage')}</span>
           <select
             value={limit}
             onChange={e => { onLimitChange(Number(e.target.value)); onChange(1); }}
@@ -39,7 +42,7 @@ const Pagination = ({
             {limitOptions.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
-        <span>{`found ${total} results`}</span>
+        <span>{t('pagination.foundResults', { count: total })}</span>
       </div>
 
       {/* Right: page buttons */}

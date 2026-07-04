@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 export interface Column<T> {
   key: string;
@@ -63,7 +64,9 @@ const Actions = <T extends { id: any }>({
   onEdit?: (item: T) => void;
   onRestock?: (item: T) => void;
   onDelete?: (id: any) => void;
-}) => (
+}) => {
+  const { t } = useTranslation();
+  return (
   <div className="flex items-center gap-2">
     {onDetails && (
       <button onClick={() => onDetails(item)}
@@ -73,7 +76,7 @@ const Actions = <T extends { id: any }>({
              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
         </svg>
-        View
+        {t('common.view')}
       </button>
     )}
     {onRestock && (
@@ -84,7 +87,7 @@ const Actions = <T extends { id: any }>({
              strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
-        Restock
+        {t('common.restock')}
       </button>
     )}
     {onEdit && (
@@ -96,7 +99,7 @@ const Actions = <T extends { id: any }>({
           <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
           <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
         </svg>
-        Edit
+        {t('common.edit')}
       </button>
     )}
     {onDelete && (
@@ -109,14 +112,17 @@ const Actions = <T extends { id: any }>({
           <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
           <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
         </svg>
-        Delete
+        {t('common.delete')}
       </button>
     )}
   </div>
-);
+  );
+};
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-const EmptyState = () => (
+const EmptyState = () => {
+  const { t } = useTranslation();
+  return (
   <div className="flex flex-col items-center gap-3 py-16">
     <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8"
@@ -124,14 +130,16 @@ const EmptyState = () => (
         <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
       </svg>
     </div>
-    <p className="text-sm font-medium text-slate-400">No results found</p>
+    <p className="text-sm font-medium text-slate-400">{t('common.noResults')}</p>
   </div>
-);
+  );
+};
 
 // ── Table ─────────────────────────────────────────────────────────────────────
 const Table = <T extends { id: any }>({
   data, columns, onEdit, onDelete, onDetails, onRestock, loading,
 }: TableProps<T>) => {
+  const { t } = useTranslation();
   const hasActions = !!(onDetails || onEdit || onRestock || onDelete);
   const visibleCols = columns.filter(c => !c.hiddenOnMobile);
 
@@ -150,7 +158,7 @@ const Table = <T extends { id: any }>({
               ))}
               {hasActions && (
                 <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Actions
+                  {t('common.actions')}
                 </th>
               )}
             </tr>

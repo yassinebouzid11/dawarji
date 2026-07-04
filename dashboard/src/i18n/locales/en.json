@@ -4,6 +4,22 @@
     "ar": "العربية",
     "en": "English"
   },
+  "validation": {
+    "required": "This field is required",
+    "emailInvalid": "Enter a valid email address",
+    "passwordMin": "Password must be at least 6 characters",
+    "passwordsDontMatch": "Passwords do not match",
+    "min0": "Must be 0 or greater",
+    "minPositive": "Must be greater than 0",
+    "integer": "Must be a whole number",
+    "latRange": "Latitude must be between -90 and 90",
+    "lngRange": "Longitude must be between -180 and 180",
+    "selectClient": "Select a client",
+    "selectTransporteur": "Select a transporter",
+    "atLeastOneProduct": "Add at least one product",
+    "eachLineNeedsProduct": "Each line must have a product selected",
+    "quantityMin1": "Quantity must be at least 1"
+  },
   "nav": {
     "groups": {
       "general": "General",
@@ -60,6 +76,13 @@
     "deletePrefix": "Delete ",
     "deleteSuffix": "?",
     "actionFailed": "Action failed",
+    "save": "Save",
+    "saving": "Saving…",
+    "close": "Close",
+    "view": "View",
+    "actions": "Actions",
+    "restock": "Restock",
+    "noResults": "No results found",
     "orderStatus": {
       "pending": "Pending",
       "in_progress": "In progress",
@@ -78,7 +101,10 @@
     "signingIn": "Signing in…",
     "failed": "Login failed",
     "noAccess1": "Don't have access? Contact your administrator",
-    "noAccess2": "to get an account."
+    "noAccess2": "to get an account.",
+    "emailRequired": "Email is required",
+    "emailInvalid": "Enter a valid email address",
+    "passwordRequired": "Password is required"
   },
   "profile": {
     "title": "Profile",
@@ -646,5 +672,26 @@
     "cardOrders30": "Orders — Last 30 Days",
     "cardActivityByUser": "Activity by User — This Month",
     "noActivityMonth": "No activity recorded this month"
+  },
+  "pagination": {
+    "eachPage": "each page:",
+    "foundResults": "found {{count}} results"
+  },
+  "subBanner": {
+    "trial": "Trial — {{days}} days left.",
+    "expiring": "Subscription expires in {{days}} days — contact your administrator to renew.",
+    "grace": "Subscription expired — the platform is read-only until renewal.",
+    "expired": "Subscription inactive — contact your administrator to renew.",
+    "cancelled": "Subscription cancelled — contact your administrator."
+  },
+  "notifBell": {
+    "title": "Notifications",
+    "newCount": "· {{count}} new",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications yet",
+    "timeJustNow": "just now",
+    "timeMinutes": "{{count}}m ago",
+    "timeHours": "{{count}}h ago",
+    "timeDays": "{{count}}d ago"
   }
 }

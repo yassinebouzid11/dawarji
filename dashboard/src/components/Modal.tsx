@@ -1,4 +1,5 @@
 import React, { FormEvent, useEffect } from 'react';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 interface ModalProps {
   open: boolean;
@@ -11,7 +12,8 @@ interface ModalProps {
   submitLabel?: string;
 }
 
-const Modal = ({ open, title, onClose, onSubmit, children, loading, hideFooter, submitLabel = 'Save' }: ModalProps) => {
+const Modal = ({ open, title, onClose, onSubmit, children, loading, hideFooter, submitLabel }: ModalProps) => {
+  const { t } = useTranslation();
   // Close on Escape key
   useEffect(() => {
     if (!open) return;
@@ -66,7 +68,7 @@ const Modal = ({ open, title, onClose, onSubmit, children, loading, hideFooter, 
               <button onClick={onClose}
                       className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium
                                  text-slate-600 hover:bg-slate-50 transition-colors">
-                Close
+                {t('common.close')}
               </button>
             </div>
           </>
@@ -86,14 +88,14 @@ const Modal = ({ open, title, onClose, onSubmit, children, loading, hideFooter, 
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="white" strokeWidth="3"/>
                         <path className="opacity-75" fill="white" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
                       </svg>
-                      Saving…
+                      {t('common.saving')}
                     </span>
-                  : submitLabel}
+                  : (submitLabel ?? t('common.save'))}
               </button>
               <button type="button" onClick={onClose}
                       className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-medium
                                  text-slate-600 hover:bg-slate-50 transition-colors">
-                Cancel
+                {t('common.cancel')}
               </button>
             </div>
           </form>

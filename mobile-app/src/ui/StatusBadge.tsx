@@ -1,10 +1,16 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { statusColor } from '../theme';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 export const StatusBadge = ({ status }: { status: string }) => {
+  const { t } = useTranslation();
   const c = statusColor[status] ?? { bg: '#f1f5f9', text: '#475569', border: '#e2e8f0' };
-  const label = status.replace('_', ' ').toUpperCase();
+  const translated = t(`common.orderStatus.${status}`);
+  // Fall back to a prettified raw status if the key is missing.
+  const label = (translated === `common.orderStatus.${status}`
+    ? status.replace('_', ' ')
+    : translated).toUpperCase();
   return (
     <View style={[styles.badge, { backgroundColor: c.bg, borderColor: c.border }]}>
       <Text style={[styles.text, { color: c.text }]}>{label}</Text>

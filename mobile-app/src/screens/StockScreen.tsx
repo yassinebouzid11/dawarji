@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../api';
 import { Produit } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -18,13 +19,15 @@ import { NotificationBell } from '../ui/NotificationBell';
 const STOCK_CRITICAL = 5;
 const STOCK_LOW      = 40;
 
+// Tone key maps to stock.toneCritical / toneLow / toneOk in the locale files.
 const stockTone = (qty: number) =>
-  qty <= STOCK_CRITICAL ? { bg: '#fee2e2', text: '#b91c1c', label: 'Critical' } :
-  qty <= STOCK_LOW      ? { bg: '#fef3c7', text: '#b45309', label: 'Low'      } :
-                          { bg: '#d1fae5', text: '#047857', label: 'OK'       };
+  qty <= STOCK_CRITICAL ? { bg: '#fee2e2', text: '#b91c1c', toneKey: 'toneCritical' } :
+  qty <= STOCK_LOW      ? { bg: '#fef3c7', text: '#b45309', toneKey: 'toneLow'      } :
+                          { bg: '#d1fae5', text: '#047857', toneKey: 'toneOk'       };
 
 export const StockScreen = () => {
   const { show } = useToast();
+  const { t } = useTranslation();
   const [items, setItems] = useState<Produit[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -35,7 +38,7 @@ export const StockScreen = () => {
       const data = await api.getProduits(1, 100, q);
       setItems(data.data);
     } catch {
-      show('Failed to load products', 'error');
+      show(t('stock.loadFailed'), 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -63,8 +66,8 @@ export const StockScreen = () => {
   return (
     <View style={styles.flex}>
       <ScreenHeader
-        title="Stock"
-        subtitle={`${items.length} product${items.length !== 1 ? 's' : ''} available`}
+        title={t('stock.title')}
+        subtitle={t('stock.subtitle', { count: items.length })}
         right={<NotificationBell />}
       />
 
@@ -73,7 +76,7 @@ export const StockScreen = () => {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Search products"
+          placeholder={t('stock.search')}
           placeholderTextColor={colors.slate400}
           returnKeyType="search"
           style={styles.searchInput}
@@ -93,7 +96,7 @@ export const StockScreen = () => {
               <View style={styles.itemTop}>
                 <Text style={styles.name}>{item.productName}</Text>
                 <View style={[styles.qtyBadge, { backgroundColor: tone.bg }]}>
-                  <Text style={[styles.qtyText, { color: tone.text }]}>{available} avail.</Text>
+                  <Text style={[styles.qtyText, { color: tone.text }]}>{t('stock.availShort', { count: available })}</Text>
                 </View>
               </View>
               {item.description ? (
@@ -102,29 +105,29 @@ export const StockScreen = () => {
 
               <View style={styles.statsRow}>
                 <View style={styles.stat}>
-                  <Text style={styles.statLabel}>On hand</Text>
+                  <Text style={styles.statLabel}>{t('stock.onHand')}</Text>
                   <Text style={styles.statValue}>{item.quantity}</Text>
                 </View>
                 <View style={styles.stat}>
-                  <Text style={styles.statLabel}>In progress</Text>
+                  <Text style={styles.statLabel}>{t('stock.inProgress')}</Text>
                   <Text style={[styles.statValue, item.quantityInProgress > 0 && { color: '#2563eb' }]}>
                     {item.quantityInProgress}
                   </Text>
                 </View>
                 <View style={styles.stat}>
-                  <Text style={styles.statLabel}>Delivered</Text>
+                  <Text style={styles.statLabel}>{t('stock.delivered')}</Text>
                   <Text style={styles.statValue}>{item.quantityDelivered}</Text>
                 </View>
               </View>
 
               <View style={styles.priceRow}>
                 <View style={styles.priceLeft}>
-                  <Text style={styles.priceLabel}>Unit price</Text>
+                  <Text style={styles.priceLabel}>{t('stock.unitPrice')}</Text>
                   <Text style={styles.price}>{Number(item.unitPrice).toFixed(3)} TND</Text>
                 </View>
                 <View style={[styles.toneTag, { borderColor: tone.text }]}>
                   <View style={[styles.toneDot, { backgroundColor: tone.text }]} />
-                  <Text style={[styles.toneTagText, { color: tone.text }]}>{tone.label}</Text>
+                  <Text style={[styles.toneTagText, { color: tone.text }]}>{t(`stock.${tone.toneKey}`)}</Text>
                 </View>
               </View>
             </Card>
@@ -135,7 +138,7 @@ export const StockScreen = () => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
-          <EmptyState icon="cube-outline" title="No products" subtitle="No items match your search" />
+          <EmptyState icon="cube-outline" title={t('stock.emptyTitle')} subtitle={t('stock.emptySubtitle')} />
         }
       />
     </View>

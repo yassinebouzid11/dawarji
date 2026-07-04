@@ -3,25 +3,25 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius, shadow } from '../theme';
 
 export const SubscriptionBlockedScreen = () => {
   const { logout } = useAuth();
   const { subscription, refresh, loading } = useSubscription();
+  const { t } = useTranslation();
 
   const status = subscription?.status ?? 'missing';
   const title  =
-    status === 'expired'   ? 'Subscription expired' :
-    status === 'cancelled' ? 'Subscription cancelled' :
-                             'No active subscription';
-  const body  =
-    'Your company does not currently have an active subscription. ' +
-    'Contact your administrator to renew, then tap "Try again".';
+    status === 'expired'   ? t('subscription.blockedExpired') :
+    status === 'cancelled' ? t('subscription.blockedCancelled') :
+                             t('subscription.blockedNone');
+  const body  = t('subscription.blockedBody');
 
   const onLogout = () =>
-    Alert.alert('Sign out', 'Sign out of the app?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => logout() },
+    Alert.alert(t('subscription.signOut'), t('subscription.signOutConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('subscription.signOut'), style: 'destructive', onPress: () => logout() },
     ]);
 
   return (
@@ -35,11 +35,11 @@ export const SubscriptionBlockedScreen = () => {
 
         <TouchableOpacity onPress={refresh} disabled={loading} style={styles.btn} activeOpacity={0.85}>
           <Ionicons name="refresh" size={16} color="#fff" />
-          <Text style={styles.btnText}>{loading ? 'Checking…' : 'Try again'}</Text>
+          <Text style={styles.btnText}>{loading ? t('subscription.checking') : t('subscription.tryAgain')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={onLogout} style={styles.logout} activeOpacity={0.7}>
-          <Text style={styles.logoutText}>Sign out</Text>
+          <Text style={styles.logoutText}>{t('subscription.signOut')}</Text>
         </TouchableOpacity>
       </View>
     </View>

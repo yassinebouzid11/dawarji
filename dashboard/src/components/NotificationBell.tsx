@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications, type Notification } from '../contexts/NotificationsContext';
+import { useTranslation } from '../i18n/LanguageProvider';
+
+type TFn = (key: string, vars?: Record<string, string | number>) => string;
 
 const typeMeta: Record<string, { dot: string }> = {
   COMMANDE_STATUS  : { dot: 'bg-blue-500'   },
@@ -21,16 +24,17 @@ const routeFor = (n: Notification) =>
   : n.entity === 'Depense'? '/depenses'
   : null;
 
-const timeAgo = (iso: string) => {
+const timeAgo = (iso: string, t: TFn) => {
   const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60)    return 'just now';
-  if (s < 3600)  return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
+  if (s < 60)    return t('notifBell.timeJustNow');
+  if (s < 3600)  return t('notifBell.timeMinutes', { count: Math.floor(s / 60) });
+  if (s < 86400) return t('notifBell.timeHours', { count: Math.floor(s / 3600) });
+  return t('notifBell.timeDays', { count: Math.floor(s / 86400) });
 };
 
 const NotificationBell = () => {
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -76,7 +80,7 @@ const NotificationBell = () => {
         ref={btnRef}
         onClick={() => setOpen(o => !o)}
         className="relative p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
-        aria-label="Notifications"
+        aria-label={t('notifBell.title')}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -99,19 +103,19 @@ const NotificationBell = () => {
         >
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
             <p className="text-sm font-bold text-slate-800">
-              Notifications {unreadCount > 0 && <span className="text-slate-400 font-normal">· {unreadCount} new</span>}
+              {t('notifBell.title')} {unreadCount > 0 && <span className="text-slate-400 font-normal">{t('notifBell.newCount', { count: unreadCount })}</span>}
             </p>
             {unreadCount > 0 && (
               <button onClick={markAllRead}
                       className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
-                Mark all read
+                {t('notifBell.markAllRead')}
               </button>
             )}
           </div>
 
           <div className="max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
-              <p className="px-4 py-10 text-center text-sm text-slate-400">No notifications yet</p>
+              <p className="px-4 py-10 text-center text-sm text-slate-400">{t('notifBell.empty')}</p>
             ) : notifications.map(n => {
               const meta = typeMeta[n.type] ?? { dot: 'bg-slate-400' };
               return (
@@ -122,7 +126,7 @@ const NotificationBell = () => {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-slate-800 truncate">{n.title}</p>
                     {n.body && <p className="text-xs text-slate-500 truncate">{n.body}</p>}
-                    <p className="text-[10px] text-slate-400 mt-0.5">{timeAgo(n.createdAt)}</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">{timeAgo(n.createdAt, t)}</p>
                   </div>
                 </button>
               );

@@ -4,28 +4,44 @@ import {
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius } from '../theme';
 import { TextField } from '../ui/TextField';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { BrandLogo } from '../ui/BrandLogo';
 
+// Good-enough email shape — matches obvious typos without over-engineering RFC 5322.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const LoginScreen = () => {
   const { login } = useAuth();
   const { show } = useToast();
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [emailError, setEmailError]       = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
+  const validate = (): boolean => {
+    const trimmed = email.trim();
+    let emailErr = '';
+    let pwdErr   = '';
+    if (!trimmed)                      emailErr = t('login.emailRequired');
+    else if (!EMAIL_RE.test(trimmed))  emailErr = t('login.emailInvalid');
+    if (!password)                     pwdErr   = t('login.passwordRequired');
+    setEmailError(emailErr);
+    setPasswordError(pwdErr);
+    return !emailErr && !pwdErr;
+  };
 
   const onSubmit = async () => {
-    if (!email.trim() || !password) {
-      show('Please enter email and password', 'warning');
-      return;
-    }
+    if (!validate()) return;
     try {
       setSubmitting(true);
       await login(email.trim(), password);
     } catch (e: any) {
-      show(e?.response?.data?.message || 'Invalid email or password', 'error');
+      show(e?.response?.data?.message || t('login.invalidCredentials'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -44,34 +60,36 @@ export const LoginScreen = () => {
         <View style={styles.brandWrap}>
           <BrandLogo size={64} withShadow />
           <Text style={styles.brand}>Dawarji</Text>
-          <Text style={styles.tagline}>Transporteur</Text>
+          <Text style={styles.tagline}>{t('login.tagline')}</Text>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Welcome back</Text>
-          <Text style={styles.cardSubtitle}>Sign in to manage your deliveries</Text>
+          <Text style={styles.cardTitle}>{t('login.welcome')}</Text>
+          <Text style={styles.cardSubtitle}>{t('login.subtitle')}</Text>
 
           <TextField
-            label="Email"
+            label={t('login.email')}
             value={email}
-            onChangeText={setEmail}
-            placeholder="you@company.com"
+            onChangeText={(v) => { setEmail(v); if (emailError) setEmailError(''); }}
+            error={emailError || undefined}
+            placeholder={t('login.emailPlaceholder')}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
             editable={!submitting}
           />
           <TextField
-            label="Password"
+            label={t('login.password')}
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(v) => { setPassword(v); if (passwordError) setPasswordError(''); }}
+            error={passwordError || undefined}
             placeholder="••••••••"
             secureTextEntry
             editable={!submitting}
           />
 
           <PrimaryButton
-            label="Sign in"
+            label={t('login.signIn')}
             onPress={onSubmit}
             loading={submitting}
             style={{ marginTop: 4 }}

@@ -4,6 +4,22 @@
     "ar": "العربية",
     "en": "English"
   },
+  "validation": {
+    "required": "Ce champ est obligatoire",
+    "emailInvalid": "Entrez une adresse e-mail valide",
+    "passwordMin": "Le mot de passe doit contenir au moins 6 caractères",
+    "passwordsDontMatch": "Les mots de passe ne correspondent pas",
+    "min0": "Doit être supérieur ou égal à 0",
+    "minPositive": "Doit être supérieur à 0",
+    "integer": "Doit être un nombre entier",
+    "latRange": "La latitude doit être comprise entre -90 et 90",
+    "lngRange": "La longitude doit être comprise entre -180 et 180",
+    "selectClient": "Sélectionnez un client",
+    "selectTransporteur": "Sélectionnez un transporteur",
+    "atLeastOneProduct": "Ajoutez au moins un produit",
+    "eachLineNeedsProduct": "Chaque ligne doit avoir un produit sélectionné",
+    "quantityMin1": "La quantité doit être d'au moins 1"
+  },
   "nav": {
     "groups": {
       "general": "Général",
@@ -60,6 +76,13 @@
     "deletePrefix": "Supprimer ",
     "deleteSuffix": " ?",
     "actionFailed": "Échec de l'action",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "close": "Fermer",
+    "view": "Voir",
+    "actions": "Actions",
+    "restock": "Réapprovisionner",
+    "noResults": "Aucun résultat trouvé",
     "orderStatus": {
       "pending": "En attente",
       "in_progress": "En cours",
@@ -78,7 +101,10 @@
     "signingIn": "Connexion…",
     "failed": "Échec de la connexion",
     "noAccess1": "Vous n'avez pas d'accès ? Contactez votre administrateur",
-    "noAccess2": "pour obtenir un compte."
+    "noAccess2": "pour obtenir un compte.",
+    "emailRequired": "L'e-mail est obligatoire",
+    "emailInvalid": "Entrez une adresse e-mail valide",
+    "passwordRequired": "Le mot de passe est obligatoire"
   },
   "profile": {
     "title": "Profil",
@@ -646,5 +672,26 @@
     "cardOrders30": "Commandes — 30 derniers jours",
     "cardActivityByUser": "Activité par utilisateur — Ce mois",
     "noActivityMonth": "Aucune activité enregistrée ce mois"
+  },
+  "pagination": {
+    "eachPage": "par page :",
+    "foundResults": "{{count}} résultats trouvés"
+  },
+  "subBanner": {
+    "trial": "Essai — {{days}} jours restants.",
+    "expiring": "L'abonnement expire dans {{days}} jours — contactez votre administrateur pour renouveler.",
+    "grace": "Abonnement expiré — la plateforme est en lecture seule jusqu'au renouvellement.",
+    "expired": "Abonnement inactif — contactez votre administrateur pour renouveler.",
+    "cancelled": "Abonnement annulé — contactez votre administrateur."
+  },
+  "notifBell": {
+    "title": "Notifications",
+    "newCount": "· {{count}} nouvelles",
+    "markAllRead": "Tout marquer comme lu",
+    "empty": "Aucune notification",
+    "timeJustNow": "à l'instant",
+    "timeMinutes": "il y a {{count}} min",
+    "timeHours": "il y a {{count}} h",
+    "timeDays": "il y a {{count}} j"
   }
 }

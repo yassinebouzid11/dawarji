@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../contexts/AuthContext';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, shadow } from '../theme';
 
 import { LoginScreen } from '../screens/LoginScreen';
@@ -67,6 +68,7 @@ const ProfileStack = () => (
 
 const TabNavigator = () => {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   return (
   <Tabs.Navigator
     screenOptions={({ route }) => ({
@@ -96,11 +98,11 @@ const TabNavigator = () => {
       },
     })}
   >
-    <Tabs.Screen name="Orders"   component={OrdersStack}   options={{ tabBarLabel: 'Orders'   }} />
-    <Tabs.Screen name="Stock"    component={StockScreen}   options={{ tabBarLabel: 'Stock'    }} />
-    <Tabs.Screen name="Sales"    component={SalesStack}    options={{ tabBarLabel: 'Sales'    }} />
-    <Tabs.Screen name="Expenses" component={ExpensesStack} options={{ tabBarLabel: 'Expenses' }} />
-    <Tabs.Screen name="Profile"  component={ProfileStack}  options={{ tabBarLabel: 'Profile'  }} />
+    <Tabs.Screen name="Orders"   component={OrdersStack}   options={{ tabBarLabel: t('tabs.orders')   }} />
+    <Tabs.Screen name="Stock"    component={StockScreen}   options={{ tabBarLabel: t('tabs.stock')    }} />
+    <Tabs.Screen name="Sales"    component={SalesStack}    options={{ tabBarLabel: t('tabs.sales')    }} />
+    <Tabs.Screen name="Expenses" component={ExpensesStack} options={{ tabBarLabel: t('tabs.expenses') }} />
+    <Tabs.Screen name="Profile"  component={ProfileStack}  options={{ tabBarLabel: t('tabs.profile')  }} />
   </Tabs.Navigator>
   );
 };

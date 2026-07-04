@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { Vente } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -14,27 +15,28 @@ import { Card } from '../ui/Card';
 export const VenteDetailScreen = ({ route, navigation }: any) => {
   const { id } = route.params;
   const { show } = useToast();
+  const { t } = useTranslation();
   const [vente, setVente]       = useState<Vente | null>(null);
   const [loading, setLoading]   = useState(true);
   const [deleting, setDeleting] = useState(false);
 
   const handleDelete = () => {
     Alert.alert(
-      'Delete sale',
-      'Are you sure you want to delete this sale? This action cannot be undone.',
+      t('saleDetail.deleteTitle'),
+      t('saleDetail.deleteConfirm'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
               setDeleting(true);
               await api.deleteVente(id);
-              show('Sale deleted', 'success');
+              show(t('saleDetail.deleted'), 'success');
               navigation.goBack();
             } catch (e: any) {
-              show(e?.response?.data?.message || 'Failed to delete sale', 'error');
+              show(e?.response?.data?.message || t('saleDetail.deleteFailed'), 'error');
               setDeleting(false);
             }
           },
@@ -49,7 +51,7 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
         const data = await api.getVenteById(id);
         setVente(data);
       } catch {
-        show('Failed to load sale', 'error');
+        show(t('saleDetail.loadFailed'), 'error');
       } finally {
         setLoading(false);
       }
@@ -67,8 +69,8 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
   if (!vente) {
     return (
       <View style={styles.flex}>
-        <ScreenHeader title="Sale" onBack={() => navigation.goBack()} />
-        <Text style={styles.errorText}>Sale not found</Text>
+        <ScreenHeader title={t('saleDetail.notFoundHeader')} onBack={() => navigation.goBack()} />
+        <Text style={styles.errorText}>{t('saleDetail.notFound')}</Text>
       </View>
     );
   }
@@ -88,7 +90,7 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Sale details" onBack={() => navigation.goBack()} />
+      <ScreenHeader title={t('saleDetail.header')} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Hero — icon + readable date */}
@@ -96,12 +98,12 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
           <View style={styles.heroIcon}>
             <Ionicons name="cart" size={20} color="#fff" />
           </View>
-          <Text style={styles.heroTitle}>Direct sale</Text>
+          <Text style={styles.heroTitle}>{t('saleDetail.directSale')}</Text>
           <Text style={styles.heroDate}>{formatDate(vente.date)}</Text>
         </Card>
 
         {/* Client */}
-        <Text style={styles.section}>Client</Text>
+        <Text style={styles.section}>{t('common.client')}</Text>
         <Card padding={14}>
           <Row icon="person-circle-outline" label={vente.clientName} />
           {vente.clientAddress ? (
@@ -112,7 +114,7 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
         {/* Description */}
         {vente.description ? (
           <>
-            <Text style={styles.section}>Note</Text>
+            <Text style={styles.section}>{t('saleDetail.note')}</Text>
             <Card padding={14}>
               <Text style={styles.description}>{vente.description}</Text>
             </Card>
@@ -122,7 +124,7 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
         {/* Products */}
         {vente.venteProduits && vente.venteProduits.length > 0 ? (
           <>
-            <Text style={styles.section}>Items ({vente.venteProduits.length})</Text>
+            <Text style={styles.section}>{t('saleDetail.items', { count: vente.venteProduits.length })}</Text>
             <Card padding={0}>
               {vente.venteProduits.map((vp, i) => {
                 const unit = Number(vp.unitPrice);
@@ -135,10 +137,10 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
                     <View style={styles.itemDot} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.itemName}>
-                        {vp.produit?.productName || `Product #${vp.produitId}`}
+                        {vp.produit?.productName || t('common.productNum', { id: vp.produitId })}
                       </Text>
                       <Text style={styles.itemUnit}>
-                        {unit.toFixed(3)} TND/unit · ×{vp.quantity}
+                        {t('common.perUnit', { price: unit.toFixed(3), qty: vp.quantity })}
                       </Text>
                     </View>
                     <Text style={styles.itemTotal}>{lineTotal.toFixed(3)} TND</Text>
@@ -151,7 +153,7 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
 
         {/* Total */}
         <Card style={styles.totalCard} padding={16}>
-          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>{t('common.total')}</Text>
           <Text style={styles.totalValue}>{total} TND</Text>
         </Card>
 
@@ -167,7 +169,7 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
           ) : (
             <>
               <Ionicons name="trash-outline" size={16} color={colors.danger} />
-              <Text style={styles.deleteText}>Delete sale</Text>
+              <Text style={styles.deleteText}>{t('saleDetail.deleteSale')}</Text>
             </>
           )}
         </TouchableOpacity>

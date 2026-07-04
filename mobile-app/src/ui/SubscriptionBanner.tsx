@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 
 const WARN_DAYS = 7;
 
@@ -13,16 +14,17 @@ const WARN_DAYS = 7;
  */
 export const SubscriptionBanner = () => {
   const { subscription } = useSubscription();
+  const { t } = useTranslation();
   if (!subscription) return null;
   const { status, daysLeft } = subscription;
 
   let label: string | null = null;
   if (status === 'trial') {
-    label = `Trial — ${Math.max(0, daysLeft)}d left`;
+    label = t('subscription.bannerTrial', { days: Math.max(0, daysLeft) });
   } else if (status === 'active' && daysLeft <= WARN_DAYS) {
-    label = `Subscription expires in ${Math.max(0, daysLeft)}d`;
+    label = t('subscription.bannerExpiring', { days: Math.max(0, daysLeft) });
   } else if (status === 'grace') {
-    label = 'Subscription expired — read-only';
+    label = t('subscription.bannerGrace');
   }
   if (!label) return null;
 

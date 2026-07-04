@@ -4,9 +4,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRealtime, AppNotification } from '../contexts/RealtimeContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { EmptyState } from '../ui/EmptyState';
+
+type TFn = (key: string, vars?: Record<string, string | number>) => string;
 
 const iconFor = (type: string): any =>
   type === 'COMMANDE_ASSIGNED' ? 'cube'
@@ -26,16 +29,17 @@ const tabFor = (entity: string | null): string | null =>
   : entity === 'Depense'? 'Expenses'
   : null;
 
-const timeAgo = (iso: string) => {
+const timeAgo = (iso: string, t: TFn) => {
   const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60)    return 'just now';
-  if (s < 3600)  return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
+  if (s < 60)    return t('notifications.timeJustNow');
+  if (s < 3600)  return t('notifications.timeMinutes', { count: Math.floor(s / 60) });
+  if (s < 86400) return t('notifications.timeHours', { count: Math.floor(s / 3600) });
+  return t('notifications.timeDays', { count: Math.floor(s / 86400) });
 };
 
 export const NotificationsScreen = ({ navigation }: any) => {
   const { notifications, unreadCount, reloadNotifications, markRead, markAllRead } = useRealtime();
+  const { t } = useTranslation();
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = useCallback(() => {
@@ -54,13 +58,13 @@ export const NotificationsScreen = ({ navigation }: any) => {
   return (
     <View style={styles.flex}>
       <ScreenHeader
-        title="Notifications"
-        subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+        title={t('notifications.title')}
+        subtitle={unreadCount > 0 ? t('notifications.unread', { count: unreadCount }) : t('notifications.allCaughtUp')}
         onBack={() => navigation.goBack()}
         right={
           unreadCount > 0 ? (
             <TouchableOpacity onPress={markAllRead} hitSlop={8} style={styles.markAll}>
-              <Text style={styles.markAllText}>Mark all</Text>
+              <Text style={styles.markAllText}>{t('notifications.markAll')}</Text>
             </TouchableOpacity>
           ) : undefined
         }
@@ -74,7 +78,7 @@ export const NotificationsScreen = ({ navigation }: any) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
-          <EmptyState icon="notifications-outline" title="No notifications" subtitle="You're all caught up" />
+          <EmptyState icon="notifications-outline" title={t('notifications.emptyTitle')} subtitle={t('notifications.emptySubtitle')} />
         }
         renderItem={({ item }) => (
           <TouchableOpacity
@@ -88,7 +92,7 @@ export const NotificationsScreen = ({ navigation }: any) => {
             <View style={{ flex: 1 }}>
               <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
               {item.body ? <Text style={styles.body} numberOfLines={2}>{item.body}</Text> : null}
-              <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
+              <Text style={styles.time}>{timeAgo(item.createdAt, t)}</Text>
             </View>
             {!item.read && <View style={styles.dot} />}
           </TouchableOpacity>

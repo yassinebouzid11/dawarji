@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../api';
 import { Depense } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -16,6 +17,7 @@ import { NotificationBell } from '../ui/NotificationBell';
 
 export const DepensesScreen = ({ navigation }: any) => {
   const { show } = useToast();
+  const { t } = useTranslation();
   const [items, setItems] = useState<Depense[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -25,7 +27,7 @@ export const DepensesScreen = ({ navigation }: any) => {
       const data = await api.getDepenses(1, 50);
       setItems(data.data);
     } catch {
-      show('Failed to load expenses', 'error');
+      show(t('expenses.loadFailed'), 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -48,7 +50,7 @@ export const DepensesScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Expenses" subtitle={`${items.length} record${items.length !== 1 ? 's' : ''}`} right={<NotificationBell />} />
+      <ScreenHeader title={t('expenses.title')} subtitle={t('expenses.subtitle', { count: items.length })} right={<NotificationBell />} />
 
       <View style={styles.summaryWrap}>
         <View style={styles.summaryCard}>
@@ -56,7 +58,7 @@ export const DepensesScreen = ({ navigation }: any) => {
             <Ionicons name="trending-down" size={18} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.summaryLabel}>Total expenses</Text>
+            <Text style={styles.summaryLabel}>{t('expenses.totalExpenses')}</Text>
             <Text style={styles.summaryValue}>{total.toFixed(3)} TND</Text>
           </View>
         </View>
@@ -69,7 +71,7 @@ export const DepensesScreen = ({ navigation }: any) => {
           <Card style={styles.card} padding={14}>
             <View style={styles.cardTop}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.desc}>{item.description || 'No description'}</Text>
+                <Text style={styles.desc}>{item.description || t('expenses.noDescription')}</Text>
                 {item.localisation ? (
                   <View style={styles.metaRow}>
                     <Ionicons name="location-outline" size={11} color={colors.slate400} />
@@ -90,7 +92,7 @@ export const DepensesScreen = ({ navigation }: any) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
-          <EmptyState icon="receipt-outline" title="No expenses yet" subtitle="Tap the + button to add your first one" />
+          <EmptyState icon="receipt-outline" title={t('expenses.emptyTitle')} subtitle={t('expenses.emptySubtitle')} />
         }
       />
 

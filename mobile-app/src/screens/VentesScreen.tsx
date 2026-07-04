@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../api';
 import { Vente } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -16,6 +17,7 @@ import { NotificationBell } from '../ui/NotificationBell';
 
 export const VentesScreen = ({ navigation }: any) => {
   const { show } = useToast();
+  const { t } = useTranslation();
   const [items, setItems] = useState<Vente[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -25,7 +27,7 @@ export const VentesScreen = ({ navigation }: any) => {
       const data = await api.getVentes(1, 50);
       setItems(data.data);
     } catch {
-      show('Failed to load sales', 'error');
+      show(t('sales.loadFailed'), 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -48,7 +50,7 @@ export const VentesScreen = ({ navigation }: any) => {
 
   return (
     <View style={styles.flex}>
-      <ScreenHeader title="Direct Sales" subtitle={`${items.length} sale${items.length !== 1 ? 's' : ''}`} right={<NotificationBell />} />
+      <ScreenHeader title={t('sales.title')} subtitle={t('sales.subtitle', { count: items.length })} right={<NotificationBell />} />
 
       <View style={styles.summaryWrap}>
         <View style={styles.summaryCard}>
@@ -56,7 +58,7 @@ export const VentesScreen = ({ navigation }: any) => {
             <Ionicons name="trending-up" size={18} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.summaryLabel}>Total revenue</Text>
+            <Text style={styles.summaryLabel}>{t('sales.totalRevenue')}</Text>
             <Text style={styles.summaryValue}>{total.toFixed(3)} TND</Text>
           </View>
         </View>
@@ -109,7 +111,7 @@ export const VentesScreen = ({ navigation }: any) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
-          <EmptyState icon="cart-outline" title="No sales yet" subtitle="Tap the + button to record one" />
+          <EmptyState icon="cart-outline" title={t('sales.emptyTitle')} subtitle={t('sales.emptySubtitle')} />
         }
       />
 
