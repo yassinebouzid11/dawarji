@@ -7,6 +7,8 @@ import Modal from '../components/Modal';
 import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
+import { errorFieldCls } from '../utils/validation';
+import FieldError from '../components/FieldError';
 import { useTranslation } from '../i18n/LanguageProvider';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -268,6 +270,7 @@ const VentesPage = () => {
 
   const emptyForm = { clientName: '', clientAddress: '', description: '' };
   const [formData, setFormData]       = useState(emptyForm);
+  const [errors, setErrors]           = useState<Record<string, string>>({});
   const originalFormData              = useRef(emptyForm);
   const [produitLines, setProduitLines] = useState<ProduitLine[]>([]);
   const originalProduitLines          = useRef<ProduitLine[]>([]);
@@ -316,11 +319,13 @@ const VentesPage = () => {
     setProduitLines([]);
     originalProduitLines.current = [];
     setSelectedClientId(null);
+    setErrors({});
     setModalOpen(true);
   };
 
   const openEdit = (vente: any) => {
     setEditing(vente);
+    setErrors({});
     const data = {
       clientName   : vente.clientName ?? '',
       clientAddress: vente.clientAddress ?? '',
@@ -338,10 +343,24 @@ const VentesPage = () => {
     setModalOpen(true);
   };
 
+  // Mirrors venteSchema: clientName required, produits >=1 with each line
+  // having a produit picked and quantity >= 1.
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (!formData.clientName.trim()) e.clientName = t('ventes.clientNameRequired');
+    if (!produitLines.length) {
+      e.produits = t('ventes.addOneProduct');
+    } else if (produitLines.some(p => !p.produitId)) {
+      e.produits = t('ventes.allLinesProduct');
+    } else if (produitLines.some(p => !p.quantity || p.quantity < 1)) {
+      e.produits = t('validation.quantityMin1');
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
   const handleSubmit = async () => {
-    if (!formData.clientName.trim()) return showToast(t('ventes.clientNameRequired'), 'error');
-    if (!produitLines.length) return showToast(t('ventes.addOneProduct'), 'error');
-    if (produitLines.some(p => !p.produitId)) return showToast(t('ventes.allLinesProduct'), 'error');
+    if (!validate()) return;
 
     setFormLoading(true);
     try {
@@ -594,7 +613,7 @@ const VentesPage = () => {
         <div>
           <label className={labelCls}>{t('ventes.clientNameLabel')}</label>
           {editingVente ? (
-            <input type="text" className={inputCls} placeholder={t('ventes.clientNamePlaceholder')} required {...field('clientName')} />
+            <input type="text" className={`${inputCls} ${errors.clientName ? errorFieldCls : ''}`} placeholder={t('ventes.clientNamePlaceholder')} {...field('clientName')} />
           ) : (
             <ClientPicker
               name={formData.clientName}
@@ -604,6 +623,7 @@ const VentesPage = () => {
                 // treated as a fresh search / new-client name on submit.
                 if (selectedClientId != null) setSelectedClientId(null);
                 setFormData({ ...formData, clientName: v });
+                if (errors.clientName) setErrors({ ...errors, clientName: '' });
               }}
               onPick={(c) => {
                 setSelectedClientId(c.id);
@@ -612,9 +632,11 @@ const VentesPage = () => {
                   clientName   : c.name,
                   clientAddress: c.address ?? '',
                 });
+                if (errors.clientName) setErrors({ ...errors, clientName: '' });
               }}
             />
           )}
+          <FieldError text={errors.clientName} />
         </div>
         <div>
           <label className={labelCls}>{t('ventes.clientAddressLabel')}</label>
@@ -641,7 +663,7 @@ const VentesPage = () => {
               />
             ))}
           </div>
-          <button type="button" onClick={addProduitLine}
+          <button type="button" onClick={() => { addProduitLine(); if (errors.produits) setErrors({ ...errors, produits: '' }); }}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-dashed
                              border-indigo-300 text-indigo-600 text-xs font-medium w-full justify-center
                              hover:bg-indigo-50 transition-colors">
@@ -651,6 +673,7 @@ const VentesPage = () => {
             </svg>
             {t('ventes.addProduct')}
           </button>
+          <FieldError text={errors.produits} />
         </div>
 
         <div>

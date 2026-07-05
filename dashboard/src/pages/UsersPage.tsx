@@ -8,6 +8,8 @@ import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
 import { useTranslation } from '../i18n/LanguageProvider';
+import { EMAIL_RE, errorFieldCls } from '../utils/validation';
+import FieldError from '../components/FieldError';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -84,6 +86,7 @@ const UsersPage = () => {
 
   const emptyForm = { name: '', email: '', password: '', role: defaultRole, companyId: '' };
   const [formData, setFormData] = useState(emptyForm);
+  const [errors, setErrors]     = useState<Record<string, string>>({});
   const originalFormData = useRef(emptyForm);
 
   // Fetch companies for SUPER_ADMIN dropdown
@@ -119,6 +122,7 @@ const UsersPage = () => {
     const data = { ...emptyForm, role: defaultRole };
     setFormData(data);
     originalFormData.current = data;
+    setErrors({});
     setModalOpen(true);
   };
 
@@ -127,10 +131,33 @@ const UsersPage = () => {
     const data = { name: u.name, email: u.email, password: '', role: u.role, companyId: u.companyId?.toString() || '' };
     setFormData(data);
     originalFormData.current = data;
+    setErrors({});
     setModalOpen(true);
   };
 
+  // Mirrors userSchema: name + email required, email well-formed, password
+  // required (min 6) on create; optional on edit but still enforces min 6 when
+  // the user types something.
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (!formData.name.trim())  e.name  = t('validation.required');
+    if (!formData.email.trim()) e.email = t('validation.required');
+    else if (!EMAIL_RE.test(formData.email.trim())) e.email = t('validation.emailInvalid');
+    if (!editingUser) {
+      if (!formData.password)             e.password = t('validation.required');
+      else if (formData.password.length < 6) e.password = t('validation.passwordMin');
+    } else if (formData.password && formData.password.length < 6) {
+      e.password = t('validation.passwordMin');
+    }
+    if (user?.role === 'SUPER_ADMIN' && !editingUser && !formData.companyId) {
+      e.companyId = t('validation.required');
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
   const handleSubmit = async () => {
+    if (!validate()) return;
     setFormLoading(true);
     try {
       if (editingUser) {
@@ -143,13 +170,26 @@ const UsersPage = () => {
         await updateUser(editingUser.id, changes);
         showToast(t('users.updated'));
       } else {
-        await createUser(formData);
+        // companyId is a string in the form state (select value); the API
+        // expects a number, so coerce on the way out.
+        await createUser({
+          ...formData,
+          companyId: formData.companyId ? parseInt(formData.companyId, 10) : undefined,
+        });
         showToast(t('users.addedMsg'));
       }
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      showToast(err?.response?.data?.message || t('users.saveFailed'), 'error');
+      // Backend flags the offending field (currently just `email` on unique
+      // violations); route those into the inline error so the modal stays open
+      // and the input turns red instead of a transient toast.
+      const field = err?.response?.data?.field;
+      if (field === 'email' && err?.response?.status === 409) {
+        setErrors({ ...errors, email: t('validation.emailAlreadyTaken') });
+      } else {
+        showToast(err?.response?.data?.message || t('users.saveFailed'), 'error');
+      }
     } finally {
       setFormLoading(false);
     }
@@ -171,8 +211,10 @@ const UsersPage = () => {
 
   const field = (key: keyof typeof formData) => ({
     value: formData[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      setFormData({ ...formData, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+      setFormData({ ...formData, [key]: e.target.value });
+      if (errors[key]) setErrors({ ...errors, [key]: '' });
+    },
   });
 
 
@@ -320,16 +362,19 @@ const UsersPage = () => {
       >
         <div>
           <label className={labelCls}>{t('users.nameLabel')}</label>
-          <input type="text" className={inputCls} placeholder={t('users.namePlaceholder')} required {...field('name')} />
+          <input type="text" className={`${inputCls} ${errors.name ? errorFieldCls : ''}`} placeholder={t('users.namePlaceholder')} {...field('name')} />
+          <FieldError text={errors.name} />
         </div>
         <div>
           <label className={labelCls}>{t('users.emailLabel')}</label>
-          <input type="email" className={inputCls} placeholder={t('users.emailPlaceholder')} required {...field('email')} />
+          <input type="email" className={`${inputCls} ${errors.email ? errorFieldCls : ''}`} placeholder={t('users.emailPlaceholder')} {...field('email')} />
+          <FieldError text={errors.email} />
         </div>
         {!editingUser && (
           <div>
             <label className={labelCls}>{t('users.passwordLabel')}</label>
-            <input type="password" className={inputCls} placeholder={t('users.passwordPlaceholder')} required {...field('password')} />
+            <input type="password" className={`${inputCls} ${errors.password ? errorFieldCls : ''}`} placeholder={t('users.passwordPlaceholder')} {...field('password')} />
+            <FieldError text={errors.password} />
           </div>
         )}
         {editingUser && (user?.role === 'SUPER_ADMIN' || user?.role === 'COMPANY_MANAGER' || user?.role === 'REPARTITEUR') && (
@@ -337,11 +382,12 @@ const UsersPage = () => {
             <label className={labelCls}>{t('users.newPasswordLabel')}</label>
             <input
               type="password"
-              className={inputCls}
+              className={`${inputCls} ${errors.password ? errorFieldCls : ''}`}
               placeholder={t('users.newPasswordPlaceholder')}
               minLength={6}
               {...field('password')}
             />
+            <FieldError text={errors.password} />
             <p className="text-[11px] text-slate-400 mt-1.5">{t('users.newPasswordHint')}</p>
           </div>
         )}
@@ -361,12 +407,13 @@ const UsersPage = () => {
         {user?.role === 'SUPER_ADMIN' && (
           <div>
             <label className={labelCls}>{t('users.companyLabel')} {!editingUser && '*'}</label>
-            <select className={selectCls} required={!editingUser} {...field('companyId')}>
+            <select className={`${selectCls} ${errors.companyId ? errorFieldCls : ''}`} {...field('companyId')}>
               <option value="">{t('users.selectCompany')}</option>
               {companies.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
+            <FieldError text={errors.companyId} />
           </div>
         )}
       </Modal>

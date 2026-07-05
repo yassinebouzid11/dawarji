@@ -7,6 +7,8 @@ import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
 import { useTranslation } from '../i18n/LanguageProvider';
+import { errorFieldCls, parseNum } from '../utils/validation';
+import FieldError from '../components/FieldError';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -37,6 +39,7 @@ const DepensesPage = () => {
 
   const emptyForm = { description: '', localisation: '', amount: '' };
   const [formData, setFormData] = useState(emptyForm);
+  const [errors, setErrors]     = useState<Record<string, string>>({});
   const originalFormData = useRef(emptyForm);
 
   const { data, loading, error, refetch } = useFetch(
@@ -62,6 +65,7 @@ const DepensesPage = () => {
     setEditing(null);
     setFormData(emptyForm);
     originalFormData.current = emptyForm;
+    setErrors({});
     setModalOpen(true);
   };
 
@@ -74,10 +78,24 @@ const DepensesPage = () => {
     };
     setFormData(data);
     originalFormData.current = data;
+    setErrors({});
     setModalOpen(true);
   };
 
+  // Mirrors depenseSchema: amount required (>=0). Backend's rule is amount >= 0
+  // but a zero expense is almost never intentional, so we require > 0 here.
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (!formData.description.trim()) e.description = t('validation.required');
+    const amt = parseNum(formData.amount);
+    if (amt == null)   e.amount = t('validation.required');
+    else if (amt <= 0) e.amount = t('validation.minPositive');
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
   const handleSubmit = async () => {
+    if (!validate()) return;
     setFormLoading(true);
     try {
       if (editingDepense) {
@@ -125,8 +143,10 @@ const DepensesPage = () => {
 
   const field = (key: keyof typeof formData) => ({
     value: formData[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setFormData({ ...formData, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setFormData({ ...formData, [key]: e.target.value });
+      if (errors[key]) setErrors({ ...errors, [key]: '' });
+    },
   });
 
   return (
@@ -350,7 +370,8 @@ const DepensesPage = () => {
       >
         <div>
           <label className={labelCls}>{t('expenses.descriptionLabel')}</label>
-          <textarea className={textareaCls} placeholder={t('expenses.descriptionPlaceholder')} rows={3} required {...field('description')} />
+          <textarea className={`${textareaCls} ${errors.description ? errorFieldCls : ''}`} placeholder={t('expenses.descriptionPlaceholder')} rows={3} {...field('description')} />
+          <FieldError text={errors.description} />
         </div>
         <div>
           <label className={labelCls}>{t('expenses.locationLabel')}</label>
@@ -358,7 +379,8 @@ const DepensesPage = () => {
         </div>
         <div>
           <label className={labelCls}>{t('expenses.amountLabel')}</label>
-          <input type="number" className={inputCls} placeholder="0.000" min="0" step="0.001" required {...field('amount')} />
+          <input type="number" className={`${inputCls} ${errors.amount ? errorFieldCls : ''}`} placeholder="0.000" min="0" step="0.001" {...field('amount')} />
+          <FieldError text={errors.amount} />
         </div>
       </Modal>
 

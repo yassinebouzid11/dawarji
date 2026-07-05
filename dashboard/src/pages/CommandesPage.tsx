@@ -10,6 +10,7 @@ import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
 import { useTranslation } from '../i18n/LanguageProvider';
+import FieldError from '../components/FieldError';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -179,6 +180,7 @@ const CommandesPage = () => {
     paymentMode: 'cash' as 'cash' | 'credit',
   };
   const [formData, setFormData] = useState(emptyForm);
+  const [errors, setErrors]     = useState<Record<string, string>>({});
   const originalFormData = useRef(emptyForm);
 
   // Data fetches
@@ -212,6 +214,7 @@ const CommandesPage = () => {
     setEditing(null);
     setFormData(emptyForm);
     originalFormData.current = emptyForm;
+    setErrors({});
     setModalOpen(true);
   };
 
@@ -228,7 +231,26 @@ const CommandesPage = () => {
     };
     setFormData(data);
     originalFormData.current = data;
+    setErrors({});
     setModalOpen(true);
+  };
+
+  // Mirrors commandeSchema: clientId + transporteurId required, produits >=1
+  // and each line needs a produitId. Quantity min is enforced by ProduitLineItem
+  // (input min=1), but we defend it here anyway.
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (!formData.clientId)       e.clientId       = t('validation.selectClient');
+    if (!formData.transporteurId) e.transporteurId = t('validation.selectTransporteur');
+    if (formData.produits.length === 0) {
+      e.produits = t('validation.atLeastOneProduct');
+    } else if (formData.produits.some(p => !p.produitId)) {
+      e.produits = t('validation.eachLineNeedsProduct');
+    } else if (formData.produits.some(p => !p.quantity || p.quantity < 1)) {
+      e.produits = t('validation.quantityMin1');
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
   const totalPrice = formData.produits.reduce((sum, item) => {
@@ -249,15 +271,7 @@ const CommandesPage = () => {
     setFormData({ ...formData, produits: [...formData.produits, { produitId: 0, quantity: 1 }] });
 
   const handleSubmit = async () => {
-    if (!formData.clientId || !formData.transporteurId) {
-      showToast(t('commandes.selectClientTransporteur'), 'error'); return;
-    }
-    if (formData.produits.length === 0) {
-      showToast(t('commandes.addOneProduct'), 'error'); return;
-    }
-    if (formData.produits.some(p => !p.produitId)) {
-      showToast(t('commandes.allLinesProduct'), 'error'); return;
-    }
+    if (!validate()) return;
     setFormLoading(true);
     try {
       if (editingCommande) {
@@ -548,10 +562,14 @@ const CommandesPage = () => {
           <label className={labelCls}>{t('commandes.clientLabel')}</label>
           <SearchDropdown
             value={formData.clientId}
-            onChange={val => setFormData({ ...formData, clientId: val })}
+            onChange={val => {
+              setFormData({ ...formData, clientId: val });
+              if (errors.clientId) setErrors({ ...errors, clientId: '' });
+            }}
             options={clients.map((c: any) => ({ id: c.id, label: c.name }))}
             placeholder={t('commandes.searchClient')}
           />
+          <FieldError text={errors.clientId} />
         </div>
 
         {/* Transporteur */}
@@ -559,10 +577,14 @@ const CommandesPage = () => {
           <label className={labelCls}>{t('commandes.transporteurLabel')}</label>
           <SearchDropdown
             value={formData.transporteurId}
-            onChange={val => setFormData({ ...formData, transporteurId: val })}
+            onChange={val => {
+              setFormData({ ...formData, transporteurId: val });
+              if (errors.transporteurId) setErrors({ ...errors, transporteurId: '' });
+            }}
             options={transporteurs.map((u: any) => ({ id: u.id, label: u.name }))}
             placeholder={t('commandes.searchTransporteur')}
           />
+          <FieldError text={errors.transporteurId} />
         </div>
 
         {/* Status + Date */}
@@ -627,7 +649,7 @@ const CommandesPage = () => {
               />
             ))}
           </div>
-          <button type="button" onClick={addProduitLine}
+          <button type="button" onClick={() => { addProduitLine(); if (errors.produits) setErrors({ ...errors, produits: '' }); }}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-dashed
                              border-indigo-300 text-indigo-600 text-xs font-medium w-full justify-center
                              hover:bg-indigo-50 transition-colors">
@@ -637,6 +659,7 @@ const CommandesPage = () => {
             </svg>
             {t('commandes.addProduct')}
           </button>
+          <FieldError text={errors.produits} />
         </div>
 
         {/* Description */}

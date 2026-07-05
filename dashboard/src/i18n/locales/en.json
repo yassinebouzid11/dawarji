@@ -7,6 +7,7 @@
   "validation": {
     "required": "This field is required",
     "emailInvalid": "Enter a valid email address",
+    "emailAlreadyTaken": "This email is already registered on the platform. Please use a different address.",
     "passwordMin": "Password must be at least 6 characters",
     "passwordsDontMatch": "Passwords do not match",
     "min0": "Must be 0 or greater",

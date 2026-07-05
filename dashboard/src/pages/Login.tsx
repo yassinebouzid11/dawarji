@@ -4,22 +4,41 @@ import { login as loginApi } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/LanguageProvider';
 
+// Matches the shape RFC 5322 covers in practice — good enough to save the
+// server a round-trip on obvious typos, without over-engineering.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const LoginPage = () => {
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd]   = useState(false);
   const [error, setError]       = useState('');
   const [loading, setLoading]   = useState(false);
+  const [emailError, setEmailError]       = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const navigate = useNavigate();
   const { login } = useAuth();
   const { t } = useTranslation();
 
+  const validate = (): boolean => {
+    const trimmed = email.trim();
+    let emailErr = '';
+    let pwdErr   = '';
+    if (!trimmed)               emailErr = t('login.emailRequired');
+    else if (!EMAIL_RE.test(trimmed)) emailErr = t('login.emailInvalid');
+    if (!password)              pwdErr   = t('login.passwordRequired');
+    setEmailError(emailErr);
+    setPasswordError(pwdErr);
+    return !emailErr && !pwdErr;
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!validate()) return;
     setLoading(true);
     try {
-      const { data } = await loginApi({ email, password });
+      const { data } = await loginApi({ email: email.trim(), password });
       login(data.user, data.token);
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
@@ -153,12 +172,19 @@ const LoginPage = () => {
                 <input
                   type="email"
                   className="input-field"
+                  style={emailError ? { borderColor: '#f87171', background: '#fff5f5' } : undefined}
                   placeholder="you@example.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError('');
+                  }}
                   autoComplete="email"
+                  aria-invalid={!!emailError}
                 />
+                {emailError && (
+                  <p className="mt-1.5 text-xs text-red-600" role="alert">{emailError}</p>
+                )}
               </div>
 
               {/* Password */}
@@ -168,11 +194,15 @@ const LoginPage = () => {
                   <input
                     type={showPwd ? 'text' : 'password'}
                     className="input-field pr-11"
+                    style={passwordError ? { borderColor: '#f87171', background: '#fff5f5' } : undefined}
                     placeholder={t('login.passwordPlaceholder')}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (passwordError) setPasswordError('');
+                    }}
                     autoComplete="current-password"
+                    aria-invalid={!!passwordError}
                   />
                   <button
                     type="button"
@@ -194,6 +224,9 @@ const LoginPage = () => {
                     )}
                   </button>
                 </div>
+                {passwordError && (
+                  <p className="mt-1.5 text-xs text-red-600" role="alert">{passwordError}</p>
+                )}
               </div>
 
               {/* Submit */}

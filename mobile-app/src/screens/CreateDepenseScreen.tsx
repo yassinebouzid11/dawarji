@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { api } from '../api';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { TextField } from '../ui/TextField';
@@ -16,12 +17,15 @@ type LocStatus = 'idle' | 'requesting' | 'fetching' | 'done' | 'denied' | 'error
 
 export const CreateDepenseScreen = ({ navigation }: any) => {
   const { show } = useToast();
+  const { t } = useTranslation();
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [localisation, setLocalisation] = useState('');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locStatus, setLocStatus] = useState<LocStatus>('idle');
   const [submitting, setSubmitting] = useState(false);
+  const [amountError, setAmountError]           = useState('');
+  const [descriptionError, setDescriptionError] = useState('');
 
   // Auto-detect location on mount.
   useEffect(() => {
@@ -101,15 +105,17 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
   };
 
   const submit = async () => {
+    // Mirrors depenseSchema: amount required + > 0, description required
+    // (backend allows empty description, but we require it here for auditability).
     const value = parseFloat(amount.replace(',', '.'));
-    if (isNaN(value) || value <= 0) {
-      show('Please enter a valid amount', 'warning');
-      return;
-    }
-    if (!description.trim()) {
-      show('Description is required', 'warning');
-      return;
-    }
+    let amtErr  = '';
+    let descErr = '';
+    if (!amount.trim())          amtErr  = t('validation.required');
+    else if (isNaN(value) || value <= 0) amtErr = t('validation.minPositive');
+    if (!description.trim())     descErr = t('validation.required');
+    setAmountError(amtErr);
+    setDescriptionError(descErr);
+    if (amtErr || descErr) return;
     try {
       setSubmitting(true);
       await api.createDepense({
@@ -119,10 +125,10 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
         latitude     : coords?.lat ?? null,
         longitude    : coords?.lng ?? null,
       });
-      show('Expense added', 'success');
+      show(t('createExpense.added'), 'success');
       navigation.goBack();
     } catch {
-      show('Failed to add expense', 'error');
+      show(t('createExpense.addFailed'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -133,22 +139,24 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScreenHeader title="New expense" onBack={() => navigation.goBack()} />
+      <ScreenHeader title={t('createExpense.title')} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <TextField
-          label="Amount (TND) *"
+          label={t('createExpense.amountLabel')}
           value={amount}
-          onChangeText={setAmount}
+          onChangeText={(v) => { setAmount(v); if (amountError) setAmountError(''); }}
+          error={amountError || undefined}
           placeholder="0.000"
           keyboardType="decimal-pad"
           editable={!submitting}
         />
         <TextField
-          label="Description *"
+          label={t('createExpense.descriptionLabel')}
           value={description}
-          onChangeText={setDescription}
-          placeholder="Fuel, tolls, vehicle repair..."
+          onChangeText={(v) => { setDescription(v); if (descriptionError) setDescriptionError(''); }}
+          error={descriptionError || undefined}
+          placeholder={t('createExpense.descriptionPlaceholder')}
           editable={!submitting}
         />
 
@@ -159,15 +167,15 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
         />
 
         <TextField
-          label="Location"
+          label={t('createExpense.locationLabel')}
           value={localisation}
           onChangeText={setLocalisation}
-          placeholder="Detected or manually entered"
+          placeholder={t('createExpense.locationPlaceholder')}
           editable={!submitting}
         />
 
         <PrimaryButton
-          label="Save expense"
+          label={t('createExpense.save')}
           onPress={submit}
           loading={submitting}
           style={{ marginTop: 8 }}
@@ -185,15 +193,16 @@ const LocationStatus = ({
   coords: { lat: number; lng: number } | null;
   onRetry: () => void;
 }) => {
+  const { t } = useTranslation();
   if (status === 'idle') return null;
 
   const config: Record<LocStatus, { icon: any; bg: string; fg: string; label: string; showRetry?: boolean }> = {
     idle      : { icon: 'location-outline', bg: colors.slate100,   fg: colors.slate500, label: '' },
-    requesting: { icon: 'navigate-outline', bg: colors.primarySoft, fg: colors.primary,  label: 'Requesting location permission…' },
-    fetching  : { icon: 'navigate-outline', bg: colors.primarySoft, fg: colors.primary,  label: 'Detecting your location…' },
-    done      : { icon: 'checkmark-circle', bg: '#d1fae5',          fg: '#047857',       label: 'Location captured' },
-    denied    : { icon: 'alert-circle',     bg: '#fef3c7',          fg: '#b45309',       label: 'Permission denied — fill manually', showRetry: true },
-    error     : { icon: 'alert-circle',     bg: '#fee2e2',          fg: '#b91c1c',       label: 'Couldn\'t get location',           showRetry: true },
+    requesting: { icon: 'navigate-outline', bg: colors.primarySoft, fg: colors.primary,  label: t('createExpense.locRequesting') },
+    fetching  : { icon: 'navigate-outline', bg: colors.primarySoft, fg: colors.primary,  label: t('createExpense.locFetching') },
+    done      : { icon: 'checkmark-circle', bg: '#d1fae5',          fg: '#047857',       label: t('createExpense.locCaptured') },
+    denied    : { icon: 'alert-circle',     bg: '#fef3c7',          fg: '#b45309',       label: t('createExpense.locDenied'), showRetry: true },
+    error     : { icon: 'alert-circle',     bg: '#fee2e2',          fg: '#b91c1c',       label: t('createExpense.locError'),  showRetry: true },
   };
 
   const c = config[status];
@@ -213,7 +222,7 @@ const LocationStatus = ({
       </View>
       {c.showRetry ? (
         <TouchableOpacity onPress={onRetry} style={styles.retryBtn}>
-          <Text style={[styles.retryText, { color: c.fg }]}>Retry</Text>
+          <Text style={[styles.retryText, { color: c.fg }]}>{t('common.retry')}</Text>
         </TouchableOpacity>
       ) : null}
     </View>

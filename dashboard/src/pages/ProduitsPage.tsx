@@ -7,6 +7,8 @@ import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
 import { useTranslation } from '../i18n/LanguageProvider';
+import { errorFieldCls, parseNum } from '../utils/validation';
+import FieldError from '../components/FieldError';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -50,6 +52,8 @@ const ProduitsPage = () => {
 
   const emptyForm = { productName: '', quantity: '', unitPrice: '', description: '' };
   const [formData, setFormData] = useState(emptyForm);
+  const [errors, setErrors]     = useState<Record<string, string>>({});
+  const [restockError, setRestockError] = useState('');
   const originalFormData = useRef(emptyForm);
 
   const { data, loading, error, refetch } = useFetch(
@@ -69,6 +73,7 @@ const ProduitsPage = () => {
     setEditing(null);
     setFormData(emptyForm);
     originalFormData.current = emptyForm;
+    setErrors({});
     setModalOpen(true);
   };
 
@@ -82,21 +87,42 @@ const ProduitsPage = () => {
     };
     setFormData(data);
     originalFormData.current = data;
+    setErrors({});
     setModalOpen(true);
   };
 
   const openRestock = (p: any) => {
     setRestockTarget(p);
     setRestockDelta('');
+    setRestockError('');
+  };
+
+  // Mirrors produitSchema: productName required, unitPrice >= 0 (required on
+  // create only — the edit form allows unitPrice edits too), initial quantity
+  // integer >= 0 on create.
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (!formData.productName.trim()) e.productName = t('validation.required');
+    const price = parseNum(formData.unitPrice);
+    if (price == null)     e.unitPrice = t('validation.required');
+    else if (price < 0)    e.unitPrice = t('validation.min0');
+    if (!editingProduit) {
+      const q = parseNum(formData.quantity);
+      if (q == null || !Number.isInteger(q)) e.quantity = t('validation.integer');
+      else if (q < 0)                        e.quantity = t('validation.min0');
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
   const handleRestock = async () => {
     if (!restockTarget) return;
     const n = parseInt(restockDelta, 10);
     if (!Number.isInteger(n) || n <= 0) {
-      showToast(t('produits.enterPositive'), 'error');
+      setRestockError(t('validation.minPositive'));
       return;
     }
+    setRestockError('');
     setRestockLoading(true);
     try {
       await restockProduit(restockTarget.id, n);
@@ -111,6 +137,7 @@ const ProduitsPage = () => {
   };
 
   const handleSubmit = async () => {
+    if (!validate()) return;
     setFormLoading(true);
     try {
       if (editingProduit) {
@@ -156,8 +183,10 @@ const ProduitsPage = () => {
 
   const field = (key: keyof typeof formData) => ({
     value: formData[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setFormData({ ...formData, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setFormData({ ...formData, [key]: e.target.value });
+      if (errors[key]) setErrors({ ...errors, [key]: '' });
+    },
   });
 
   return (
@@ -305,24 +334,28 @@ const ProduitsPage = () => {
       >
         <div>
           <label className={labelCls}>{t('produits.nameLabel')}</label>
-          <input type="text" className={inputCls} placeholder={t('produits.namePlaceholder')} required {...field('productName')} />
+          <input type="text" className={`${inputCls} ${errors.productName ? errorFieldCls : ''}`} placeholder={t('produits.namePlaceholder')} {...field('productName')} />
+          <FieldError text={errors.productName} />
         </div>
         {!editingProduit ? (
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>{t('produits.initialQty')}</label>
-              <input type="number" className={inputCls} placeholder="0" min="0" required {...field('quantity')} />
+              <input type="number" className={`${inputCls} ${errors.quantity ? errorFieldCls : ''}`} placeholder="0" min="0" {...field('quantity')} />
+              <FieldError text={errors.quantity} />
             </div>
             <div>
               <label className={labelCls}>{t('produits.unitPriceLabel')}</label>
-              <input type="number" className={inputCls} placeholder="0.000" min="0" step="0.001" required {...field('unitPrice')} />
+              <input type="number" className={`${inputCls} ${errors.unitPrice ? errorFieldCls : ''}`} placeholder="0.000" min="0" step="0.001" {...field('unitPrice')} />
+              <FieldError text={errors.unitPrice} />
             </div>
           </div>
         ) : (
           <>
             <div>
               <label className={labelCls}>{t('produits.unitPriceLabel')}</label>
-              <input type="number" className={inputCls} placeholder="0.000" min="0" step="0.001" required {...field('unitPrice')} />
+              <input type="number" className={`${inputCls} ${errors.unitPrice ? errorFieldCls : ''}`} placeholder="0.000" min="0" step="0.001" {...field('unitPrice')} />
+              <FieldError text={errors.unitPrice} />
             </div>
             <p className="text-[11px] text-slate-400 -mt-1">
               {t('produits.restockHint1')}<span className="font-semibold text-emerald-600">{t('produits.restockHintBold')}</span>{t('produits.restockHint2')}
@@ -390,10 +423,14 @@ const ProduitsPage = () => {
               <input
                 type="number" min="1" step="1" autoFocus
                 value={restockDelta}
-                onChange={e => setRestockDelta(e.target.value)}
+                onChange={e => {
+                  setRestockDelta(e.target.value);
+                  if (restockError) setRestockError('');
+                }}
                 placeholder={t('produits.unitsPlaceholder')}
-                className={inputCls}
+                className={`${inputCls} ${restockError ? errorFieldCls : ''}`}
               />
+              <FieldError text={restockError} />
               {restockDelta && /^\d+$/.test(restockDelta) && parseInt(restockDelta, 10) > 0 && (
                 <p className="text-xs text-slate-500 mt-1.5">
                   {t('produits.newTotalPre')}{' '}

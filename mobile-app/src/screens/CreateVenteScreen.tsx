@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { Produit, Client } from '../types';
 import { useToast } from '../contexts/ToastContext';
+import { useTranslation } from '../i18n/LanguageProvider';
 import { colors, radius, shadow } from '../theme';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Card } from '../ui/Card';
@@ -58,6 +59,7 @@ const QtyInput = ({
 
 export const CreateVenteScreen = ({ navigation }: any) => {
   const { show } = useToast();
+  const { t } = useTranslation();
   const [clientName, setClientName] = useState('');
   const [clientAddress, setClientAddress] = useState('');
   const [description, setDescription] = useState('');
@@ -77,13 +79,17 @@ export const CreateVenteScreen = ({ navigation }: any) => {
   // the name field after a pick (otherwise it would immediately re-search).
   const justPickedRef = useRef(false);
 
+  // Inline field errors — set on submit, cleared as the user edits the field.
+  const [clientNameError, setClientNameError] = useState('');
+  const [productsError,   setProductsError]   = useState('');
+
   useEffect(() => {
     (async () => {
       try {
         const data = await api.getProduits(1, 100);
         setProducts(data.data);
       } catch {
-        show('Failed to load products', 'error');
+        show(t('createSale.loadProductsFailed'), 'error');
       } finally {
         setLoadingProducts(false);
       }
@@ -123,6 +129,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
     setClientName(v);
     // Typing after a pick unbinds the saved id — the new value is a fresh query.
     if (selectedClientId != null) setSelectedClientId(null);
+    if (clientNameError) setClientNameError('');
   };
 
   const pickClient = (c: Client) => {
@@ -150,6 +157,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
       if (exists) return prev.map(s => s.produit.id === produit.id ? { ...s, quantity: qty } : s);
       return [...prev, { produit, quantity: qty }];
     });
+    if (productsError) setProductsError('');
   };
 
   const total = selected.reduce(
@@ -157,8 +165,14 @@ export const CreateVenteScreen = ({ navigation }: any) => {
   );
 
   const submit = async () => {
-    if (!clientName.trim()) { show('Client name is required', 'warning'); return; }
-    if (selected.length === 0) { show('Select at least one product', 'warning'); return; }
+    // Mirrors venteSchema: clientName required, at least one product line.
+    let nameErr = '';
+    let prodErr = '';
+    if (!clientName.trim())    nameErr = t('createSale.clientNameRequired');
+    if (selected.length === 0) prodErr = t('createSale.selectProduct');
+    setClientNameError(nameErr);
+    setProductsError(prodErr);
+    if (nameErr || prodErr) return;
 
     try {
       setSubmitting(true);
@@ -169,10 +183,10 @@ export const CreateVenteScreen = ({ navigation }: any) => {
         description   : description.trim() || undefined,
         produits      : selected.map(s => ({ produitId: s.produit.id, quantity: s.quantity })),
       });
-      show('Sale recorded', 'success');
+      show(t('createSale.saleRecorded'), 'success');
       navigation.goBack();
     } catch (e: any) {
-      show(e?.response?.data?.message || 'Failed to create sale', 'error');
+      show(e?.response?.data?.message || t('createSale.createFailed'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -183,20 +197,20 @@ export const CreateVenteScreen = ({ navigation }: any) => {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScreenHeader title="New sale" onBack={() => navigation.goBack()} />
+      <ScreenHeader title={t('createSale.title')} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={styles.section}>Client</Text>
+        <Text style={styles.section}>{t('common.client')}</Text>
 
         {/* Searchable client picker: type to find an existing client, or just
             type a brand-new name — the backend upserts on submit. */}
         <View style={styles.clientFieldWrap}>
-          <Text style={styles.clientLabel}>Client name *</Text>
-          <View style={styles.clientInputRow}>
+          <Text style={styles.clientLabel}>{t('createSale.clientNameLabel')}</Text>
+          <View style={[styles.clientInputRow, clientNameError ? styles.clientInputRowError : null]}>
             <TextInput
               value={clientName}
               onChangeText={onClientNameChange}
-              placeholder="Search or type a new client"
+              placeholder={t('createSale.clientSearchPlaceholder')}
               placeholderTextColor={colors.slate400}
               style={styles.clientInput}
               editable={!submitting}
@@ -206,7 +220,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
             {selectedClientId != null ? (
               <View style={styles.clientPickedPill}>
                 <Ionicons name="checkmark-circle" size={14} color={colors.success} />
-                <Text style={styles.clientPickedText}>Existing</Text>
+                <Text style={styles.clientPickedText}>{t('createSale.existing')}</Text>
               </View>
             ) : clientSearching ? (
               <ActivityIndicator size="small" color={colors.slate400} />
@@ -234,34 +248,36 @@ export const CreateVenteScreen = ({ navigation }: any) => {
                 </TouchableOpacity>
               ))}
               <Text style={styles.clientHint}>
-                Tap to reuse, or keep typing to create a new client.
+                {t('createSale.reuseHint')}
               </Text>
             </View>
           ) : null}
+          {clientNameError ? <Text style={styles.inlineError}>{clientNameError}</Text> : null}
         </View>
         <TextField
-          label="Address"
+          label={t('createSale.addressLabel')}
           value={clientAddress}
           onChangeText={setClientAddress}
-          placeholder="Optional"
+          placeholder={t('createSale.optional')}
           editable={!submitting}
         />
         <TextField
-          label="Note"
+          label={t('createSale.noteLabel')}
           value={description}
           onChangeText={setDescription}
-          placeholder="Optional"
+          placeholder={t('createSale.optional')}
           editable={!submitting}
         />
 
-        <Text style={styles.section}>Products *</Text>
+        <Text style={styles.section}>{t('createSale.productsLabel')}</Text>
+        {productsError ? <Text style={styles.inlineError}>{productsError}</Text> : null}
 
         <View style={styles.searchWrap}>
           <Ionicons name="search" size={16} color={colors.slate400} />
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search products"
+            placeholder={t('createSale.searchProducts')}
             placeholderTextColor={colors.slate400}
             style={styles.searchInput}
           />
@@ -270,7 +286,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
         {loadingProducts ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: 24 }} />
         ) : filtered.length === 0 ? (
-          <Text style={styles.empty}>No products available</Text>
+          <Text style={styles.empty}>{t('createSale.noProducts')}</Text>
         ) : (
           filtered.map(p => {
             const qty = getQty(p.id);
@@ -284,7 +300,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
                 <View style={styles.prodRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.prodName}>{p.productName}</Text>
-                    <Text style={styles.prodPrice}>{Number(p.unitPrice).toFixed(3)} TND/unit</Text>
+                    <Text style={styles.prodPrice}>{t('createSale.perUnitPrice', { price: Number(p.unitPrice).toFixed(3) })}</Text>
                   </View>
                   <View style={styles.qtyControls}>
                     <TouchableOpacity
@@ -318,8 +334,8 @@ export const CreateVenteScreen = ({ navigation }: any) => {
         {selected.length > 0 ? (
           <Card style={styles.totalCard} padding={16}>
             <View>
-              <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalSub}>{selected.length} product{selected.length !== 1 ? 's' : ''}</Text>
+              <Text style={styles.totalLabel}>{t('common.total')}</Text>
+              <Text style={styles.totalSub}>{t('createSale.totalProducts', { count: selected.length })}</Text>
             </View>
             <Text style={styles.totalValue}>{total.toFixed(3)} TND</Text>
           </Card>
@@ -327,7 +343,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
 
 </ScrollView>
         <PrimaryButton
-          label="Create sale"
+          label={t('createSale.createSale')}
           onPress={submit}
           loading={submitting}
           disabled={loadingProducts}
@@ -365,6 +381,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white, borderRadius: radius.md,
     borderWidth: 1, borderColor: colors.slate200,
     paddingHorizontal: 12, paddingVertical: 10,
+  },
+  clientInputRowError: {
+    borderColor: colors.danger,
+  },
+  inlineError: {
+    fontSize: 11, color: colors.danger,
+    marginTop: 6, marginLeft: 4, marginBottom: 4,
   },
   clientInput: {
     flex: 1, fontSize: 14, color: colors.slate800, paddingVertical: 0,

@@ -8,6 +8,8 @@ import Toast from '../components/Toast';
 import Pagination from '../components/Pagination';
 import { diff } from '../utils/diff';
 import { useTranslation } from '../i18n/LanguageProvider';
+import { EMAIL_RE, errorFieldCls } from '../utils/validation';
+import FieldError from '../components/FieldError';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -53,6 +55,7 @@ const CompaniesPage = () => {
 
   const emptyForm = { name: '', email: '', phone: '', address: '' };
   const [formData, setFormData] = useState(emptyForm);
+  const [errors, setErrors]     = useState<Record<string, string>>({});
   const originalFormData = useRef(emptyForm);
 
   const allCompanies = data?.companies || [];
@@ -78,6 +81,7 @@ const CompaniesPage = () => {
     setEditing(null);
     setFormData(emptyForm);
     originalFormData.current = emptyForm;
+    setErrors({});
     setModalOpen(true);
   };
 
@@ -86,10 +90,22 @@ const CompaniesPage = () => {
     const data = { name: company.name, email: company.email, phone: company.phone || '', address: company.address || '' };
     setFormData(data);
     originalFormData.current = data;
+    setErrors({});
     setModalOpen(true);
   };
 
+  // Mirrors companySchema: name required, email required + well-formed.
+  const validate = (): boolean => {
+    const e: Record<string, string> = {};
+    if (!formData.name.trim())  e.name  = t('validation.required');
+    if (!formData.email.trim()) e.email = t('validation.required');
+    else if (!EMAIL_RE.test(formData.email.trim())) e.email = t('validation.emailInvalid');
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
   const handleSubmit = async () => {
+    if (!validate()) return;
     setFormLoading(true);
     try {
       if (editingCompany) {
@@ -130,8 +146,10 @@ const CompaniesPage = () => {
 
   const field = (key: keyof typeof formData) => ({
     value: formData[key],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setFormData({ ...formData, [key]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setFormData({ ...formData, [key]: e.target.value });
+      if (errors[key]) setErrors({ ...errors, [key]: '' });
+    },
   });
 
   // Guard: SUPER_ADMIN only
@@ -277,11 +295,13 @@ const CompaniesPage = () => {
       >
         <div>
           <label className={labelCls}>{t('companies.nameLabel')}</label>
-          <input type="text" className={inputCls} placeholder={t('companies.namePlaceholder')} required {...field('name')} />
+          <input type="text" className={`${inputCls} ${errors.name ? errorFieldCls : ''}`} placeholder={t('companies.namePlaceholder')} {...field('name')} />
+          <FieldError text={errors.name} />
         </div>
         <div>
           <label className={labelCls}>{t('companies.emailLabel')}</label>
-          <input type="email" className={inputCls} placeholder={t('companies.emailPlaceholder')} required {...field('email')} />
+          <input type="email" className={`${inputCls} ${errors.email ? errorFieldCls : ''}`} placeholder={t('companies.emailPlaceholder')} {...field('email')} />
+          <FieldError text={errors.email} />
         </div>
         <div>
           <label className={labelCls}>{t('common.phone')}</label>

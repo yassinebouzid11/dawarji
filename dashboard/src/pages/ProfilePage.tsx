@@ -3,6 +3,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { updateUser, getCompanyById } from '../services/api';
 import Toast from '../components/Toast';
 import { useTranslation } from '../i18n/LanguageProvider';
+import { EMAIL_RE, errorFieldCls } from '../utils/validation';
+import FieldError from '../components/FieldError';
 
 // ── Styles (match the rest of the dashboard) ──────────────────────────────────
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
@@ -36,6 +38,8 @@ const ProfilePage = () => {
   const [pwd, setPwd]           = useState('');
   const [pwdConfirm, setPwdConf] = useState('');
   const [savingPwd, setSavingPwd] = useState(false);
+  const [accountErrors, setAccountErrors] = useState<{ name?: string; email?: string }>({});
+  const [pwdErrors, setPwdErrors]         = useState<{ currentPwd?: string; pwd?: string; pwdConfirm?: string }>({});
 
   useEffect(() => {
     if (user?.companyId) {
@@ -59,10 +63,12 @@ const ProfilePage = () => {
   const accountDirty = name.trim() !== user.name || email.trim() !== user.email;
 
   const saveAccount = async () => {
-    if (!name.trim() || !email.trim()) {
-      showToast(t('profile.nameEmailRequired'), 'error');
-      return;
-    }
+    const errs: { name?: string; email?: string } = {};
+    if (!name.trim())  errs.name  = t('validation.required');
+    if (!email.trim()) errs.email = t('validation.required');
+    else if (!EMAIL_RE.test(email.trim())) errs.email = t('validation.emailInvalid');
+    setAccountErrors(errs);
+    if (Object.keys(errs).length) return;
     setSavingAccount(true);
     try {
       const res = await updateUser(user.id, { name: name.trim(), email: email.trim() });
@@ -77,18 +83,13 @@ const ProfilePage = () => {
   };
 
   const savePassword = async () => {
-    if (!currentPwd) {
-      showToast(t('profile.enterCurrentPassword'), 'error');
-      return;
-    }
-    if (pwd.length < 6) {
-      showToast(t('profile.passwordMin'), 'error');
-      return;
-    }
-    if (pwd !== pwdConfirm) {
-      showToast(t('profile.passwordMismatch'), 'error');
-      return;
-    }
+    const errs: { currentPwd?: string; pwd?: string; pwdConfirm?: string } = {};
+    if (!currentPwd)         errs.currentPwd = t('validation.required');
+    if (!pwd)                errs.pwd        = t('validation.required');
+    else if (pwd.length < 6) errs.pwd        = t('validation.passwordMin');
+    if (pwd && pwd !== pwdConfirm) errs.pwdConfirm = t('validation.passwordsDontMatch');
+    setPwdErrors(errs);
+    if (Object.keys(errs).length) return;
     setSavingPwd(true);
     try {
       await updateUser(user.id, { currentPassword: currentPwd, password: pwd });
@@ -139,11 +140,24 @@ const ProfilePage = () => {
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('profile.fullName')}</label>
-            <input className={inputCls} value={name} onChange={e => setName(e.target.value)} placeholder={t('profile.fullNamePlaceholder')} />
+            <input
+              className={`${inputCls} ${accountErrors.name ? errorFieldCls : ''}`}
+              value={name}
+              onChange={e => { setName(e.target.value); if (accountErrors.name) setAccountErrors({ ...accountErrors, name: undefined }); }}
+              placeholder={t('profile.fullNamePlaceholder')}
+            />
+            <FieldError text={accountErrors.name} />
           </div>
           <div>
             <label className={labelCls}>{t('profile.email')}</label>
-            <input className={inputCls} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
+            <input
+              className={`${inputCls} ${accountErrors.email ? errorFieldCls : ''}`}
+              type="email"
+              value={email}
+              onChange={e => { setEmail(e.target.value); if (accountErrors.email) setAccountErrors({ ...accountErrors, email: undefined }); }}
+              placeholder="you@example.com"
+            />
+            <FieldError text={accountErrors.email} />
           </div>
         </div>
         <div className="mt-5 flex justify-end">
@@ -165,16 +179,40 @@ const ProfilePage = () => {
         <p className="text-xs text-slate-400 mb-4">{t('profile.securityHint')}</p>
         <div className="mb-4">
           <label className={labelCls}>{t('profile.currentPassword')}</label>
-          <input className={inputCls} type="password" value={currentPwd} onChange={e => setCurrentPwd(e.target.value)} placeholder="••••••" autoComplete="current-password" />
+          <input
+            className={`${inputCls} ${pwdErrors.currentPwd ? errorFieldCls : ''}`}
+            type="password"
+            value={currentPwd}
+            onChange={e => { setCurrentPwd(e.target.value); if (pwdErrors.currentPwd) setPwdErrors({ ...pwdErrors, currentPwd: undefined }); }}
+            placeholder="••••••"
+            autoComplete="current-password"
+          />
+          <FieldError text={pwdErrors.currentPwd} />
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('profile.newPassword')}</label>
-            <input className={inputCls} type="password" value={pwd} onChange={e => setPwd(e.target.value)} placeholder="••••••" autoComplete="new-password" />
+            <input
+              className={`${inputCls} ${pwdErrors.pwd ? errorFieldCls : ''}`}
+              type="password"
+              value={pwd}
+              onChange={e => { setPwd(e.target.value); if (pwdErrors.pwd) setPwdErrors({ ...pwdErrors, pwd: undefined }); }}
+              placeholder="••••••"
+              autoComplete="new-password"
+            />
+            <FieldError text={pwdErrors.pwd} />
           </div>
           <div>
             <label className={labelCls}>{t('profile.confirmPassword')}</label>
-            <input className={inputCls} type="password" value={pwdConfirm} onChange={e => setPwdConf(e.target.value)} placeholder="••••••" autoComplete="new-password" />
+            <input
+              className={`${inputCls} ${pwdErrors.pwdConfirm ? errorFieldCls : ''}`}
+              type="password"
+              value={pwdConfirm}
+              onChange={e => { setPwdConf(e.target.value); if (pwdErrors.pwdConfirm) setPwdErrors({ ...pwdErrors, pwdConfirm: undefined }); }}
+              placeholder="••••••"
+              autoComplete="new-password"
+            />
+            <FieldError text={pwdErrors.pwdConfirm} />
           </div>
         </div>
         <div className="mt-5 flex justify-end">

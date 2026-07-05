@@ -64,10 +64,21 @@ const createUser = async (req, res, next) => {
     const { hashPassword } = require('../utils/auth');
     const hashedPassword   = await hashPassword(password);
 
-    const user = await prisma.user.create({
-      data  : { email, password: hashedPassword, name, role, companyId: userCompanyId },
-      select: { id: true, email: true, name: true, role: true, companyId: true, createdAt: true },
-    });
+    let user;
+    try {
+      user = await prisma.user.create({
+        data  : { email, password: hashedPassword, name, role, companyId: userCompanyId },
+        select: { id: true, email: true, name: true, role: true, companyId: true, createdAt: true },
+      });
+    } catch (err) {
+      // User.email is globally unique across the platform, so a collision here
+      // means the address is already taken by a user in this OR another company.
+      // Surface a targeted 409 so the UI can flag the email field directly.
+      if (isEmailUniqueViolation(err)) {
+        return res.status(409).json({ field: 'email', message: 'This email is already registered on the platform. Please use a different address.' });
+      }
+      throw err;
+    }
 
     const company = userCompanyId
       ? await prisma.company.findUnique({ where: { id: userCompanyId }, select: { name: true } })
@@ -85,6 +96,17 @@ const createUser = async (req, res, next) => {
     res.status(201).json(user);
   } catch (error) { next(error); }
 };
+
+// Prisma raises P2002 with meta.target listing the offending column(s) when a
+// unique index is violated. Shape varies across drivers (array vs string),
+// so we probe both.
+function isEmailUniqueViolation(err) {
+  if (err?.code !== 'P2002') return false;
+  const target = err.meta?.target;
+  if (Array.isArray(target)) return target.includes('email');
+  if (typeof target === 'string') return target.toLowerCase().includes('email');
+  return false;
+}
 
 const updateUser = async (req, res, next) => {
   try {
@@ -126,11 +148,19 @@ const updateUser = async (req, res, next) => {
       passwordChanged = true;
     }
 
-    const user = await prisma.user.update({
-      where : { id: parseInt(id) },
-      data  : updateData,
-      select: { id: true, email: true, name: true, role: true, companyId: true, createdAt: true },
-    });
+    let user;
+    try {
+      user = await prisma.user.update({
+        where : { id: parseInt(id) },
+        data  : updateData,
+        select: { id: true, email: true, name: true, role: true, companyId: true, createdAt: true },
+      });
+    } catch (err) {
+      if (isEmailUniqueViolation(err)) {
+        return res.status(409).json({ field: 'email', message: 'This email is already registered on the platform. Please use a different address.' });
+      }
+      throw err;
+    }
 
     const existingCompany = existing?.companyId
       ? await prisma.company.findUnique({ where: { id: existing.companyId }, select: { name: true } })
