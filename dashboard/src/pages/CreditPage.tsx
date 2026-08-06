@@ -167,9 +167,9 @@ const CreditPage = () => {
       {/* KPI bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         {[
-          { label: t('credit.kpiOutstanding'), value: fmtTND(totals.outstanding), bg: 'bg-amber-50 text-amber-700' },
           { label: t('credit.kpiOnCredit'),    value: fmtTND(totals.totalTaken),  bg: 'bg-indigo-50 text-indigo-700' },
           { label: t('credit.kpiPaidBack'),    value: fmtTND(totals.totalPaid),   bg: 'bg-emerald-50 text-emerald-700' },
+          { label: t('credit.kpiOutstanding'), value: fmtTND(totals.outstanding), bg: 'bg-amber-50 text-amber-700' },
           { label: t('credit.kpiClients'),     value: totals.clients,             bg: 'bg-slate-50 text-slate-700', sub: t('credit.kpiOrders', { count: totals.ordersCount }) },
         ].map((k, i) => (
           <div key={i} className="bg-white rounded-2xl p-3 border border-slate-100 shadow-sm">

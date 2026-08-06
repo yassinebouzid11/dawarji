@@ -141,9 +141,7 @@ async function callGemini(stats) {
     generationConfig: {
       responseMimeType: 'application/json',
       responseSchema  : forecastSchema,
-      temperature     : 0,   // deterministic — stops results drifting on regenerate
-      // 2.5-flash is a "thinking" model — its internal reasoning adds ~4s of latency.
-      // This is a structured estimation task, so disable thinking for a ~5x speed-up.
+      temperature     : 0,   
       thinkingConfig  : { thinkingBudget: 0 },
     },
   });

@@ -43,13 +43,14 @@
     "audit": "Audit Logs"
   },
   "roles": {
-    "SUPER_ADMIN": "Super Admin",
+    "SUPER_ADMIN": "Admin",
     "COMPANY_MANAGER": "Manager",
     "REPARTITEUR": "Repartiteur",
     "TRANSPORTEUR": "Transporteur"
   },
   "common": {
     "logout": "Logout",
+    "openSettings": "Open profile settings",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "language": "Language",
@@ -356,7 +357,9 @@
       "User": "User",
       "Company": "Company",
       "Vente": "Sale",
-      "Auth": "Auth"
+      "Auth": "Auth",
+      "Subscription": "Subscription",
+      "Payment": "Payment"
     }
   },
   "produits": {

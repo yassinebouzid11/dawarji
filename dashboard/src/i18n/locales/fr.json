@@ -43,13 +43,14 @@
     "audit": "Journaux d'audit"
   },
   "roles": {
-    "SUPER_ADMIN": "Super Admin",
+    "SUPER_ADMIN": "Admin",
     "COMPANY_MANAGER": "Manager",
     "REPARTITEUR": "Répartiteur",
     "TRANSPORTEUR": "Transporteur"
   },
   "common": {
     "logout": "Déconnexion",
+    "openSettings": "Ouvrir les paramètres du profil",
     "openMenu": "Ouvrir le menu",
     "closeMenu": "Fermer le menu",
     "language": "Langue",
@@ -356,7 +357,9 @@
       "User": "Utilisateur",
       "Company": "Entreprise",
       "Vente": "Vente",
-      "Auth": "Auth"
+      "Auth": "Auth",
+      "Subscription": "Abonnement",
+      "Payment": "Paiement"
     }
   },
   "produits": {

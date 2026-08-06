@@ -423,7 +423,7 @@ const DailySummaryPage = () => {
             </Section>
 
             {/* Expenses */}
-            <Section title={`Expenses (${details.depenses?.length ?? 0})`} empty="No expenses this day">
+            <Section title={t('daily.sectionExpenses',{count : details.depenses?.length ?? 0})} empty={t('daily.emptyExpenses')}>
               {(details.depenses ?? []).map((d: any) => (
                 <button key={d.id}
                         onClick={() => setDrillDown({ type: 'depense', data: d })}

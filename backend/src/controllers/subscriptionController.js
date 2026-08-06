@@ -60,14 +60,7 @@ const listAll = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * POST /api/subscriptions/extend  (SUPER_ADMIN)
- * Body: { companyId, endsAt? (ISO) | days? (int), notes? }
- *
- * If `days` is provided, extends from max(now, current endsAt) by that many days.
- * If `endsAt` is provided, sets it directly.
- * Always flips the subscription to 'active' (creating one if missing).
- */
+
 const extend = async (req, res, next) => {
   try {
     if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ message: 'Access denied' });

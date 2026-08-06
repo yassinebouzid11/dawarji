@@ -50,6 +50,7 @@
   },
   "common": {
     "logout": "تسجيل الخروج",
+    "openSettings": "فتح إعدادات الملف الشخصي",
     "openMenu": "فتح القائمة",
     "closeMenu": "إغلاق القائمة",
     "language": "اللغة",
@@ -356,7 +357,9 @@
       "User": "مستخدم",
       "Company": "شركة",
       "Vente": "بيع",
-      "Auth": "مصادقة"
+      "Auth": "مصادقة",
+      "Subscription": "اشتراك",
+      "Payment": "دفعة"
     }
   },
   "produits": {

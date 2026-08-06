@@ -171,7 +171,7 @@ const AuditPage = () => {
     setPage(1);
   };
 
-  const entities = ['Commande','Client','Produit','Depense','User','Company','Vente','Auth'];
+  const entities = ['Commande','Client','Produit','Depense','User','Company','Vente','Auth','Subscription','Payment'];
   const actions  = Object.keys(actionCls);
 
 
