@@ -247,7 +247,7 @@ const CommandeRow = ({
 }) => {
   const { t } = useTranslation();
   return (
-  <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
+  <TouchableOpacity onPress={onPress} activeOpacity={0.85} testID="commandes.listItem" accessibilityLabel="commandes.listItem">
     <Card style={styles.card} padding={14}>
       <View style={styles.cardTop}>
         <View style={styles.idWrap}>

@@ -119,6 +119,8 @@ export const VentesScreen = ({ navigation }: any) => {
         onPress={() => navigation.navigate('CreateVente')}
         style={styles.fab}
         activeOpacity={0.85}
+        testID="ventes.addButton"
+        accessibilityLabel="ventes.addButton"
       >
         <Ionicons name="add" size={26} color="#fff" />
       </TouchableOpacity>

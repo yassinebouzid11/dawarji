@@ -81,8 +81,7 @@ model Notification {
   @@map("notifications")
 }
 
-// One subscription per company. Lifecycle: trial → active → grace → expired (+ cancelled).
-// Super admin extends/cancels manually (no payment gateway).
+
 model Subscription {
   id        Int      @id @default(autoincrement())
   companyId Int      @unique
@@ -238,6 +237,7 @@ model Produit {
 
   @@map("stocks")
 }
+
 model AuditLog {
   id        Int      @id @default(autoincrement())
   companyId Int?
@@ -260,8 +260,7 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-// One row per settlement made against a credit commande.
-// commande.amountPaid is the running sum; this table is the history.
+
 model Payment {
   id         Int      @id @default(autoincrement())
   commandeId Int

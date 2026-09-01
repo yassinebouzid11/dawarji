@@ -3,14 +3,7 @@ const jwt = require('jsonwebtoken');
 
 let io = null;
 
-/**
- * Attach a Socket.IO server to the given HTTP server.
- *
- * Auth: the client passes its JWT via `auth.token` (socket.io handshake)
- * or the `?token=` query string. On success the socket joins two rooms:
- *   - `user:<id>`     — targeted notifications for one user
- *   - `company:<id>`  — company-wide broadcasts (if the user has a company)
- */
+
 const initSocket = (httpServer) => {
   io = new Server(httpServer, {
     cors: { origin: '*', methods: ['GET', 'POST'] },

@@ -2,25 +2,7 @@ const prisma = require('../config/database');
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/**
- * Enforces the subscription state on every authenticated request.
- *
- * Skipped entirely when:
- *   - the caller is SUPER_ADMIN
- *   - the caller has no companyId (shouldn't normally happen)
- *
- * Always-open paths (so an expired tenant can still log in, see why they're
- * blocked, and check their notifications):
- *   - /api/auth/*
- *   - /api/subscription/me
- *   - /api/notifications/*
- *
- * Enforcement:
- *   - trial / active           → all allowed
- *   - grace                    → SAFE_METHODS only (read-only); writes get 402
- *   - expired / cancelled      → everything blocked with 402
- *   - no subscription found    → blocked with 402 (defensive)
- */
+
 const requireActiveSubscription = async (req, res, next) => {
   try {
     // Must run after authenticate.

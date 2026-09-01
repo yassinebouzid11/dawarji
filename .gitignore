@@ -21,3 +21,5 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+qa-tests
+mobile-app-automation

@@ -53,6 +53,7 @@ const QtyInput = ({
       style={styles.qtyInput}
       selectTextOnFocus
       editable={editable}
+
     />
   );
 };
@@ -216,6 +217,8 @@ export const CreateVenteScreen = ({ navigation }: any) => {
               editable={!submitting}
               autoCorrect={false}
               autoCapitalize="words"
+              testID="createVente.clientNameInput"
+              accessibilityLabel="createVente.clientNameInput"
             />
             {selectedClientId != null ? (
               <View style={styles.clientPickedPill}>
@@ -260,6 +263,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
           onChangeText={setClientAddress}
           placeholder={t('createSale.optional')}
           editable={!submitting}
+          testID="createVente.addressInput"
         />
         <TextField
           label={t('createSale.noteLabel')}
@@ -280,6 +284,8 @@ export const CreateVenteScreen = ({ navigation }: any) => {
             placeholder={t('createSale.searchProducts')}
             placeholderTextColor={colors.slate400}
             style={styles.searchInput}
+            testID="createVente.productSearchInput"
+            accessibilityLabel="createVente.productSearchInput"
           />
         </View>
 
@@ -321,6 +327,8 @@ export const CreateVenteScreen = ({ navigation }: any) => {
                       style={styles.qtyBtnAdd}
                       activeOpacity={0.7}
                       disabled={submitting}
+                      testID="createVente.addQtyButton"
+                      accessibilityLabel="createVente.addQtyButton"
                     >
                       <Ionicons name="add" size={16} color="#fff" />
                     </TouchableOpacity>
@@ -348,6 +356,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
           loading={submitting}
           disabled={loadingProducts}
           style={{ margin: 12 }}
+          testID="createVente.createSaleButton"
         />
     </KeyboardAvoidingView>
   );

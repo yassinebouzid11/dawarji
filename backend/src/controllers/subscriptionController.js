@@ -18,10 +18,7 @@ const shape = (s) => {
   };
 };
 
-/**
- * GET /api/subscription
- * The caller's own company subscription (any role except super admin, who has none).
- */
+
 const getMine = async (req, res, next) => {
   try {
     if (req.user.role === 'SUPER_ADMIN') {
@@ -35,10 +32,7 @@ const getMine = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * GET /api/subscriptions  (SUPER_ADMIN)
- * Lists every company with its current subscription state.
- */
+
 const listAll = async (req, res, next) => {
   try {
     if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ message: 'Access denied' });
@@ -118,13 +112,7 @@ const extend = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * POST /api/subscriptions/start-trial  (SUPER_ADMIN)
- * Body: { companyId, days? }
- *
- * Creates (or replaces) the subscription as a fresh trial of `days` days
- * (defaults to TRIAL_DAYS = 14). Use this when first onboarding a company.
- */
+
 const startTrial = async (req, res, next) => {
   try {
     if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ message: 'Access denied' });
@@ -172,9 +160,7 @@ const startTrial = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * PATCH /api/subscriptions/:id/cancel  (SUPER_ADMIN)
- */
+
 const cancel = async (req, res, next) => {
   try {
     if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ message: 'Access denied' });

@@ -1,5 +1,4 @@
-// Shared helpers for produit counter movements.
-// Used by commandeController and venteController.
+
 
 class InsufficientStockError extends Error {
   constructor(produit, deficit, field) {

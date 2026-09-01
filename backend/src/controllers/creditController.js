@@ -1,20 +1,6 @@
 const prisma = require('../config/database');
 
-/**
- * GET /api/credit/clients?search=&page=&limit=
- *
- * For each client in the user's company, aggregate over their credit commandes
- * (mode='credit', status != 'cancelled'):
- *   - ordersCount        : number of credit commandes
- *   - totalTaken         : sum(totalPrice)
- *   - totalPaid          : sum(amountPaid)
- *   - outstanding        : totalTaken - totalPaid
- *   - lastPaymentAt      : max(payment.date) across the client
- *
- * Clients with no credit commandes are excluded. Outstanding-only clients are
- * what you usually want to see, but we return zero-outstanding (fully-settled
- * history) too — filter client-side when needed.
- */
+
 const listClientsCredit = async (req, res, next) => {
   try {
     if (!['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'].includes(req.user.role))
@@ -30,7 +16,7 @@ const listClientsCredit = async (req, res, next) => {
       ...(companyId ? { companyId } : {}),
     };
 
-    // Aggregate commande totals per client.
+
     const grouped = await prisma.commande.groupBy({
       by    : ['clientId'],
       where,
@@ -43,7 +29,7 @@ const listClientsCredit = async (req, res, next) => {
       return res.status(200).json({ clients: [], totals: emptyTotals() });
     }
 
-    // Last payment per client (separate query — Prisma groupBy max on Payment).
+
     const lastPayments = await prisma.payment.groupBy({
       by   : ['clientId'],
       where: { clientId: { in: clientIds } },
@@ -51,7 +37,7 @@ const listClientsCredit = async (req, res, next) => {
     });
     const lastPaymentMap = new Map(lastPayments.map(p => [p.clientId, p._max.date]));
 
-    // Hydrate client info.
+
     const clients = await prisma.client.findMany({
       where : { id: { in: clientIds } },
       select: { id: true, name: true, email: true, phone: true },
@@ -75,7 +61,7 @@ const listClientsCredit = async (req, res, next) => {
       };
     });
 
-    // Optional name search.
+
     const search = (req.query.search || '').toString().trim().toLowerCase();
     const filtered = search
       ? rows.filter(r => r.name.toLowerCase().includes(search))
@@ -97,12 +83,7 @@ const listClientsCredit = async (req, res, next) => {
 
 const emptyTotals = () => ({ clients: 0, ordersCount: 0, totalTaken: 0, totalPaid: 0, outstanding: 0 });
 
-/**
- * GET /api/credit/clients/:id
- *
- * Drill-down: the client info + every credit commande they hold (with status,
- * totals, amount paid, remaining, and full payment history per commande).
- */
+
 const getClientCredit = async (req, res, next) => {
   try {
     if (!['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'].includes(req.user.role))

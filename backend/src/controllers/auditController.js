@@ -1,11 +1,6 @@
 const prisma = require('../config/database');
 
-/**
- * GET /api/audit
- *
- * - SUPER_ADMIN  : sees all logs (no companyId filter), can filter by companyId query param
- * - COMPANY_MANAGER : sees only his company's logs
- */
+
 const getLogs = async (req, res, next) => {
   try {
     const {
@@ -22,15 +17,15 @@ const getLogs = async (req, res, next) => {
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const where = {};
 
-    // ── Scope by role ──────────────────────────────────────────────────────
+
     if (req.user.role === 'COMPANY_MANAGER') {
       where.companyId = req.user.companyId;
     } else if (req.user.role === 'SUPER_ADMIN') {
-      // Sees all logs across every company; optional company filter.
+
       if (companyId) where.companyId = parseInt(companyId);
     }
 
-    // ── Optional filters ───────────────────────────────────────────────────
+
     if (action)   where.action   = { contains: action };
     if (entity)   where.entity   = entity;
     if (userId)   where.userId   = parseInt(userId);
@@ -69,9 +64,7 @@ const getLogs = async (req, res, next) => {
   }
 };
 
-/**
- * GET /api/audit/:id  — single log entry detail
- */
+
 const getLogById = async (req, res, next) => {
   try {
     const log = await prisma.auditLog.findUnique({

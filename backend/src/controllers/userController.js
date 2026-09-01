@@ -133,8 +133,7 @@ const updateUser = async (req, res, next) => {
     if (password !== undefined && password !== '') {
       if (password.length < 6) return res.status(400).json({ message: 'Password must be at least 6 characters' });
 
-      // Self-service password change requires the current password.
-      // Admin-initiated resets on other accounts do not.
+
       if (req.user.id === parseInt(id)) {
         if (!currentPassword) return res.status(400).json({ message: 'Current password is required' });
         const account = await prisma.user.findUnique({ where: { id: parseInt(id) }, select: { password: true } });

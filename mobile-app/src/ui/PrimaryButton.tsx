@@ -15,6 +15,7 @@ interface Props {
   variant?: Variant;
   style?: StyleProp<ViewStyle>;
   fullWidth?: boolean;
+  testID?: string;
 }
 
 const variantBg: Record<Variant, string> = {
@@ -32,7 +33,7 @@ const variantText: Record<Variant, string> = {
 };
 
 export const PrimaryButton = ({
-  label, onPress, loading, disabled, variant = 'primary', style, fullWidth = true,
+  label, onPress, loading, disabled, variant = 'primary', style, fullWidth = true, testID,
 }: Props) => {
   const isDisabled = disabled || loading;
   return (
@@ -40,6 +41,9 @@ export const PrimaryButton = ({
       onPress={onPress}
       disabled={isDisabled}
       activeOpacity={0.85}
+      testID={testID}
+      accessibilityLabel={testID}
+      accessible={true}
       style={[
         styles.btn,
         { backgroundColor: variantBg[variant] },

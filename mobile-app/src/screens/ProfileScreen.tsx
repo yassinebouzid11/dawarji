@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
@@ -27,6 +27,7 @@ export const ProfileScreen = ({ navigation }: any) => {
   const { user, logout } = useAuth();
   const { t, lang, setLang } = useTranslation();
   const [companyName, setCompanyName] = useState<string | null>(null);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   useEffect(() => {
     if (!user?.companyId) return;
@@ -37,10 +38,16 @@ export const ProfileScreen = ({ navigation }: any) => {
 
   Storage(); // DEBUG: log AsyncStorage contents on every render
   const handleLogout = () => {
-    Alert.alert(t('profile.signOut'), t('profile.signOutConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('profile.signOut'), style: 'destructive', onPress: () => logout() },
-    ]);
+    setShowConfirmModal(true);
+  };
+
+  const confirmLogout = () => {
+    setShowConfirmModal(false);
+    logout();
+  };
+
+  const cancelLogout = () => {
+    setShowConfirmModal(false);
   };
 
   if (!user) return null;
@@ -113,13 +120,53 @@ export const ProfileScreen = ({ navigation }: any) => {
         </Card>
 
         {/* Logout */}
-        <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn} activeOpacity={0.85}>
+        <TouchableOpacity
+          onPress={handleLogout}
+          style={styles.logoutBtn}
+          activeOpacity={0.85}
+          testID="profile.logoutButton"
+          accessibilityLabel="profile.logoutButton"
+        >
           <Ionicons name="log-out-outline" size={18} color={colors.danger} />
           <Text style={styles.logoutText}>{t('profile.signOut')}</Text>
         </TouchableOpacity>
 
         <Text style={styles.version}>Dawarji - v1.0.0</Text>
       </ScrollView>
+
+      <Modal
+        transparent
+        visible={showConfirmModal}
+        animationType="fade"
+        onRequestClose={cancelLogout}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>{t('profile.signOut')}</Text>
+            <Text style={styles.modalMessage}>{t('profile.signOutConfirm')}</Text>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={cancelLogout}
+                activeOpacity={0.8}
+                testID="profile.cancelLogoutButton"
+                accessibilityLabel="profile.cancelLogoutButton"
+              >
+                <Text style={styles.modalCancelText}>{t('common.cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={confirmLogout}
+                activeOpacity={0.8}
+                testID="profile.confirmLogoutButton"
+                accessibilityLabel="profile.confirmLogoutButton"
+              >
+                <Text style={styles.modalConfirmText}>{t('profile.signOut')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -241,5 +288,58 @@ const styles = StyleSheet.create({
 
   version: {
     textAlign: 'center', fontSize: 11, color: colors.slate400, marginTop: 18,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: colors.white,
+    borderRadius: radius.xl,
+    padding: 20,
+    ...shadow.card,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.slate800,
+  },
+  modalMessage: {
+    marginTop: 8,
+    fontSize: 14,
+    color: colors.slate600,
+    lineHeight: 20,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 20,
+  },
+  modalCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.slate100,
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.slate700,
+  },
+  modalConfirmBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.danger,
+  },
+  modalConfirmText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.white,
   },
 });

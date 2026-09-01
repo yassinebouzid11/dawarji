@@ -279,6 +279,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
         {commande.status === 'pending' && (
           <PrimaryButton
             label={t('orders.startDelivery')}
+            testID="commandeDetail.startDeliveryButton"
             onPress={() => updateStatus('in_progress', t('orders.deliveryStarted'))}
             loading={updating}
             style={{ marginTop: 8 }}
@@ -287,6 +288,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
         {commande.status === 'in_progress' && (
           <PrimaryButton
             label={t('orderDetail.markDelivered')}
+            testID="commandeDetail.markDeliveredButton"
             onPress={openCompleteModal}
             loading={updating}
             variant="success"
@@ -323,6 +325,8 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
                     key={m}
                     activeOpacity={0.85}
                     onPress={() => setPendingMode(m)}
+                    testID={m === 'cash' ? 'commandeDetail.cashOption' : 'commandeDetail.creditOption'}
+                    accessibilityLabel={m === 'cash' ? 'commandeDetail.cashOption' : 'commandeDetail.creditOption'}
                     style={[styles.modeBtn, selected && styles.modeBtnSelected]}
                   >
                     <Ionicons
@@ -355,6 +359,8 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
               <TouchableOpacity
                 onPress={confirmComplete}
                 disabled={updating}
+                testID="commandeDetail.confirmDeliveryButton"
+                accessibilityLabel="commandeDetail.confirmDeliveryButton"
                 style={[styles.modalBtn, styles.modalConfirm]}
                 activeOpacity={0.85}
               >

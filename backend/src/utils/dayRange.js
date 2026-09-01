@@ -1,9 +1,5 @@
 // Parse a 'YYYY-MM-DD' string as LOCAL midnight of that calendar day.
-//
-// `new Date('2026-05-15')` is parsed by JS as UTC midnight, so reading
-// getFullYear/Month/Date back in a non-UTC timezone shifts the day.
-// We avoid that by parsing the parts ourselves and constructing the
-// Date in local time.
+
 function dayRange(dateStr) {
   let y, m, d;
   if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {

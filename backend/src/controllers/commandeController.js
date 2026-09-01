@@ -4,17 +4,8 @@ const { accumulate, assertStockDeltas, applyStockDeltas } = require('../utils/st
 const { dayRange, fmtDay } = require('../utils/dayRange');
 const { resolveStaff, notify, pushOrder } = require('../services/notificationService');
 
-// Per-line signed delta to apply to the produit counters for a given commande status.
-// `sign` is +1 when applying, -1 when reversing.
-const lineDelta = (status, qty, sign) => {
-  if (status === 'pending' || status === 'in_progress') {
-    return { quantityInProgress: sign * qty };
-  }
-  if (status === 'completed') {
-    return { quantity: -sign * qty, quantityDelivered: sign * qty };
-  }
-  return {}; // cancelled
-};
+
+
 
 const getCommandes = async (req, res, next) => {
   try {
@@ -82,6 +73,16 @@ const getCommandeById = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+const lineDelta = (status, qty, sign) => {
+  if (status === 'pending' || status === 'in_progress') {
+    return { quantityInProgress: sign * qty };
+  }
+  if (status === 'completed') {
+    return { quantity: -sign * qty, quantityDelivered: sign * qty };
+  }
+  return {}; // cancelled
+};
+
 const createCommande = async (req, res, next) => {
   try {
     const { clientId, transporteurId, produits, ...data } = req.body;
@@ -108,7 +109,7 @@ const createCommande = async (req, res, next) => {
     const status = commandeData.status || 'pending';
     if (status === 'completed') commandeData.completedAt = new Date();
 
-    // Payment mode: 'cash' (default, treated as paid in full) or 'credit' (tracked via payments).
+
     const paymentMode = commandeData.paymentMode === 'credit' ? 'credit' : 'cash';
     commandeData.paymentMode = paymentMode;
     if (paymentMode === 'cash') {
@@ -167,7 +168,7 @@ const createCommande = async (req, res, next) => {
       ip      : req.ip,
     });
 
-    // Live push to the assigned transporteur (mobile) + a stored notification.
+
     pushOrder(commande.transporteurId, 'order:new', commande);
     if (commande.transporteurId !== req.user.id) {
       await notify({
@@ -225,7 +226,7 @@ const updateCommande = async (req, res, next) => {
       newLines = produits.map(p => ({ produitId: p.produitId, quantity: p.quantity }));
     }
 
-    // Track completedAt on status transitions in/out of 'completed'.
+
     if (oldStatus !== 'completed' && newStatus === 'completed') {
         updateData.completedAt = new Date();
         updateData.paidAt     = new Date();
@@ -237,6 +238,7 @@ const updateCommande = async (req, res, next) => {
     //  - switching to credit → reset to unpaid (payments table is the source going forward)
     //  - same mode + totalPrice changed (cash) → bump amountPaid to new total
     //  - same mode (credit) + amountPaid no longer >= total → clear paidAt
+    
     const newMode = data.paymentMode !== undefined
       ? (data.paymentMode === 'credit' ? 'credit' : 'cash')
       : existing.paymentMode;
@@ -303,7 +305,7 @@ const updateCommande = async (req, res, next) => {
       ip      : req.ip,
     });
 
-    // Notify company staff (manager/répartiteur) on a status change — exclude the actor.
+
     if (oldStatus !== newStatus) {
       const staff = await resolveStaff(commande.companyId, req.user.id);
       await notify({
@@ -315,7 +317,7 @@ const updateCommande = async (req, res, next) => {
         entity      : 'Commande',
         entityId    : commande.id,
       });
-      // Also notify the assigned transporteur — unless he made the change himself.
+      
       if (commande.transporteurId !== req.user.id) {
         await notify({
           recipientIds: [commande.transporteurId],
@@ -328,7 +330,7 @@ const updateCommande = async (req, res, next) => {
         });
       }
     }
-    // Live push so the transporteur's mobile app refreshes.
+   
     pushOrder(commande.transporteurId, 'order:update', commande);
 
     res.status(200).json(commande);

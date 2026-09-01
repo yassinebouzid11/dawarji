@@ -13,10 +13,7 @@ const canWrite = (sub) => sub && (sub.status === 'trial' || sub.status === 'acti
 
 const canRead = (sub) => sub && (sub.status === 'trial' || sub.status === 'active' || sub.status === 'grace');
 
-/**
- * Create the trial subscription for a brand-new company.
- * Called from companyController.createCompany.
- */
+
 async function createTrialFor(companyId) {
   const now = new Date();
   const trialEnds = addDays(now, TRIAL_DAYS);
@@ -31,19 +28,11 @@ async function createTrialFor(companyId) {
   });
 }
 
-/**
- * Move subscriptions through the lifecycle based on the current time:
- *   trial   → active  when trialEnds passes (endsAt still in future)
- *   active  → grace   when endsAt passes
- *   grace   → expired when endsAt + GRACE_DAYS passes
- * Also fires warning notifications:
- *   - WARN_DAYS before endsAt: managers + super admin (only once per period, dedup loose).
- *   - On transition to grace and expired: managers + super admin.
- */
+
 async function runLifecycleTick() {
   const now = new Date();
 
-  // 1) trial → active (trial period over but still inside paid window)
+
   const trialDone = await prisma.subscription.findMany({
     where: { status: 'trial', trialEnds: { lte: now }, endsAt: { gt: now } },
     select: { id: true, companyId: true, endsAt: true },
@@ -57,7 +46,7 @@ async function runLifecycleTick() {
     });
   }
 
-  // 2) active/trial → grace (endsAt reached)
+
   const lapsing = await prisma.subscription.findMany({
     where: { status: { in: ['trial', 'active'] }, endsAt: { lte: now } },
     select: { id: true, companyId: true, endsAt: true },
@@ -71,7 +60,7 @@ async function runLifecycleTick() {
     });
   }
 
-  // 3) grace → expired (endsAt + GRACE_DAYS reached)
+
   const expiring = await prisma.subscription.findMany({
     where: { status: 'grace', endsAt: { lte: addDays(now, -GRACE_DAYS) } },
     select: { id: true, companyId: true },
@@ -85,9 +74,7 @@ async function runLifecycleTick() {
     });
   }
 
-  // 4) "expires soon" warning — between WARN_DAYS and WARN_DAYS-1 from endsAt.
-  // Loose dedup: only fire when there's no prior SUBSCRIPTION_EXPIRES_SOON for the
-  // same company within the last 24h (the job runs once a day, so this is enough).
+
   const warnSoon = await prisma.subscription.findMany({
     where: {
       status: { in: ['trial', 'active'] },
@@ -114,10 +101,6 @@ async function runLifecycleTick() {
   }
 }
 
-/**
- * Send a notification to every COMPANY_MANAGER + REPARTITEUR of the company,
- * plus every SUPER_ADMIN so they see expiry activity platform-wide.
- */
 async function notifyCompanyAndSupers(companyId, { type, title, body }) {
   const staff = await prisma.user.findMany({
     where : { companyId, role: { in: ['COMPANY_MANAGER', 'REPARTITEUR'] } },

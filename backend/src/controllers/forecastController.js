@@ -1,10 +1,6 @@
 const { getForecast } = require('../services/forecastService');
 
-/**
- * GET /api/forecast/products
- * Returns AI demand forecasts + reorder recommendations for the caller's company.
- * Query: ?refresh=1 to bypass the cache.
- */
+
 const getProductForecast = async (req, res, next) => {
   try {
     const companyId = req.user.companyId;

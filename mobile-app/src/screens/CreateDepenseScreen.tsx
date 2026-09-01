@@ -150,6 +150,7 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
           placeholder="0.000"
           keyboardType="decimal-pad"
           editable={!submitting}
+          testID="createExpense.amountInput"
         />
         <TextField
           label={t('createExpense.descriptionLabel')}
@@ -158,6 +159,7 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
           error={descriptionError || undefined}
           placeholder={t('createExpense.descriptionPlaceholder')}
           editable={!submitting}
+          testID="createExpense.descriptionInput"
         />
 
         <LocationStatus
@@ -179,6 +181,7 @@ export const CreateDepenseScreen = ({ navigation }: any) => {
           onPress={submit}
           loading={submitting}
           style={{ marginTop: 8 }}
+          testID="createExpense.saveButton"
         />
       </ScrollView>
     </KeyboardAvoidingView>

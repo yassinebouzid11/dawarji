@@ -10,9 +10,10 @@ interface Props extends TextInputProps {
   label?: string;
   error?: string;
   containerStyle?: StyleProp<ViewStyle>;
+  testID?: string;
 }
 
-export const TextField = ({ label, error, containerStyle, secureTextEntry, ...inputProps }: Props) => {
+export const TextField = ({ label, error, containerStyle, secureTextEntry, testID, ...inputProps }: Props) => {
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden]   = useState(true);
 
@@ -28,6 +29,9 @@ export const TextField = ({ label, error, containerStyle, secureTextEntry, ...in
       ]}>
         <TextInput
           {...inputProps}
+          testID={testID}
+          accessibilityLabel={testID}
+          accessible={true}
           secureTextEntry={isPassword && hidden}
           placeholderTextColor={colors.slate400}
           onFocus={(e) => { setFocused(true); inputProps.onFocus?.(e); }}

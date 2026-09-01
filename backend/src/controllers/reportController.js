@@ -1,9 +1,6 @@
 const prisma = require('../config/database');
 
-/**
- * Compute the [start, end) timestamps for a given YYYY-MM-DD string,
- * interpreted in the server's local timezone.
- */
+
 const dayRange = (dateStr) => {
   const d = dateStr ? new Date(dateStr) : new Date();
   const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
@@ -13,19 +10,7 @@ const dayRange = (dateStr) => {
 
 const fmtDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/**
- * GET /api/reports/transporteurs-daily?date=YYYY-MM-DD
- *
- * Per-transporteur summary for a single day:
- *   - completed commandes (count + sum of totalPrice)
- *   - in-progress commandes (count + sum)
- *   - direct ventes (count + sum)
- *   - depenses (count + sum)
- *   - revenue = completed + ventes
- *   - net = revenue - depenses
- *
- * Permissions: SUPER_ADMIN, COMPANY_MANAGER, REPARTITEUR.
- */
+
 const getTransporteursDaily = async (req, res, next) => {
   try {
     if (!['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'].includes(req.user.role))
@@ -118,9 +103,7 @@ const getTransporteursDaily = async (req, res, next) => {
       const paymentsCollected = paymentsByUser.get(t.id) || { count: 0, total: 0 };
 
       const completedCashTotal = +(completed.cash.total).toFixed(3);
-      // Revenue = cash sales on delivery + direct sales + credit collected today.
-      // Credit completed (creditTaken) is NOT in revenue — only the cash that
-      // actually changed hands is.
+
       const revenue            = +(completedCashTotal + ventes.total + paymentsCollected.total).toFixed(3);
       const net                = +(revenue - depenses.total).toFixed(3);
       const creditTaken        = {
@@ -142,12 +125,7 @@ const getTransporteursDaily = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * GET /api/reports/transporteur-daily/:userId?date=YYYY-MM-DD
- *
- * Detail view for a single transporteur on a single day. Returns the actual
- * commandes / ventes / depenses rows so the dashboard can render a breakdown.
- */
+
 const getTransporteurDailyDetails = async (req, res, next) => {
   try {
     if (!['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR'].includes(req.user.role))

@@ -69,6 +69,7 @@ export const LoginScreen = () => {
 
           <TextField
             label={t('login.email')}
+            testID="login.emailInput"
             value={email}
             onChangeText={(v) => { setEmail(v); if (emailError) setEmailError(''); }}
             error={emailError || undefined}
@@ -80,6 +81,7 @@ export const LoginScreen = () => {
           />
           <TextField
             label={t('login.password')}
+            testID="login.passwordInput"
             value={password}
             onChangeText={(v) => { setPassword(v); if (passwordError) setPasswordError(''); }}
             error={passwordError || undefined}
@@ -90,6 +92,7 @@ export const LoginScreen = () => {
 
           <PrimaryButton
             label={t('login.signIn')}
+            testID="login.submitButton"
             onPress={onSubmit}
             loading={submitting}
             style={{ marginTop: 4 }}

@@ -100,6 +100,8 @@ export const DepensesScreen = ({ navigation }: any) => {
         onPress={() => navigation.navigate('CreateDepense')}
         style={styles.fab}
         activeOpacity={0.85}
+        testID="expenses.addButton"
+        accessibilityLabel="expenses.addButton"
       >
         <Ionicons name="add" size={26} color="#fff" />
       </TouchableOpacity>

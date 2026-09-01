@@ -1,26 +1,23 @@
 const { GoogleGenerativeAI, SchemaType } = require('@google/generative-ai');
 const prisma = require('../config/database');
 
-// ── Config ──────────────────────────────────────────────────────────────────
-const HISTORY_DAYS = 90;       // how far back we look for sales
-const MAX_PRODUITS  = 50;      // cap per request to keep the prompt + rate-limit sane
-const CACHE_TTL_MS  = 6 * 60 * 60 * 1000; // 6h — Gemini free tier is rate-limited
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const HISTORY_DAYS = 90;       
+const MAX_PRODUITS  = 50;      
+const CACHE_TTL_MS  = 6 * 60 * 60 * 1000; // 6h Gemini free tier is rate-limited
 
-// In-memory cache keyed by companyId. Good enough for a single-instance backend.
+const MODEL = process.env.GEMINI_MODEL;
+const FALLBACK_MODELS = ['gemini-3-flash', 'gemini-2.5-flash'];
+
+
 const cache = new Map(); // companyId -> { at: number, data: [...] }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+
 const dayKey   = (d) => d.toISOString().slice(0, 10);
 const round    = (n, p = 2) => parseFloat(Number(n || 0).toFixed(p));
 const daysAgo  = (n) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(0, 0, 0, 0); return d; };
 
-/**
- * Builds, per product, a deterministic sales picture over the last HISTORY_DAYS:
- * total units sold (completed commandes + ventes), a 12-week weekly series, last-sale recency,
- * and current available stock. This is the factual ground the LLM reasons over.
- */
+
 async function buildProductStats(companyId) {
   const since = daysAgo(HISTORY_DAYS);
 
@@ -39,7 +36,7 @@ async function buildProductStats(companyId) {
     }),
   ]);
 
-  // produitId -> { total, byDay: Map<dayKey, qty>, lastSale: Date }
+
   const acc = new Map();
   const bump = (produitId, qty, date) => {
     if (!produitId || !date) return;
@@ -83,7 +80,7 @@ async function buildProductStats(companyId) {
   });
 }
 
-// ── Gemini ────────────────────────────────────────────────────────────────────
+
 const forecastSchema = {
   type : SchemaType.ARRAY,
   items: {
@@ -122,9 +119,73 @@ Rules:
 - daysUntilStockout = stock / avgDailyDemand (rounded). If demand is negligible, return -1.
 - reorderQuantity: units to order to cover ~30 days of demand beyond current stock; 0 if stock is enough.
 - trend: compare recent weeks to older weeks.
-- reason: ONE short sentence in English (e.g. "Demand rising, stockout in ~5 days, reorder 200 units").
+- reason: ONE short sentence in French (e.g. "Demand rising, stockout in ~5 days, reorder 200 units").
 - Return one object per product, keeping the same produitId.`
   );
+}
+
+function getModelCandidates() {
+  const configured = process.env.GEMINI_MODEL
+    ? process.env.GEMINI_MODEL.split(',').map((m) => m.trim()).filter(Boolean)
+    : [];
+  return [...new Set([...configured, MODEL, ...FALLBACK_MODELS])];
+}
+
+function isTransientGeminiError(error) {
+  const status = error?.status || error?.response?.status || error?.cause?.status;
+  const message = String(error?.message || '');
+  return [429, 500, 503].includes(status) || /high demand|temporarily|unavailable|timeout/i.test(message);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function weightedAverageDemand(stats) {
+  const totalWeight = stats.weeklySeries.reduce((sum, value, index) => sum + value * (index + 1), 0);
+  const weightSum = stats.weeklySeries.reduce((sum, _value, index) => sum + (index + 1), 0);
+  return weightSum > 0 ? totalWeight / weightSum / 7 : 0;
+}
+
+function deriveTrend(stats, demandPerDay) {
+  const recentWeeks = stats.weeklySeries.slice(-4).reduce((sum, value) => sum + value, 0);
+  const olderWeeks = stats.weeklySeries.slice(0, 8).reduce((sum, value) => sum + value, 0);
+  if (demandPerDay <= 0.01 || recentWeeks === 0) return 'stable';
+  if (recentWeeks > olderWeeks * 1.15) return 'up';
+  if (recentWeeks < olderWeeks * 0.85) return 'down';
+  return 'stable';
+}
+
+function deriveConfidence(stats) {
+  if (stats.soldLast90 >= 20 && stats.activeDays >= 10) return 'high';
+  if (stats.soldLast90 >= 8 && stats.activeDays >= 5) return 'medium';
+  return 'low';
+}
+
+function buildFallbackPredictions(stats) {
+  return stats.map((s) => {
+    const avgDailyDemand = round(Math.max(weightedAverageDemand(s), s.soldLast30 / 30, s.soldLast90 / 90), 3);
+    const predicted7d = round(avgDailyDemand * 7, 0);
+    const predicted30d = round(avgDailyDemand * 30, 0);
+    const hasDemand = avgDailyDemand > 0.01;
+    const daysUntilStockout = hasDemand ? round(s.available / avgDailyDemand, 0) : -1;
+    const reorderQuantity = Math.max(0, Math.round(predicted30d - s.available));
+    const trend = deriveTrend(s, avgDailyDemand);
+    const confidence = deriveConfidence(s);
+    const reason = hasDemand
+      ? `Demande estimee localement, stockout dans ~${daysUntilStockout} jours, recommander ${reorderQuantity} unites.`
+      : "Demande negligeable sur l'historique recent, aucune commande urgente.";
+
+    return {
+      produitId: s.produitId,
+      avgDailyDemand,
+      predicted7d,
+      predicted30d,
+      daysUntilStockout,
+      reorderQuantity,
+      trend,
+      confidence,
+      reason,
+    };
+  });
 }
 
 async function callGemini(stats) {
@@ -136,19 +197,39 @@ async function callGemini(stats) {
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: MODEL,
-    generationConfig: {
-      responseMimeType: 'application/json',
-      responseSchema  : forecastSchema,
-      temperature     : 0,   
-      thinkingConfig  : { thinkingBudget: 0 },
-    },
-  });
+  const prompt = buildPrompt(stats);
+  let lastError = null;
 
-  const result = await model.generateContent(buildPrompt(stats));
-  const text   = result.response.text();
-  return JSON.parse(text);
+  for (const modelName of getModelCandidates()) {
+    const model = genAI.getGenerativeModel({
+      model: modelName,
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema  : forecastSchema,
+        temperature     : 0,
+        thinkingConfig  : { thinkingBudget: 0 },
+      },
+    });
+
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        const result = await model.generateContent(prompt);
+        const text = result.response.text();
+        return JSON.parse(text);
+      } catch (error) {
+        lastError = error;
+        if (!isTransientGeminiError(error) || attempt === 2) {
+          break;
+        }
+        await sleep(250 * attempt);
+      }
+    }
+  }
+
+  const fallbackError = new Error('Gemini forecast unavailable after retries');
+  fallbackError.code = 'AI_FORECAST_UNAVAILABLE';
+  fallbackError.cause = lastError;
+  throw fallbackError;
 }
 
 /**
@@ -172,7 +253,12 @@ async function getForecast(companyId, { force = false } = {}) {
     return { generatedAt: new Date().toISOString(), cached: false, products: [] };
   }
 
-  const predictions = await callGemini(stats);
+  let predictions;
+  try {
+    predictions = await callGemini(stats);
+  } catch (error) {
+    predictions = buildFallbackPredictions(stats);
+  }
   const byId = new Map(predictions.map((p) => [p.produitId, p]));
 
   const products = stats.map((s) => {
@@ -198,7 +284,6 @@ async function getForecast(companyId, { force = false } = {}) {
     };
   });
 
-  // Urgency: products that will stock out soonest come first; null stockout last.
   products.sort((a, b) => {
     const av = a.daysUntilStockout ?? Infinity;
     const bv = b.daysUntilStockout ?? Infinity;

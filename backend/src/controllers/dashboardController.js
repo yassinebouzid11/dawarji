@@ -11,14 +11,12 @@ const getDashboard = async (req, res, next) => {
     const startOfMonth  = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfLast6  = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-    // ── Previous month bounds (for % change) ─────────────────────────────────
+
     const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const endOfLastMonth   = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
 
     if (isSuperAdmin) {
-      // ════════════════════════════════════════════════════════════════════════
-      // SUPER_ADMIN dashboard — platform metrics only, no company data
-      // ════════════════════════════════════════════════════════════════════════
+
       const thirtyDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30);
       const sevenDaysAgo  = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
       const sixtyDaysAgo  = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60);
@@ -150,9 +148,7 @@ const getDashboard = async (req, res, next) => {
       });
     }
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // COMPANY_MANAGER dashboard
-    // ══════════════════════════════════════════════════════════════════════════
+
     const [
       totalRevenue,
       lastMonthCommandeRevenue,

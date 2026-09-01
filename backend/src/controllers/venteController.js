@@ -101,12 +101,7 @@ const createVente = async (req, res, next) => {
     else if (!req.body.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
     else companyId = req.body.companyId;
 
-    // Resolve / upsert the client. Three paths:
-    //   1. Caller passed `clientId` (picked from the search) — use that client.
-    //   2. Caller passed a `clientName` that matches an existing client in the
-    //      company — reuse it (no duplicate).
-    //   3. Brand-new `clientName` — create a new Client row from the typed name
-    //      (+ optional address) so future sales can pick them from the list.
+ 
     let resolvedName    = (clientName ?? '').trim();
     let resolvedAddress = clientAddress ?? null;
 

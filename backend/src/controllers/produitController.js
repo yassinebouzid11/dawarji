@@ -101,9 +101,7 @@ const updateProduit = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * Atomically adds `delta` units to a produit's on-hand stock.
- */
+
 const restockProduit = async (req, res, next) => {
   try {
     const { id } = req.params;

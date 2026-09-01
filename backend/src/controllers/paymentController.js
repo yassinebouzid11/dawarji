@@ -2,16 +2,7 @@ const prisma = require('../config/database');
 const { log } = require('../services/auditService');
 const { resolveStaff, notify } = require('../services/notificationService');
 
-/**
- * POST /api/payments
- * Body: { commandeId, amount, notes?, date? }
- *
- * Records a settlement against a credit commande.
- *  - Only on commandes with paymentMode='credit'.
- *  - amount must be > 0 and ≤ remaining.
- *  - Updates commande.amountPaid; sets paidAt when fully settled.
- *  - Emits PAYMENT_RECORDED (and PAYMENT_SETTLED when fully paid) to company staff (excluding actor).
- */
+
 const recordPayment = async (req, res, next) => {
   try {
     if (!['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'].includes(req.user.role))
@@ -80,7 +71,7 @@ const recordPayment = async (req, res, next) => {
       ip      : req.ip,
     });
 
-    // Notify company staff (manager/répartiteur) — exclude the actor.
+
     const staff = await resolveStaff(commande.companyId, req.user.id);
     await notify({
       recipientIds: staff,
@@ -98,22 +89,7 @@ const recordPayment = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * POST /api/payments/bulk
- * Body: { clientId, amount, notes?, date? }
- *
- * Records ONE payment spread across the client's outstanding credit commandes,
- * allocated oldest-first (FIFO by commande.date). Useful when a client hands
- * the transporteur a single sum that should clear multiple debts.
- *
- *   e.g. client has 3 unpaid credits 50+50+100 DT and pays 170 DT →
- *     payment 50 against #1   (settled)
- *     payment 50 against #2   (settled)
- *     payment 70 against #3   (30 DT remaining)
- *
- * All payment rows + commande updates happen in one transaction.
- * A single PAYMENT_RECORDED / PAYMENT_SETTLED notification summarises the lot.
- */
+
 const recordBulkPayment = async (req, res, next) => {
   try {
     if (!['SUPER_ADMIN', 'COMPANY_MANAGER', 'REPARTITEUR', 'TRANSPORTEUR'].includes(req.user.role))
@@ -213,9 +189,7 @@ const recordBulkPayment = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-/**
- * GET /api/payments?commandeId=...
- */
+
 const listForCommande = async (req, res, next) => {
   try {
     const cid = parseInt(req.query.commandeId);

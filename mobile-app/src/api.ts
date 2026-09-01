@@ -5,9 +5,11 @@ import {
 } from './types';
 
 
-const API_HOST = 'http://192.168.1.11:5000';
+const API_HOST = 'http://192.168.1.19:5000';
 const API_BASE_URL = `${API_HOST}/api`;
 export const SOCKET_URL = API_HOST;
+
+
 
 class ApiService {
   private api: AxiosInstance;
