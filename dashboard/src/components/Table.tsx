@@ -4,8 +4,8 @@ import { useTranslation } from '../i18n/LanguageProvider';
 export interface Column<T> {
   key: string;
   label: string;
-  mobileLabel?: string;   // shown in card view; falls back to label
-  hiddenOnMobile?: boolean; // skip this column in card view
+  mobileLabel?: string;   
+  hiddenOnMobile?: boolean; 
   render?: (item: T) => React.ReactNode;
 }
 

@@ -7,7 +7,7 @@ export type Lang = 'fr' | 'ar' | 'en';
 
 const dictionaries: Record<Lang, Record<string, unknown>> = { fr, ar, en };
 
-// Languages that read right-to-left.
+
 const RTL_LANGS: Lang[] = ['ar'];
 
 const STORAGE_KEY = 'dawarji_lang';
@@ -17,7 +17,7 @@ interface LanguageContextValue {
   lang: Lang;
   setLang: (lang: Lang) => void;
   isRTL: boolean;
-  /** Translate a dot-notation key, e.g. t('nav.dashboard'). Optional {{vars}} interpolation. */
+
   t: (key: string, vars?: Record<string, string | number>) => string;
 }
 

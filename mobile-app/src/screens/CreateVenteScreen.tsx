@@ -70,14 +70,12 @@ export const CreateVenteScreen = ({ navigation }: any) => {
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Client search/pick state. selectedClientId is non-null only when the user
-  // tapped a row from the dropdown; editing the name afterwards clears it.
+
   const [selectedClientId, setSelectedClientId] = useState<number | null>(null);
   const [clientMatches, setClientMatches] = useState<Client[]>([]);
   const [clientDropdownOpen, setClientDropdownOpen] = useState(false);
   const [clientSearching, setClientSearching] = useState(false);
-  // Suppress the search effect for the tick where we programmatically wrote
-  // the name field after a pick (otherwise it would immediately re-search).
+
   const justPickedRef = useRef(false);
 
   // Inline field errors — set on submit, cleared as the user edits the field.

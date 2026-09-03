@@ -6,7 +6,7 @@ import { useTranslation } from '../i18n/LanguageProvider';
 import { EMAIL_RE, errorFieldCls } from '../utils/validation';
 import FieldError from '../components/FieldError';
 
-// ── Styles (match the rest of the dashboard) ──────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white

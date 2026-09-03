@@ -11,7 +11,7 @@ import { useTranslation } from '../i18n/LanguageProvider';
 import { EMAIL_RE, errorFieldCls } from '../utils/validation';
 import FieldError from '../components/FieldError';
 
-// ── Shared field style ────────────────────────────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
@@ -19,7 +19,7 @@ const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-sla
 
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// ── Avatar initials ───────────────────────────────────────────────────────────
+
 const Avatar = ({ name }: { name: string }) => {
   const initials = name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const colors = ['bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
@@ -33,7 +33,7 @@ const Avatar = ({ name }: { name: string }) => {
   );
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const ClientsPage = () => {
   const { t } = useTranslation();
   const [page, setPage]             = useState(1);
@@ -50,12 +50,10 @@ const ClientsPage = () => {
   const emptyForm: FormData = { name: '', email: '', phone: '', address: '', latitude: null, longitude: null };
   const [formData, setFormData]     = useState<FormData>(emptyForm);
   const [errors, setErrors]         = useState<Record<string, string>>({});
-  // Snapshot of the data when the edit modal opened — used to compute the
-  // diff so we only PUT the fields the user actually changed.
+
   const originalFormData            = useRef<FormData>(emptyForm);
   const [geocoding, setGeocoding]   = useState(false);
-  // Track the address the lat/lng was last derived from, so we don't re-geocode
-  // when the user opens an existing client whose address hasn't changed.
+
   const lastGeocodedAddress         = useRef<string>('');
   const [toast, setToast]           = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
@@ -100,8 +98,7 @@ const ClientsPage = () => {
     setModalOpen(true);
   };
 
-  // Mirrors backend/src/utils/validationSchemas.js (clientSchema): name required,
-  // optional email must be well-formed, lat/lng constrained to their real ranges.
+
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!formData.name.trim())                                 e.name  = t('validation.required');
@@ -115,9 +112,7 @@ const ClientsPage = () => {
     return Object.keys(e).length === 0;
   };
 
-  // Auto-geocode whenever the address changes. Debounced 700ms so we don't
-  // hammer Nominatim on every keystroke. Pin is overwritten only if the address
-  // differs from the one we last resolved.
+
   useEffect(() => {
     if (!modalOpen) return;
     const addr = formData.address.trim();
@@ -179,8 +174,8 @@ const ClientsPage = () => {
       showToast(t('clients.deleted'));
       setPage(1);
       refetch();
-    } catch {
-      showToast(t('clients.deleteFailed'), 'error');
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || t('clients.deleteFailed'), 'error');
     } finally {
       setDeleteConfirm(null);
     }

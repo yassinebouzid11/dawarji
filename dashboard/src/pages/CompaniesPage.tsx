@@ -11,7 +11,7 @@ import { useTranslation } from '../i18n/LanguageProvider';
 import { EMAIL_RE, errorFieldCls } from '../utils/validation';
 import FieldError from '../components/FieldError';
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
@@ -22,7 +22,7 @@ const textareaCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-
   placeholder:text-slate-400`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// ── Company avatar ────────────────────────────────────────────────────────────
+
 const CompanyAvatar = ({ name }: { name: string }) => {
   const initials = name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const colors = [
@@ -38,7 +38,7 @@ const CompanyAvatar = ({ name }: { name: string }) => {
   );
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const CompaniesPage = () => {
   const { t } = useTranslation();
   const { user } = useAuth();

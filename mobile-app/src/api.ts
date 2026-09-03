@@ -5,7 +5,8 @@ import {
 } from './types';
 
 
-const API_HOST = 'http://192.168.1.19:5000';
+// const API_HOST = 'http://192.168.1.19:5000';
+const API_HOST = 'http://20.20.16.57:5000';
 const API_BASE_URL = `${API_HOST}/api`;
 export const SOCKET_URL = API_HOST;
 

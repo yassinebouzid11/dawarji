@@ -3,9 +3,7 @@ import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-lea
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Fix the default marker icons under Vite. Leaflet has a private `_getIconUrl`
-// method that ignores the URLs we merge in. Deleting it forces Leaflet to use
-// the explicit URLs from mergeOptions below.
+
 import iconUrl        from 'leaflet/dist/images/marker-icon.png';
 import iconRetinaUrl  from 'leaflet/dist/images/marker-icon-2x.png';
 import shadowUrl      from 'leaflet/dist/images/marker-shadow.png';

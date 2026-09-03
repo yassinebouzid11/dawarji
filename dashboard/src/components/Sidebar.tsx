@@ -37,7 +37,7 @@ const roleClassName: Record<string, string> = {
   TRANSPORTEUR    : 'bg-green-100  text-green-700',
 };
 
-// `groupKey` maps to nav.groups.* and `key` maps to nav.* in the locale files.
+
 const navGroups = [
   {
     groupKey: 'general',

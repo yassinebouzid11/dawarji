@@ -3,16 +3,7 @@ import { useTranslation } from '../i18n/LanguageProvider';
 
 const WARN_DAYS = 7;
 
-/**
- * A slim banner shown above the page content when the company's subscription
- * is in a state the user should act on:
- *   - trial:      blue,  "Trial — N days left"
- *   - active+soon amber, "Subscription expires in N days"
- *   - grace:      amber, "Subscription expired — read-only"
- *   - expired:    red,   "Subscription inactive — contact your administrator"
- *   - cancelled:  red,   "Subscription cancelled"
- * No banner for healthy active subscriptions or for super admins.
- */
+
 const SubscriptionBanner = () => {
   const { subscription, superAdmin } = useSubscription();
   const { t } = useTranslation();

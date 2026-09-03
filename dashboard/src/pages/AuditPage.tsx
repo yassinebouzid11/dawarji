@@ -7,8 +7,7 @@ import Pagination from '../components/Pagination';
 import Modal from '../components/Modal';
 import { useTranslation } from '../i18n/LanguageProvider';
 
-// ── Action badge colours ──────────────────────────────────────────────────────
-// Labels come from the locale files (audit.action.X).
+
 const actionCls: Record<string, string> = {
   LOGIN            : 'bg-blue-50   text-blue-600   border-blue-200',
   CREATE_USER      : 'bg-emerald-50 text-emerald-600 border-emerald-200',
@@ -51,7 +50,7 @@ const ActionBadge = ({ action }: { action: string }) => {
   );
 };
 
-// ── Role badge ────────────────────────────────────────────────────────────────
+
 const roleCls: Record<string, string> = {
   SUPER_ADMIN     : 'bg-violet-100 text-violet-700',
   COMPANY_MANAGER : 'bg-blue-100   text-blue-700',
@@ -67,7 +66,7 @@ const RoleBadge = ({ role }: { role: string }) => {
   );
 };
 
-// ── Avatar initials ───────────────────────────────────────────────────────────
+
 const Avatar = ({ name }: { name: string }) => {
   const initials = name.split(' ').slice(0, 2).map((w: string) => w[0]).join('').toUpperCase();
   const colors = ['bg-indigo-100 text-indigo-600','bg-violet-100 text-violet-600',
@@ -81,7 +80,7 @@ const Avatar = ({ name }: { name: string }) => {
   );
 };
 
-// ── JSON diff viewer ──────────────────────────────────────────────────────────
+
 const DiffView = ({ before, after }: { before: any; after: any }) => {
   const { t } = useTranslation();
   if (!before && !after) return <p className="text-sm text-slate-400">{t('audit.noSnapshot')}</p>;

@@ -10,7 +10,7 @@ import { useTranslation } from '../i18n/LanguageProvider';
 import { errorFieldCls, parseNum } from '../utils/validation';
 import FieldError from '../components/FieldError';
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
@@ -21,7 +21,7 @@ const textareaCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-
   placeholder:text-slate-400`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const DepensesPage = () => {
   const { t } = useTranslation();
   const [page, setPage]               = useState(1);
@@ -82,8 +82,7 @@ const DepensesPage = () => {
     setModalOpen(true);
   };
 
-  // Mirrors depenseSchema: amount required (>=0). Backend's rule is amount >= 0
-  // but a zero expense is almost never intentional, so we require > 0 here.
+
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!formData.description.trim()) e.description = t('validation.required');
@@ -99,8 +98,7 @@ const DepensesPage = () => {
     setFormLoading(true);
     try {
       if (editingDepense) {
-        // Compute diff against original. amount needs special handling — compare
-        // by numeric value, not string, so "10" vs "10.0" doesn't count as a change.
+
         const changes: any = diff(originalFormData.current, formData);
         if ('amount' in changes) {
           const parsed = parseFloat(formData.amount);

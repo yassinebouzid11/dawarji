@@ -11,7 +11,7 @@ const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-sla
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// Status → badge colour. Labels come from the locale files (subscriptions.statusX).
+
 const statusCls: Record<string, string> = {
   trial    : 'bg-blue-100   text-blue-700',
   active   : 'bg-emerald-100 text-emerald-700',

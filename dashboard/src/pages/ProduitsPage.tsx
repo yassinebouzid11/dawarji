@@ -10,7 +10,7 @@ import { useTranslation } from '../i18n/LanguageProvider';
 import { errorFieldCls, parseNum } from '../utils/validation';
 import FieldError from '../components/FieldError';
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
@@ -21,8 +21,7 @@ const textareaCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-
   placeholder:text-slate-400`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// ── Stock badge — keyed on available (= on-hand − in-progress). ──────────────
-// Thresholds mirror mobile-app/src/screens/StockScreen.tsx — keep them in sync.
+
 const STOCK_CRITICAL = 5;
 const STOCK_LOW      = 40;
 
@@ -35,7 +34,7 @@ const StockBadge = ({ qty }: { qty: number }) => {
 };
 
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const ProduitsPage = () => {
   const { t } = useTranslation();
   const [page, setPage]               = useState(1);
@@ -97,9 +96,7 @@ const ProduitsPage = () => {
     setRestockError('');
   };
 
-  // Mirrors produitSchema: productName required, unitPrice >= 0 (required on
-  // create only — the edit form allows unitPrice edits too), initial quantity
-  // integer >= 0 on create.
+
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!formData.productName.trim()) e.productName = t('validation.required');

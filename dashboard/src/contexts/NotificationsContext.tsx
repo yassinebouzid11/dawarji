@@ -25,9 +25,7 @@ interface NotificationsValue {
   markAllRead: () => void;
 }
 
-// Connect the socket straight to the backend origin — NOT through the Vite
-// dev proxy (its ws-proxy is unreliable with Socket.IO reconnects).
-// Override with VITE_SOCKET_URL in an .env file if the backend isn't local.
+// Connect the socket straight to the backend
 const SOCKET_URL =
   (import.meta as any).env?.VITE_SOCKET_URL || 'http://localhost:5000';
 

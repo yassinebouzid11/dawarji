@@ -33,8 +33,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
 
-  // Confirm-delivery modal — lets the transporteur set the final paymentMode
-  // (the client may have changed their mind on cash vs credit at delivery).
+
   const [completeOpen, setCompleteOpen] = useState(false);
   const [pendingMode, setPendingMode]   = useState<'cash' | 'credit'>('cash');
   // Printing

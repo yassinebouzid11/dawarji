@@ -11,7 +11,7 @@ import { useTranslation } from '../i18n/LanguageProvider';
 import { EMAIL_RE, errorFieldCls } from '../utils/validation';
 import FieldError from '../components/FieldError';
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
@@ -22,8 +22,7 @@ const selectCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-sl
   disabled:opacity-50 disabled:cursor-not-allowed`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// ── Role badge ────────────────────────────────────────────────────────────────
-// Badge colour per role; labels come from the locale files (roles.X).
+
 const roleCls: Record<string, string> = {
   REPARTITEUR     : 'bg-amber-100  text-amber-700',
   TRANSPORTEUR    : 'bg-green-100  text-green-700',
@@ -41,7 +40,7 @@ const RoleBadge = ({ role }: { role: string }) => {
   );
 };
 
-// ── Avatar ────────────────────────────────────────────────────────────────────
+
 const Avatar = ({ name }: { name: string }) => {
   const initials = name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const colors = [
@@ -57,14 +56,14 @@ const Avatar = ({ name }: { name: string }) => {
   );
 };
 
-// ── Role hierarchy ────────────────────────────────────────────────────────────
+
 const roleMap: Record<string, string[]> = {
   SUPER_ADMIN     : ['COMPANY_MANAGER'],
   COMPANY_MANAGER : ['REPARTITEUR', 'TRANSPORTEUR'],
   REPARTITEUR     : ['TRANSPORTEUR'],
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const UsersPage = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -100,7 +99,7 @@ const UsersPage = () => {
 
   const allUsers = data?.users || [];
 
-  // Filter + paginate client-side (API has no search/pagination params)
+  
   const filtered = useMemo(() => allUsers.filter((u: any) => {
     const matchSearch = u.name.toLowerCase().includes(search.toLowerCase()) ||
                         u.email.toLowerCase().includes(search.toLowerCase());
@@ -135,9 +134,6 @@ const UsersPage = () => {
     setModalOpen(true);
   };
 
-  // Mirrors userSchema: name + email required, email well-formed, password
-  // required (min 6) on create; optional on edit but still enforces min 6 when
-  // the user types something.
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!formData.name.trim())  e.name  = t('validation.required');
@@ -170,8 +166,7 @@ const UsersPage = () => {
         await updateUser(editingUser.id, changes);
         showToast(t('users.updated'));
       } else {
-        // companyId is a string in the form state (select value); the API
-        // expects a number, so coerce on the way out.
+
         await createUser({
           ...formData,
           companyId: formData.companyId ? parseInt(formData.companyId, 10) : undefined,
@@ -181,9 +176,7 @@ const UsersPage = () => {
       refetch();
       setModalOpen(false);
     } catch (err: any) {
-      // Backend flags the offending field (currently just `email` on unique
-      // violations); route those into the inline error so the modal stays open
-      // and the input turns red instead of a transient toast.
+
       const field = err?.response?.data?.field;
       if (field === 'email' && err?.response?.status === 409) {
         setErrors({ ...errors, email: t('validation.emailAlreadyTaken') });

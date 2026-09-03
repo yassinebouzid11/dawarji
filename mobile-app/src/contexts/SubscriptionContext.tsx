@@ -16,7 +16,6 @@ export interface AppSubscription {
 
 interface Value {
   subscription: AppSubscription | null;
-  /** True when the backend would block this account from any data action. */
   blocked: boolean;
   loading: boolean;
   refresh: () => void;
@@ -54,9 +53,9 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     refresh();
-    // Re-check periodically (every 5 min) so a super-admin renewal is seen
+    // Re-check periodically (every 60 min) so a admin renewal is seen
     // without forcing a relogin.
-    const t = setInterval(refresh, 5 * 60 * 1000);
+    const t = setInterval(refresh, 60 * 60 * 1000);
     return () => clearInterval(t);
   }, [isLoggedIn, refresh]);
 

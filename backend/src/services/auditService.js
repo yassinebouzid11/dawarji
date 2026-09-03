@@ -1,17 +1,6 @@
 const prisma = require('../config/database');
 
-/**
- * Write one audit log entry. Never throws — logging must never break the main flow.
- *
- * @param {object} opts
- * @param {object} opts.user        - req.user (id, name, role, companyId)
- * @param {string} opts.action      - e.g. 'CREATE_COMMANDE'
- * @param {string} opts.entity      - e.g. 'Commande'
- * @param {string|number} [opts.entityId]
- * @param {object} [opts.before]    - snapshot before change
- * @param {object} [opts.after]     - snapshot after change / created record
- * @param {string} [opts.ip]        - req.ip
- */
+
 
 
 const log = async ({ user, action, entity, entityId, before, after, ip }) => {

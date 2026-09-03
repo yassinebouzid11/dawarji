@@ -4,8 +4,7 @@ import { login as loginApi } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from '../i18n/LanguageProvider';
 
-// Matches the shape RFC 5322 covers in practice — good enough to save the
-// server a round-trip on obvious typos, without over-engineering.
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const LoginPage = () => {

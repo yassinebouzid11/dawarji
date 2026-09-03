@@ -4,7 +4,7 @@ import Modal from '../components/Modal';
 import Pagination from '../components/Pagination';
 import { useTranslation } from '../i18n/LanguageProvider';
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+
 const fmtTND = (n: number) =>
   Number(n).toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' DT';
 
@@ -13,7 +13,7 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// ── Status badge (matches the look from other pages) ──────────────────────────
+
 const STATUS_META: Record<string, string> = {
   pending     : 'bg-amber-100 text-amber-700',
   in_progress : 'bg-blue-100 text-blue-700',
@@ -29,7 +29,7 @@ const StatusBadge = ({ status }: { status: string }) => {
   );
 };
 
-// Cash / Credit · {remaining} DT / Credit · Paid
+
 const PaymentBadge = ({ c }: { c: any }) => {
   const { t } = useTranslation();
   const total     = Number(c.totalPrice ?? 0);
@@ -44,7 +44,7 @@ const PaymentBadge = ({ c }: { c: any }) => {
   return <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{t('daily.paymentCash')}</span>;
 };
 
-// ── Avatar ────────────────────────────────────────────────────────────────────
+
 const Avatar = ({ name }: { name: string }) => {
   const initials = name.split(' ').slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
   const colors = [
@@ -60,7 +60,7 @@ const Avatar = ({ name }: { name: string }) => {
   );
 };
 
-// ── Stat tile (compact two-line cell) ─────────────────────────────────────────
+
 const Stat = ({ count, total, accentTotal }: { count: number; total: number; accentTotal?: string }) => {
   const { t } = useTranslation();
   return (
@@ -73,7 +73,7 @@ const Stat = ({ count, total, accentTotal }: { count: number; total: number; acc
   );
 };
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+
 interface SummaryRow {
   id: number;
   name: string;
@@ -86,15 +86,13 @@ interface SummaryRow {
   };
   ventes:   { count: number; total: number };
   depenses: { count: number; total: number };
-  /** Completed-on-credit slice (excluded from revenue — client still owes). */
   creditTaken: { count: number; total: number };
-  /** Credit payments this transporteur collected today (included in revenue). */
   paymentsCollected: { count: number; total: number };
   revenue: number;
   net: number;
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const DailySummaryPage = () => {
   const { t } = useTranslation();
   const [date, setDate] = useState(today());
@@ -111,7 +109,7 @@ const DailySummaryPage = () => {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [details, setDetails] = useState<any>(null);
   const [activeRow, setActiveRow] = useState<SummaryRow | null>(null);
-  // Drill-down: when set, the modal shows that single item's full detail view instead of the day summary.
+  // when set, the modal shows that single item's full detail view instead of the day summary.
   const [drillDown, setDrillDown] = useState<{ type: 'commande' | 'vente' | 'depense'; data: any } | null>(null);
 
   // Reset to page 1 when the date changes

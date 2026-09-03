@@ -11,7 +11,7 @@ import { errorFieldCls } from '../utils/validation';
 import FieldError from '../components/FieldError';
 import { useTranslation } from '../i18n/LanguageProvider';
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
@@ -22,7 +22,7 @@ const textareaCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-
   placeholder:text-slate-400`;
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1.5';
 
-// ── Searchable dropdown ───────────────────────────────────────────────────────
+
 interface SearchDropdownProps {
   value: string;
   onChange: (val: string) => void;
@@ -77,7 +77,7 @@ const SearchDropdown = ({ value, onChange, options, placeholder }: SearchDropdow
   );
 };
 
-// ── Client picker (debounced server-side search) ──────────────────────────────
+
 interface ClientHit {
   id: number;
   name: string;
@@ -199,7 +199,7 @@ const ClientPicker = ({ name, selectedId, onChangeName, onPick }: ClientPickerPr
   );
 };
 
-// ── Product line item ─────────────────────────────────────────────────────────
+
 interface ProduitLine { produitId: number; quantity: number; }
 
 const ProduitLineItem = ({
@@ -248,7 +248,7 @@ const ProduitLineItem = ({
   );
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const VentesPage = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -274,8 +274,7 @@ const VentesPage = () => {
   const originalFormData              = useRef(emptyForm);
   const [produitLines, setProduitLines] = useState<ProduitLine[]>([]);
   const originalProduitLines          = useRef<ProduitLine[]>([]);
-  // Set only when the user picks an existing client from the search. Typing
-  // afterwards clears it so the backend treats the new value as a fresh upsert.
+
   const [selectedClientId, setSelectedClientId] = useState<number | null>(null);
 
   const { data, loading, error, refetch } = useFetch(
@@ -343,8 +342,7 @@ const VentesPage = () => {
     setModalOpen(true);
   };
 
-  // Mirrors venteSchema: clientName required, produits >=1 with each line
-  // having a produit picked and quantity >= 1.
+
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!formData.clientName.trim()) e.clientName = t('ventes.clientNameRequired');

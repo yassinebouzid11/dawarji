@@ -40,8 +40,7 @@ export const ClientsScreen = ({ navigation }: any) => {
 
   const load = useCallback(async (q?: string) => {
     try {
-      // Fetch clients and the per-client credit summary in parallel.
-      // The credit endpoint already returns only commandes the transporteur delivered.
+
       const [list, credit] = await Promise.all([
         api.getClients(1, 100, q),
         api.getCreditClients().catch(() => ({ clients: [] as any[] })),

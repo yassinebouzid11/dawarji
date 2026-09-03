@@ -37,8 +37,7 @@ export const ClientCreditScreen = ({ route, navigation }: any) => {
   const [refreshing, setRefreshing] = useState(false);
   const [data, setData] = useState<any>(null);
 
-  // Manual keyboard avoidance — more predictable than KeyboardAvoidingView on
-  // Android with `statusBarTranslucent` (which leaves residual padding on hide).
+
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', e => setKeyboardHeight(e.endCoordinates.height));

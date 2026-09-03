@@ -149,11 +149,7 @@ export const RootNavigator = () => {
     );
   }
 
-  // Pick which "main" screen to render once logged in:
-  // - blocked (expired/cancelled/missing) → BlockedScreen
-  // - otherwise → tabs + banner
-  // While the first /subscription/me call is in flight, show the spinner so
-  // we don't briefly flash the tabs to a blocked tenant.
+
   const MainComponent =
     isLoggedIn && subLoading && !blocked
       ? () => (<View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>)

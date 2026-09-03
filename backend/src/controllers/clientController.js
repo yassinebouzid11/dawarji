@@ -101,6 +101,21 @@ const deleteClient = async (req, res, next) => {
     const existing = await prisma.client.findUnique({ where });
     if (!existing) return res.status(404).json({ message: 'Client not found or access denied' });
 
+    const credit = await prisma.commande.aggregate({
+      where: {
+        clientId: existing.id,
+        paymentMode: 'credit',
+        status: { not: 'cancelled' },
+      },
+      _sum: { totalPrice: true, amountPaid: true },
+    });
+    const outstanding = Number(credit._sum.totalPrice ?? 0) - Number(credit._sum.amountPaid ?? 0);
+    if (outstanding > 1e-6) {
+      return res.status(409).json({
+        message: `Cannot delete client with outstanding credit (${outstanding.toFixed(3)} DT)`,
+      });
+    }
+
     await prisma.client.delete({ where });
 
     await log({

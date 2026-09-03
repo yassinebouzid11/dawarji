@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getForecast } from '../services/api';
 import { useTranslation } from '../i18n/LanguageProvider';
 
-// ── Types ───────────────────────────────────────────────────────────────────
+
 type Forecast = {
   produitId: number;
   productName: string;
@@ -21,7 +21,7 @@ type Forecast = {
   reason: string;
 };
 
-// ── Small UI bits ─────────────────────────────────────────────────────────────
+
 const TrendBadge = ({ trend }: { trend: Forecast['trend'] }) => {
   const { t } = useTranslation();
   const map = {
@@ -65,7 +65,7 @@ const stockoutTone = (d: number | null) => {
   return 'text-emerald-600';
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const ForecastPage = () => {
   const { t } = useTranslation();
   const [data, setData]       = useState<Forecast[]>([]);

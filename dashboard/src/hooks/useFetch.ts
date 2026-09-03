@@ -23,11 +23,11 @@ export const useFetch = <T = any,>(
     } finally {
       setLoading(false);
     }
-  }, []); // stable — always calls latest fn via ref
+  }, []);
 
   useEffect(() => {
     refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, dependencies);
 
   return { data, loading, error, refetch };

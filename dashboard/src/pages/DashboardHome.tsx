@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useState } from 'react';
 import { useTranslation } from '../i18n/LanguageProvider';
 
-// ── Tiny SVG icon helper ──────────────────────────────────────────────────────
+
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
        stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -12,7 +12,7 @@ const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
   </svg>
 );
 
-// ── Sparkline ────────────────────────────────────────────────────────────────
+
 const Sparkline = ({ values, color }: { values: number[]; color: string }) => {
   if (values.length < 2) return null;
   const max = Math.max(...values, 1);
@@ -30,7 +30,7 @@ const Sparkline = ({ values, color }: { values: number[]; color: string }) => {
   );
 };
 
-// ── Top Products horizontal bar chart ────────────────────────────────────────
+
 const TopProductsChart = ({ data }: { data: { name: string; quantity: number }[] }) => {
   const { t } = useTranslation();
   if (!data.length) return (
@@ -66,7 +66,7 @@ const TopProductsChart = ({ data }: { data: { name: string; quantity: number }[]
   );
 };
 
-// ── Bar chart ─────────────────────────────────────────────────────────────────
+
 const BarChart = ({ data, labelKey, valueKey, color = '#6c63ff' }:
   { data: any[]; labelKey: string; valueKey: string; color?: string }) => {
   const { t } = useTranslation();
@@ -94,7 +94,7 @@ const BarChart = ({ data, labelKey, valueKey, color = '#6c63ff' }:
   );
 };
 
-// ── Orders trend line chart (30 days) ────────────────────────────────────────
+
 const OrdersTrendLine = ({ data }: { data: { day: string; orders: number }[] }) => {
   const { t } = useTranslation();
   if (!data.length) return <div className="h-36 flex items-center justify-center text-slate-300 text-sm">{t('dashboard.noData')}</div>;
@@ -132,7 +132,7 @@ const OrdersTrendLine = ({ data }: { data: { day: string; orders: number }[] }) 
   );
 };
 
-// ── Donut chart ───────────────────────────────────────────────────────────────
+
 const DonutChart = ({ data }: { data: { label: string; value: number; color: string }[] }) => {
   const { t } = useTranslation();
   const total = data.reduce((s, d) => s + d.value, 0) || 1;
@@ -173,7 +173,7 @@ const DonutChart = ({ data }: { data: { label: string; value: number; color: str
   );
 };
 
-// ── Status badge ──────────────────────────────────────────────────────────────
+
 const StatusBadge = ({ status }: { status: string }) => {
   const { t } = useTranslation();
   const map: Record<string, string> = {
@@ -189,7 +189,7 @@ const StatusBadge = ({ status }: { status: string }) => {
   );
 };
 
-// ── KPI card ──────────────────────────────────────────────────────────────────
+
 interface KpiProps {
   label: string; value: string | number; sub?: string; change?: number;
   icon: string; gradient: string; sparkValues?: number[]; sparkColor?: string;
@@ -219,7 +219,7 @@ const KpiCard = ({ label, value, sub, change, icon, gradient, sparkValues, spark
   </div>
 );
 
-// ── Section card ──────────────────────────────────────────────────────────────
+
 const Card = ({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) => (
   <div className={`bg-white rounded-2xl shadow-sm border border-slate-100 ${className}`}>
     <div className="px-5 pt-4 pb-3 border-b border-slate-50">
@@ -229,7 +229,7 @@ const Card = ({ title, children, className = '' }: { title: string; children: Re
   </div>
 );
 
-// ── Skeleton ──────────────────────────────────────────────────────────────────
+
 const Sk = ({ cls = '' }: { cls?: string }) => (
   <div className={`bg-slate-100 animate-pulse rounded-xl ${cls}`} />
 );
@@ -248,7 +248,7 @@ const DashSkeleton = () => (
   </div>
 );
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+
 const fmt = (n: number) =>
   n.toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' TND';
 
@@ -280,7 +280,7 @@ const RankBar = ({ items, nameKey, valueKey, format }: {
   );
 };
 
-// ── Actions trend line (30 days) ─────────────────────────────────────────────
+
 const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }) => {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState<{ idx: number; x: number; y: number } | null>(null);
@@ -402,9 +402,7 @@ const ActionsTrendLine = ({ data }: { data: { day: string; actions: number }[] }
   );
 };
 
-// ══════════════════════════════════════════════════════════════════════════════
-// SUPER ADMIN DASHBOARD
-// ══════════════════════════════════════════════════════════════════════════════
+
 const SuperAdminDashboard = ({ data }: { data: any }) => {
   const { t } = useTranslation();
   const { kpis, actionsChart, roleBreakdown, topActiveCompanies } = data;
@@ -427,7 +425,7 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
   return (
     <div className="space-y-6">
 
-      {/* ── Row 1: KPI cards ── */}
+    
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <KpiCard label={t('dashboard.kpiTotalCompanies')} value={kpis.totalCompanies}
           sub={t('dashboard.thisMonthSuffix', { count: kpis.newCompaniesThisMonth })}
@@ -562,9 +560,7 @@ const SuperAdminDashboard = ({ data }: { data: any }) => {
   );
 };
 
-// ══════════════════════════════════════════════════════════════════════════════
-// COMPANY MANAGER DASHBOARD
-// ══════════════════════════════════════════════════════════════════════════════
+
 const ManagerDashboard = ({ data }: { data: any }) => {
   const { t } = useTranslation();
   const { kpis, topClients, topTransporteurs, monthlyChart, ordersByDay, recentCommandes, lowStockItems } = data;
@@ -810,9 +806,7 @@ const ManagerDashboard = ({ data }: { data: any }) => {
   );
 };
 
-// ══════════════════════════════════════════════════════════════════════════════
-// MAIN PAGE
-// ══════════════════════════════════════════════════════════════════════════════
+
 const DashboardHome = () => {
   const { t } = useTranslation();
   const { user } = useAuth();

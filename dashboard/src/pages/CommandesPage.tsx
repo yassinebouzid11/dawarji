@@ -12,7 +12,7 @@ import { diff } from '../utils/diff';
 import { useTranslation } from '../i18n/LanguageProvider';
 import FieldError from '../components/FieldError';
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+
 const inputCls = `w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50
   text-sm text-slate-800 outline-none transition
   focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 focus:bg-white
@@ -31,8 +31,8 @@ const todayISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// ── Status badge ──────────────────────────────────────────────────────────────
-// Badge colour per status; labels come from the locale files (common.orderStatus).
+
+
 const statusCls: Record<string, string> = {
   pending     : 'bg-amber-100  text-amber-700',
   in_progress : 'bg-blue-100   text-blue-700',
@@ -51,7 +51,7 @@ const StatusBadge = ({ status }: { status: string }) => {
   );
 };
 
-// ── Searchable dropdown ───────────────────────────────────────────────────────
+
 interface SearchDropdownProps {
   value: string;
   onChange: (val: string) => void;
@@ -106,7 +106,7 @@ const SearchDropdown = ({ value, onChange, options, placeholder }: SearchDropdow
   );
 };
 
-// ── Product line item ─────────────────────────────────────────────────────────
+
 interface ProduitLine { produitId: number; quantity: number; }
 
 const ProduitLineItem = ({
@@ -155,7 +155,7 @@ const ProduitLineItem = ({
   );
 };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
+
 const CommandesPage = () => {
   const { t } = useTranslation();
   const [page, setPage]               = useState(1);
@@ -235,9 +235,7 @@ const CommandesPage = () => {
     setModalOpen(true);
   };
 
-  // Mirrors commandeSchema: clientId + transporteurId required, produits >=1
-  // and each line needs a produitId. Quantity min is enforced by ProduitLineItem
-  // (input min=1), but we defend it here anyway.
+
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!formData.clientId)       e.clientId       = t('validation.selectClient');
