@@ -123,7 +123,7 @@ export const StockScreen = () => {
               <View style={styles.priceRow}>
                 <View style={styles.priceLeft}>
                   <Text style={styles.priceLabel}>{t('stock.unitPrice')}</Text>
-                  <Text style={styles.price}>{Number(item.unitPrice).toFixed(3)} TND</Text>
+                  <Text style={styles.price}>{Number(item.unitPriceTtc ?? item.unitPrice).toFixed(3)} TND TTC</Text>
                 </View>
                 <View style={[styles.toneTag, { borderColor: tone.text }]}>
                   <View style={[styles.toneDot, { backgroundColor: tone.text }]} />

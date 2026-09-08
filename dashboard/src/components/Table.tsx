@@ -188,7 +188,7 @@ const Table = <T extends { id: any }>({
                     </td>
                   ))}
                   {hasActions && (
-                    <td className="px-5 py-4">
+                    <td className="px-2 py-4">
                       <div className="flex justify-end">
                         <Actions item={item} onDetails={onDetails} onEdit={onEdit} onRestock={onRestock} onDelete={onDelete} />
                       </div>

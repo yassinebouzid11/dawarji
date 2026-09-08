@@ -29,6 +29,8 @@ export interface Produit {
   quantityDelivered: number;    // cumulative shipped
   available: number;            // derived: max(quantity - quantityInProgress, 0)
   unitPrice: number;
+  unitPriceTtc?: number;
+  taxRate?: number;
   description?: string;
   companyId: number;
 }
@@ -69,6 +71,7 @@ export interface VenteProduit {
   produitId: number;
   quantity: number;
   unitPrice: number;
+  unitPriceTtc?: number;
   produit?: { id: number; productName: string };
 }
 

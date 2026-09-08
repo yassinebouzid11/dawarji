@@ -160,7 +160,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
   };
 
   const total = selected.reduce(
-    (sum, s) => sum + Number(s.produit.unitPrice) * s.quantity, 0,
+    (sum, s) => sum + Number(s.produit.unitPriceTtc ?? s.produit.unitPrice) * s.quantity, 0,
   );
 
   const submit = async () => {
@@ -304,7 +304,7 @@ export const CreateVenteScreen = ({ navigation }: any) => {
                 <View style={styles.prodRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.prodName}>{p.productName}</Text>
-                    <Text style={styles.prodPrice}>{t('createSale.perUnitPrice', { price: Number(p.unitPrice).toFixed(3) })}</Text>
+                    <Text style={styles.prodPrice}>{Number(p.unitPriceTtc ?? p.unitPrice).toFixed(3)} TND TTC</Text>
                   </View>
                   <View style={styles.qtyControls}>
                     <TouchableOpacity

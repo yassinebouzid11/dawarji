@@ -27,10 +27,10 @@ const STOCK_LOW      = 40;
 
 const StockBadge = ({ qty }: { qty: number }) => {
   const { t } = useTranslation();
-  if (qty === 0)              return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-100    text-red-600">{t('produits.stockOut')}</span>;
-  if (qty <= STOCK_CRITICAL)  return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-100    text-red-600">{t('produits.stockCritical', { qty })}</span>;
-  if (qty <= STOCK_LOW)       return <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100  text-amber-600">{t('produits.stockLow', { qty })}</span>;
-  return                             <span className="inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-600">{t('produits.stockAvailable', { qty })}</span>;
+  if (qty === 0)              return <span className="inline-block text-[11px] font-semibold px-2 py-1 rounded-full bg-red-100    text-red-600">{t('produits.stockOut')}</span>;
+  if (qty <= STOCK_CRITICAL)  return <span className="inline-block text-[11px] font-semibold px-2 py-1 rounded-full bg-red-100    text-red-600">{t('produits.stockCritical', { qty })}</span>;
+  if (qty <= STOCK_LOW)       return <span className="inline-block text-[11px] font-semibold px-2 py-1 rounded-full bg-amber-100  text-amber-600">{t('produits.stockLow', { qty })}</span>;
+  return                             <span className="inline-block text-[11px] font-semibold px-2 py-1 rounded-full bg-emerald-100 text-emerald-600">{t('produits.stockAvailable', { qty })}</span>;
 };
 
 
@@ -49,7 +49,7 @@ const ProduitsPage = () => {
   const [restockLoading, setRestockLoading] = useState(false);
   const [toast, setToast]             = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const emptyForm = { productName: '', quantity: '', unitPrice: '', description: '' };
+  const emptyForm = { productName: '', quantity: '', unitPrice: '', description: '', taxes: [] as { name: string; rate: string }[] };
   const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors]     = useState<Record<string, string>>({});
   const [restockError, setRestockError] = useState('');
@@ -83,6 +83,7 @@ const ProduitsPage = () => {
       quantity   : String(p.quantity ?? ''),
       unitPrice  : String(p.unitPrice ?? ''),
       description: p.description || '',
+      taxes      : (p.taxes || []).map((tax: any) => ({ name: tax.name, rate: String(tax.rate) })),
     };
     setFormData(data);
     originalFormData.current = data;
@@ -103,6 +104,12 @@ const ProduitsPage = () => {
     const price = parseNum(formData.unitPrice);
     if (price == null)     e.unitPrice = t('validation.required');
     else if (price < 0)    e.unitPrice = t('validation.min0');
+    formData.taxes.forEach((tax, index) => {
+      if (!tax.name.trim()) e[`tax-${index}-name`] = t('validation.required');
+      const rate = parseNum(tax.rate);
+      if (rate == null) e[`tax-${index}-rate`] = t('validation.required');
+      else if (rate < 0) e[`tax-${index}-rate`] = t('validation.min0');
+    });
     if (!editingProduit) {
       const q = parseNum(formData.quantity);
       if (q == null || !Number.isInteger(q)) e.quantity = t('validation.integer');
@@ -141,6 +148,7 @@ const ProduitsPage = () => {
         const changes: any = diff(originalFormData.current, formData);
         if ('quantity'  in changes) changes.quantity  = parseInt(formData.quantity, 10) || 0;
         if ('unitPrice' in changes) changes.unitPrice = parseFloat(formData.unitPrice)  || 0;
+        if ('taxes' in changes) changes.taxes = formData.taxes.map(tax => ({ name: tax.name.trim(), rate: parseFloat(tax.rate) || 0 }));
         if (Object.keys(changes).length === 0) {
           showToast(t('common.noChanges'));
           setModalOpen(false);
@@ -153,6 +161,7 @@ const ProduitsPage = () => {
           ...formData,
           quantity : parseInt(formData.quantity, 10) || 0,
           unitPrice: parseFloat(formData.unitPrice)  || 0,
+          taxes: formData.taxes.map(tax => ({ name: tax.name.trim(), rate: parseFloat(tax.rate) || 0 })),
         });
         showToast(t('produits.addedMsg'));
       }
@@ -178,7 +187,7 @@ const ProduitsPage = () => {
     }
   };
 
-  const field = (key: keyof typeof formData) => ({
+  const field = (key: Exclude<keyof typeof formData, 'taxes'>) => ({
     value: formData[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setFormData({ ...formData, [key]: e.target.value });
@@ -299,6 +308,15 @@ const ProduitsPage = () => {
             ),
           },
           {
+            key: 'unitPriceTtc', label: t('produits.colTtc'), mobileLabel: t('produits.colTtc'),
+            render: (p: any) => (
+              <span className="text-sm font-bold text-emerald-700">
+                {Number(p.unitPriceTtc ?? p.unitPrice).toFixed(3)}
+                <span className="text-xs font-normal text-emerald-500 ml-1">DT</span>
+              </span>
+            ),
+          },
+          {
             key: 'createdAt', label: t('common.added'), mobileLabel: t('common.added'),
             hiddenOnMobile: true,
             render: (p: any) => (
@@ -335,6 +353,7 @@ const ProduitsPage = () => {
           <FieldError text={errors.productName} />
         </div>
         {!editingProduit ? (
+          <>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>{t('produits.initialQty')}</label>
@@ -347,6 +366,7 @@ const ProduitsPage = () => {
               <FieldError text={errors.unitPrice} />
             </div>
           </div>
+          </>
         ) : (
           <>
             <div>
@@ -359,6 +379,47 @@ const ProduitsPage = () => {
             </p>
           </>
         )}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className={`${labelCls} mb-0`}>{t('produits.taxesLabel')}</label>
+            <button type="button" onClick={() => setFormData({ ...formData, taxes: [...formData.taxes, { name: '', rate: '' }] })}
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+              + {t('produits.addTax')}
+            </button>
+          </div>
+          {formData.taxes.length === 0 && <p className="text-xs text-slate-400">{t('produits.noTaxes')}</p>}
+          <div className="space-y-2">
+            {formData.taxes.map((tax, index) => (
+              <div key={index} className="flex items-start gap-2">
+                <div className="flex-1">
+                  <input type="text" className={`${inputCls} ${errors[`tax-${index}-name`] ? errorFieldCls : ''}`} placeholder={t('produits.taxNamePlaceholder')}
+                         value={tax.name} onChange={e => {
+                           const taxes = [...formData.taxes]; taxes[index] = { ...tax, name: e.target.value }; setFormData({ ...formData, taxes });
+                         }} />
+                  <FieldError text={errors[`tax-${index}-name`]} />
+                </div>
+                <div className="w-28">
+                  <div className="relative">
+                    <input type="number" className={`${inputCls} pr-7 ${errors[`tax-${index}-rate`] ? errorFieldCls : ''}`} placeholder="19" min="0" step="0.01"
+                           value={tax.rate} onChange={e => {
+                             const taxes = [...formData.taxes]; taxes[index] = { ...tax, rate: e.target.value }; setFormData({ ...formData, taxes });
+                           }} />
+                    <span className="absolute right-3 top-2.5 text-xs text-slate-400">%</span>
+                  </div>
+                  <FieldError text={errors[`tax-${index}-rate`]} />
+                </div>
+                <button type="button" aria-label={t('produits.removeTax')} onClick={() => setFormData({ ...formData, taxes: formData.taxes.filter((_, i) => i !== index) })}
+                        className="mt-2.5 text-slate-400 hover:text-red-500 text-lg leading-none">×</button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex justify-between text-sm border-t border-slate-100 pt-2">
+            <span className="text-slate-500">{t('produits.ttcLabel')}</span>
+            <span className="font-bold text-emerald-700">
+              {(Number(parseNum(formData.unitPrice) || 0) * (1 + formData.taxes.reduce((sum, tax) => sum + (parseNum(tax.rate) || 0), 0) / 100)).toFixed(3)} DT
+            </span>
+          </div>
+        </div>
         <div>
           <label className={labelCls}>{t('common.description')}</label>
           <textarea className={textareaCls} placeholder={t('produits.descriptionPlaceholder')} rows={3} {...field('description')} />

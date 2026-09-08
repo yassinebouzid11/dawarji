@@ -1,11 +1,21 @@
 const prisma = require('../config/database');
 const { log } = require('../services/auditService');
 
-const shape = (p) => ({
+const shape = (p) => {
+  const taxes = p.taxes || [];
+  const taxRate = taxes.reduce((sum, tax) => sum + Number(tax.rate), 0);
+  const taxAmount = Number((p.unitPrice * taxRate / 100).toFixed(3));
+  return {
   ...p,
+  taxRate,
+  taxAmount,
+  unitPriceTtc: Number((p.unitPrice + taxAmount).toFixed(3)),
   available: Math.max(p.quantity - p.quantityInProgress, 0),
   createdAt: p.createdAt?.toLocaleDateString(),
-});
+  };
+};
+
+const productInclude = { taxes: { orderBy: { id: 'asc' } } };
 
 const getProduits = async (req, res, next) => {
   try {
@@ -22,6 +32,7 @@ const getProduits = async (req, res, next) => {
         skip   : parseInt(skip),
         take   : parseInt(limit),
         orderBy: { createdAt: 'desc' },
+        include: productInclude,
       }),
       prisma.produit.count({ where }),
     ]);
@@ -38,7 +49,7 @@ const getProduitById = async (req, res, next) => {
     const where = { id: parseInt(req.params.id) };
     if (req.user.role !== 'SUPER_ADMIN') where.companyId = req.user.companyId;
 
-    const produit = await prisma.produit.findUnique({ where });
+    const produit = await prisma.produit.findUnique({ where, include: productInclude });
     if (!produit) return res.status(404).json({ message: 'Produit not found' });
     res.status(200).json(shape(produit));
   } catch (error) { next(error); }
@@ -46,7 +57,8 @@ const getProduitById = async (req, res, next) => {
 
 const createProduit = async (req, res, next) => {
   try {
-    const produitData = { ...req.body };
+    const { taxes = [], ...fields } = req.body;
+    const produitData = { ...fields };
     // Internal counters cannot be set directly.
     delete produitData.quantityInProgress;
     delete produitData.quantityDelivered;
@@ -54,7 +66,10 @@ const createProduit = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN') produitData.companyId = req.user.companyId;
     else if (!produitData.companyId) return res.status(400).json({ message: 'companyId is required for SUPER_ADMIN' });
 
-    const produit = await prisma.produit.create({ data: produitData });
+    const produit = await prisma.produit.create({
+      data: { ...produitData, taxes: { create: taxes } },
+      include: productInclude,
+    });
 
     await log({
       user    : req.user,
@@ -80,12 +95,19 @@ const updateProduit = async (req, res, next) => {
     if (req.user.role !== 'SUPER_ADMIN' && req.body.companyId)
       return res.status(403).json({ message: 'Cannot change company assignment' });
 
-    const data = { ...req.body };
+    const { taxes, ...fields } = req.body;
+    const data = { ...fields };
     // Internal counters are maintained by commande/vente transitions, not by user edits.
     delete data.quantityInProgress;
     delete data.quantityDelivered;
 
-    const produit = await prisma.produit.update({ where: { id: parseInt(id) }, data });
+    const produit = await prisma.$transaction(async (tx) => {
+      if (taxes !== undefined) {
+        await tx.produitTax.deleteMany({ where: { produitId: parseInt(id) } });
+        data.taxes = { create: taxes };
+      }
+      return tx.produit.update({ where: { id: parseInt(id) }, data, include: productInclude });
+    });
 
     await log({
       user    : req.user,

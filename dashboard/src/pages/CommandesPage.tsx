@@ -117,7 +117,7 @@ const ProduitLineItem = ({
 }) => {
   const { t } = useTranslation();
   const selected = produits.find(p => p.id === item.produitId);
-  const options  = produits.map(p => ({ id: p.id, label: `${p.productName} — ${Number(p.unitPrice).toFixed(3)} DT` }));
+  const options  = produits.map(p => ({ id: p.id, label: `${p.productName} — ${Number(p.unitPriceTtc ?? p.unitPrice).toFixed(3)} DT TTC` }));
 
   return (
     <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -141,7 +141,7 @@ const ProduitLineItem = ({
       </div>
       {selected && (
         <div className="flex-shrink-0 text-xs text-slate-500 pt-3 min-w-[60px] text-right">
-          {(Number(selected.unitPrice) * item.quantity).toFixed(3)} DT
+          {(Number(selected.unitPriceTtc ?? selected.unitPrice) * item.quantity).toFixed(3)} DT TTC
         </div>
       )}
       <button type="button" onClick={() => onRemove(index)}
@@ -253,7 +253,7 @@ const CommandesPage = () => {
 
   const totalPrice = formData.produits.reduce((sum, item) => {
     const p = produits.find((p: any) => p.id === item.produitId);
-    return sum + (p ? Number(p.unitPrice) * item.quantity : 0);
+    return sum + (p ? Number(p.unitPriceTtc ?? p.unitPrice) * item.quantity : 0);
   }, 0);
 
   const updateProduitLine = (i: number, val: ProduitLine) => {
@@ -522,11 +522,11 @@ const CommandesPage = () => {
                       <div>
                         <p className="text-sm font-medium text-slate-800">{item.produit?.productName ?? '—'}</p>
                         <p className="text-xs text-slate-400">
-                          {Number(item.produit?.unitPrice ?? 0).toFixed(3)} DT × {item.quantity}
+                          {Number(item.unitPriceTtc ?? item.produit?.unitPriceTtc ?? item.produit?.unitPrice ?? 0).toFixed(3)} DT TTC × {item.quantity}
                         </p>
                       </div>
                       <span className="text-sm font-semibold text-slate-700">
-                        {(Number(item.produit?.unitPrice ?? 0) * item.quantity).toFixed(3)} DT
+                        {(Number(item.unitPriceTtc ?? item.produit?.unitPriceTtc ?? item.produit?.unitPrice ?? 0) * item.quantity).toFixed(3)} DT TTC
                       </span>
                     </div>
                   ))

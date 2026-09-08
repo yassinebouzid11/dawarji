@@ -80,6 +80,10 @@ const produitSchema = Joi.object({
   quantity: Joi.number().integer().min(0).default(0),
   unitPrice: Joi.number().min(0).required(),
   description: Joi.string().allow(null, ''),
+  taxes: Joi.array().items(Joi.object({
+    name: Joi.string().trim().min(1).required(),
+    rate: Joi.number().min(0).required(),
+  })).default([]),
 });
 
 module.exports = {

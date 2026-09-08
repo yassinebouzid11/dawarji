@@ -80,8 +80,9 @@ const createVente = async (req, res, next) => {
     if (!produits?.length) return res.status(400).json({ message: 'At least one product is required' });
 
     const produitIds = produits.map(p => p.produitId);
-    const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+    const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } }, include: { taxes: true } });
     const priceMap   = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
+    const ttcPriceMap = new Map(dbProduits.map(p => [p.id, p.unitPrice * (1 + (p.taxes || []).reduce((sum, tax) => sum + tax.rate, 0) / 100)]));
     for (const item of produits) {
       if (!priceMap.has(item.produitId))
         return res.status(400).json({ message: `Produit ${item.produitId} not found` });
@@ -90,9 +91,10 @@ const createVente = async (req, res, next) => {
       produitId: item.produitId,
       quantity : item.quantity,
       unitPrice: priceMap.get(item.produitId),
+      unitPriceTtc: Number(ttcPriceMap.get(item.produitId).toFixed(3)),
     }));
     const totalPrice = parseFloat(
-      lineVente.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0).toFixed(3),
+      lineVente.reduce((sum, l) => sum + l.unitPriceTtc * l.quantity, 0).toFixed(3),
     );
 
     // Resolve the target company.
@@ -224,8 +226,9 @@ const updateVente = async (req, res, next) => {
 
     if (produits?.length) {
       const produitIds = produits.map(p => p.produitId);
-      const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+      const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } }, include: { taxes: true } });
       const priceMap   = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
+      const ttcPriceMap = new Map(dbProduits.map(p => [p.id, p.unitPrice * (1 + (p.taxes || []).reduce((sum, tax) => sum + tax.rate, 0) / 100)]));
       for (const item of produits) {
         if (!priceMap.has(item.produitId))
           return res.status(400).json({ message: `Produit ${item.produitId} not found` });
@@ -234,9 +237,10 @@ const updateVente = async (req, res, next) => {
         produitId: item.produitId,
         quantity : item.quantity,
         unitPrice: priceMap.get(item.produitId),
+        unitPriceTtc: Number(ttcPriceMap.get(item.produitId).toFixed(3)),
       }));
       updateData.totalPrice = parseFloat(
-        newLineVente.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0).toFixed(3),
+        newLineVente.reduce((sum, l) => sum + l.unitPriceTtc * l.quantity, 0).toFixed(3),
       );
       newLines = newLineVente.map(l => ({ produitId: l.produitId, quantity: l.quantity }));
     }

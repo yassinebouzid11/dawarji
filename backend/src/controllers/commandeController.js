@@ -91,14 +91,15 @@ const createCommande = async (req, res, next) => {
       return res.status(400).json({ message: 'Missing required fields' });
 
     const produitIds = produits.map(p => p.produitId);
-    const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+    const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } }, include: { taxes: true } });
     const priceMap   = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
+    const ttcPriceMap = new Map(dbProduits.map(p => [p.id, p.unitPrice * (1 + (p.taxes || []).reduce((sum, tax) => sum + tax.rate, 0) / 100)]));
     for (const item of produits) {
       if (!priceMap.has(item.produitId))
         return res.status(400).json({ message: `Produit ${item.produitId} not found` });
     }
     const totalPrice = parseFloat(
-      produits.reduce((sum, item) => sum + priceMap.get(item.produitId) * item.quantity, 0).toFixed(3),
+      produits.reduce((sum, item) => sum + ttcPriceMap.get(item.produitId) * item.quantity, 0).toFixed(3),
     );
 
     const commandeData = { clientId, transporteurId, totalPrice, ...data };
@@ -135,6 +136,7 @@ const createCommande = async (req, res, next) => {
               produitId: item.produitId,
               quantity : item.quantity,
               unitPrice: priceMap.get(item.produitId),
+              unitPriceTtc: Number(ttcPriceMap.get(item.produitId).toFixed(3)),
             })),
           },
         },
@@ -214,14 +216,15 @@ const updateCommande = async (req, res, next) => {
 
     if (produits?.length) {
       const produitIds = produits.map(p => p.produitId);
-      const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } } });
+      const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } }, include: { taxes: true } });
       priceMap         = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
+      const ttcPriceMap = new Map(dbProduits.map(p => [p.id, p.unitPrice * (1 + (p.taxes || []).reduce((sum, tax) => sum + tax.rate, 0) / 100)]));
       for (const item of produits) {
         if (!priceMap.has(item.produitId))
           return res.status(400).json({ message: `Produit ${item.produitId} not found` });
       }
       updateData.totalPrice = parseFloat(
-        produits.reduce((sum, item) => sum + priceMap.get(item.produitId) * item.quantity, 0).toFixed(3),
+        produits.reduce((sum, item) => sum + ttcPriceMap.get(item.produitId) * item.quantity, 0).toFixed(3),
       );
       newLines = produits.map(p => ({ produitId: p.produitId, quantity: p.quantity }));
     }
@@ -272,6 +275,7 @@ const updateCommande = async (req, res, next) => {
             produitId: item.produitId,
             quantity : item.quantity,
             unitPrice: priceMap.get(item.produitId),
+            unitPriceTtc: Number(ttcPriceMap.get(item.produitId).toFixed(3)),
           })),
         };
       }
@@ -373,7 +377,7 @@ const deleteCommande = async (req, res, next) => {
       entity  : 'Commande',
       entityId: id,
       before  : {
-        client      : commande.client.name,
+        client      : commande.client?.name ?? commande.clientName,
         transporteur: commande.transporteur.name,
         totalPrice  : commande.totalPrice,
         status      : commande.status,
@@ -392,7 +396,7 @@ const deleteCommande = async (req, res, next) => {
         entity      : 'Commande',
         entityId    : cid,
       });
-      // Also notify the assigned transporteur — unless he deleted it himself.
+      
       if (commande.transporteurId !== req.user.id) {
         await notify({
           recipientIds: [commande.transporteurId],
