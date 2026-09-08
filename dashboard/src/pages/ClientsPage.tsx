@@ -43,6 +43,7 @@ const ClientsPage = () => {
   const [editingClient, setEditing] = useState<any>(null);
   const [formLoading, setFormLoading] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<any>(null);
+  const [unpaidCredit, setUnpaidCredit] = useState<number | null>(null);
   type FormData = {
     name: string; email: string; phone: string; address: string;
     latitude: number | null; longitude: number | null;
@@ -175,7 +176,11 @@ const ClientsPage = () => {
       setPage(1);
       refetch();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || t('clients.deleteFailed'), 'error');
+      if (err?.response?.status === 409 && typeof err?.response?.data?.outstanding === 'number') {
+        setUnpaidCredit(err.response.data.outstanding);
+      } else {
+        showToast(err?.response?.data?.message || t('clients.deleteFailed'), 'error');
+      }
     } finally {
       setDeleteConfirm(null);
     }
@@ -392,6 +397,24 @@ const ClientsPage = () => {
               {t('common.deletePrefix')}<span className="text-indigo-600">{deleteConfirm?.name}</span>{t('common.deleteSuffix')}
             </p>
             <p className="text-sm text-slate-400 mt-1">{t('common.cannotUndo')}</p>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={unpaidCredit !== null} title={t('clients.unpaidCreditTitle')}
+             onClose={() => setUnpaidCredit(null)} hideFooter>
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
+              <path d="M12 9v4M12 17h.01"/>
+            </svg>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-slate-800">{t('clients.unpaidCreditMessage')}</p>
+            <p className="mt-2 text-xl font-bold text-amber-600">
+              {unpaidCredit?.toFixed(3)} DT
+            </p>
           </div>
         </div>
       </Modal>

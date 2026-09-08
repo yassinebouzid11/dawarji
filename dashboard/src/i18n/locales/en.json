@@ -243,6 +243,8 @@
     "fineTune": "— click or drag the pin to fine-tune.",
     "pinHint": "Type an address above to auto-locate, or click on the map to drop a pin.",
     "deleteTitle": "Delete Client",
+    "unpaidCreditTitle": "Client cannot be deleted",
+    "unpaidCreditMessage": "This client still has unpaid credit:",
     "updated": "Client updated successfully",
     "addedMsg": "Client added successfully",
     "saveFailed": "Failed to save client",

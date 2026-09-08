@@ -354,7 +354,7 @@ const DailySummaryPage = () => {
                   <div className="flex items-center justify-between mb-1.5 gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs font-bold text-slate-400">#{c.id}</span>
-                      <span className="text-sm font-medium text-slate-700 truncate">{c.client?.name ?? '—'}</span>
+                      <span className="text-sm font-medium text-slate-700 truncate">{c.client?.name ?? c.clientName ?? '—'}</span>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <PaymentBadge c={c} />
@@ -408,7 +408,7 @@ const DailySummaryPage = () => {
                                           flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-700">
-                      {p.client?.name ?? '—'}
+                      {p.client?.name ?? p.commande?.client?.name ?? p.commande?.clientName ?? '—'}
                       {p.commande?.id != null && (
                         <span className="ml-2 text-xs font-bold text-slate-400">{t('daily.onOrder', { id: p.commande.id })}</span>
                       )}
@@ -491,7 +491,7 @@ const CommandeDetailView = ({ c }: { c: any }) => {
   return (
   <div className="space-y-4">
     <div className="grid grid-cols-2 gap-3">
-      <Meta label={t('daily.metaClient')}  value={c.client?.name} />
+      <Meta label={t('daily.metaClient')}  value={c.client?.name ?? c.clientName} />
       <Meta label={t('daily.metaStatus')}  value={<StatusBadge status={c.status} />} />
       <Meta label={t('daily.metaPayment')} value={<PaymentBadge c={c} />} />
       <Meta label={t('common.date')}    value={c.date ? new Date(c.date).toLocaleString('en-GB', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'} />

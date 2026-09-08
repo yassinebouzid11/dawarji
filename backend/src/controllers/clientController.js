@@ -112,11 +112,18 @@ const deleteClient = async (req, res, next) => {
     const outstanding = Number(credit._sum.totalPrice ?? 0) - Number(credit._sum.amountPaid ?? 0);
     if (outstanding > 1e-6) {
       return res.status(409).json({
+        outstanding: Number(outstanding.toFixed(3)),
         message: `Cannot delete client with outstanding credit (${outstanding.toFixed(3)} DT)`,
       });
     }
 
-    await prisma.client.delete({ where });
+    await prisma.$transaction(async (tx) => {
+      await tx.commande.updateMany({
+        where: { clientId: existing.id },
+        data: { clientName: existing.name },
+      });
+      await tx.client.delete({ where });
+    });
 
     await log({
       user    : req.user,

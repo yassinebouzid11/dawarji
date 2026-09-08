@@ -243,6 +243,8 @@
     "fineTune": "— cliquez ou faites glisser le repère pour ajuster.",
     "pinHint": "Saisissez une adresse ci-dessus pour la localiser automatiquement, ou cliquez sur la carte pour placer un repère.",
     "deleteTitle": "Supprimer le client",
+    "unpaidCreditTitle": "Le client ne peut pas être supprimé",
+    "unpaidCreditMessage": "Ce client a encore un crédit impayé :",
     "updated": "Client mis à jour avec succès",
     "addedMsg": "Client ajouté avec succès",
     "saveFailed": "Échec de l'enregistrement du client",

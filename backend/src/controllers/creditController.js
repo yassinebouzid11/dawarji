@@ -13,6 +13,7 @@ const listClientsCredit = async (req, res, next) => {
     const where = {
       paymentMode: 'credit',
       status     : { not: 'cancelled' },
+      clientId   : { not: null },
       ...(companyId ? { companyId } : {}),
     };
 

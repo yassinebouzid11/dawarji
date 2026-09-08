@@ -421,7 +421,7 @@ const CommandesPage = () => {
             key: 'client.name', label: t('commandes.colClient'),
             render: (c: any) => (
               <div>
-                <p className="font-medium text-slate-800 text-sm">{c.client?.name ?? '—'}</p>
+                <p className="font-medium text-slate-800 text-sm">{c.client?.name ?? c.clientName ?? '—'}</p>
                 <p className="text-xs text-slate-400">{c.transporteur?.name ?? '—'}</p>
               </div>
             ),
@@ -489,7 +489,7 @@ const CommandesPage = () => {
             {/* Meta */}
             <div className="grid grid-cols-2 gap-3">
               {[
-                { label: t('commandes.colClient'), value: detailsCommande.client?.name },
+                { label: t('commandes.colClient'), value: detailsCommande.client?.name ?? detailsCommande.clientName },
                 { label: t('commandes.metaTransporteur'), value: detailsCommande.transporteur?.name },
                 { label: t('common.date'),         value: detailsCommande.date },
                 { label: t('commandes.colStatus'),       value: <StatusBadge status={detailsCommande.status} /> },
@@ -684,7 +684,7 @@ const CommandesPage = () => {
           </div>
           <div>
             <p className="text-sm font-medium text-slate-800">
-              {t('commandes.deleteForPrefix')}<span className="text-indigo-600">{deleteConfirm?.client?.name}</span>{t('common.deleteSuffix')}
+              {t('commandes.deleteForPrefix')}<span className="text-indigo-600">{deleteConfirm?.client?.name ?? deleteConfirm?.clientName}</span>{t('common.deleteSuffix')}
             </p>
             <p className="text-sm text-slate-400 mt-1">{t('common.cannotUndo')}</p>
           </div>

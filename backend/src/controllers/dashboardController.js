@@ -478,7 +478,7 @@ const getDashboard = async (req, res, next) => {
       topProducts  : mergedTopProducts,
       recentCommandes: recentCommandes.map(c => ({
         id          : c.id,
-        clientName  : c.client?.name       ?? '—',
+        clientName  : c.client?.name       ?? c.clientName ?? '—',
         transporteur: c.transporteur?.name ?? '—',
         status      : c.status,
         totalPrice  : parseFloat((c.totalPrice || 0).toFixed(3)),
