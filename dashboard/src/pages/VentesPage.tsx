@@ -202,6 +202,18 @@ const ClientPicker = ({ name, selectedId, onChangeName, onPick }: ClientPickerPr
 
 interface ProduitLine { produitId: number; quantity: number; }
 
+const ttcPrice = (value: any, product?: any): number => {
+  if (value?.unitPriceTtc != null) return Number(value.unitPriceTtc);
+  if (product?.unitPriceTtc != null) return Number(product.unitPriceTtc);
+
+  const source = product ?? value;
+  const rate = (source?.taxes ?? []).reduce(
+    (sum: number, tax: any) => sum + Number(tax.rate || 0),
+    0,
+  );
+  return Number((Number(source?.unitPrice || 0) * (1 + rate / 100)).toFixed(3));
+};
+
 const ProduitLineItem = ({
   item, index, produits, onChange, onRemove,
 }: {
@@ -210,7 +222,7 @@ const ProduitLineItem = ({
 }) => {
   const { t } = useTranslation();
   const selected = produits.find(p => p.id === item.produitId);
-  const options  = produits.map(p => ({ id: p.id, label: `${p.productName} — ${Number(p.unitPriceTtc ?? p.unitPrice).toFixed(3)} DT TTC` }));
+  const options  = produits.map(p => ({ id: p.id, label: `${p.productName} — ${ttcPrice(p).toFixed(3)} DT TTC` }));
 
   return (
     <div className="flex items-start gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -234,7 +246,7 @@ const ProduitLineItem = ({
       </div>
       {selected && (
         <div className="flex-shrink-0 text-xs text-slate-500 pt-3 min-w-[60px] text-right">
-          {(Number(selected.unitPriceTtc ?? selected.unitPrice) * item.quantity).toFixed(3)} DT TTC
+          {(ttcPrice(selected) * item.quantity).toFixed(3)} DT TTC
         </div>
       )}
       <button type="button" onClick={() => onRemove(index)}
@@ -296,7 +308,7 @@ const VentesPage = () => {
 
   const totalPrice = produitLines.reduce((sum, item) => {
     const p = allProduits.find((p: any) => p.id === item.produitId);
-    return sum + (p ? Number(p.unitPriceTtc ?? p.unitPrice) * item.quantity : 0);
+    return sum + (p ? ttcPrice(p) * item.quantity : 0);
   }, 0);
 
   const updateProduitLine = (i: number, val: ProduitLine) => {
@@ -518,7 +530,7 @@ const VentesPage = () => {
             render: (v: any) => (
               <span className="text-sm font-semibold text-slate-700">
                 {Number(v.totalPrice ?? 0).toFixed(3)}
-                <span className="text-xs font-normal text-slate-400 ml-1">DT</span>
+                <span className="text-xs font-normal text-slate-400 ml-1">DT TTC</span>
               </span>
             ),
           },
@@ -582,11 +594,11 @@ const VentesPage = () => {
                       <div>
                         <p className="text-sm font-medium text-slate-800">{item.produit?.productName ?? '—'}</p>
                         <p className="text-xs text-slate-400">
-                          {Number(item.unitPriceTtc ?? item.produit?.unitPriceTtc ?? item.unitPrice ?? 0).toFixed(3)} DT TTC × {item.quantity}
+                          {ttcPrice(item, item.produit).toFixed(3)} DT TTC × {item.quantity}
                         </p>
                       </div>
                       <span className="text-sm font-semibold text-slate-700">
-                        {(Number(item.unitPriceTtc ?? item.produit?.unitPriceTtc ?? item.unitPrice ?? 0) * item.quantity).toFixed(3)} DT TTC
+                        {(ttcPrice(item, item.produit) * item.quantity).toFixed(3)} DT TTC
                       </span>
                     </div>
                   ))
@@ -597,7 +609,7 @@ const VentesPage = () => {
             <div className="flex items-center justify-between px-4 py-3 rounded-xl border border-indigo-100 bg-indigo-50">
               <span className="text-sm font-semibold text-indigo-700">{t('ventes.total')}</span>
               <span className="text-base font-bold text-indigo-700">
-                {Number(detailsVente.totalPrice ?? 0).toFixed(3)} DT
+                {Number(detailsVente.totalPrice ?? 0).toFixed(3)} DT TTC
               </span>
             </div>
           </div>

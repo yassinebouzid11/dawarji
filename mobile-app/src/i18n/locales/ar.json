@@ -25,10 +25,12 @@
     "retry": "إعادة المحاولة",
     "close": "إغلاق",
     "total": "الإجمالي",
+    "totalTtc": "الإجمالي شامل الضريبة",
     "client": "العميل",
     "address": "العنوان",
     "delete": "حذف",
     "perUnit": "{{price}} د.ت/وحدة · ×{{qty}}",
+    "perUnitTtc": "{{price}} د.ت/وحدة شامل الضريبة · ×{{qty}}",
     "productNum": "منتج #{{id}}",
     "orderStatus": {
       "pending": "قيد الانتظار",

@@ -127,7 +127,8 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
             <Text style={styles.section}>{t('saleDetail.items', { count: vente.venteProduits.length })}</Text>
             <Card padding={0}>
               {vente.venteProduits.map((vp, i) => {
-                const unit = Number(vp.unitPrice);
+                const unit = Number(vp.unitPriceTtc ?? vp.produit?.unitPriceTtc ?? vp.unitPrice);
+                const taxes = vp.produit?.taxes || [];
                 const lineTotal = unit * vp.quantity;
                 return (
                   <View
@@ -140,8 +141,13 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
                         {vp.produit?.productName || t('common.productNum', { id: vp.produitId })}
                       </Text>
                       <Text style={styles.itemUnit}>
-                        {t('common.perUnit', { price: unit.toFixed(3), qty: vp.quantity })}
+                        {t('common.perUnitTtc', { price: unit.toFixed(3), qty: vp.quantity })}
                       </Text>
+                      {taxes.length > 0 ? (
+                        <Text style={styles.itemTaxes}>
+                          {taxes.map(tax => `${tax.name} ${Number(tax.rate).toFixed(2)}%`).join(' · ')}
+                        </Text>
+                      ) : null}
                     </View>
                     <Text style={styles.itemTotal}>{lineTotal.toFixed(3)} TND</Text>
                   </View>
@@ -153,7 +159,7 @@ export const VenteDetailScreen = ({ route, navigation }: any) => {
 
         {/* Total */}
         <Card style={styles.totalCard} padding={16}>
-          <Text style={styles.totalLabel}>{t('common.total')}</Text>
+          <Text style={styles.totalLabel}>{t('common.totalTtc')}</Text>
           <Text style={styles.totalValue}>{total} TND</Text>
         </Card>
 
@@ -226,6 +232,7 @@ const styles = StyleSheet.create({
   },
   itemName: { fontSize: 14, fontWeight: '600', color: colors.slate800 },
   itemUnit: { fontSize: 11, color: colors.slate500, marginTop: 2 },
+  itemTaxes: { fontSize: 11, color: colors.primary, marginTop: 3 },
   itemTotal: { fontSize: 14, fontWeight: '700', color: colors.slate800, marginLeft: 8 },
 
   totalCard: {

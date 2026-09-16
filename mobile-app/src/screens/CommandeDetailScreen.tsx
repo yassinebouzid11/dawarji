@@ -179,7 +179,8 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
             <Text style={styles.section}>{t('orderDetail.items', { count: commande.commandeProduits.length })}</Text>
             <Card padding={0}>
               {commande.commandeProduits.map((cp, i) => {
-                const unitPrice = cp.produit?.unitPrice;
+                const unitPrice = cp.unitPriceTtc ?? cp.produit?.unitPriceTtc ?? cp.unitPrice ?? cp.produit?.unitPrice;
+                const taxes = cp.produit?.taxes || [];
                 const lineTotal = unitPrice != null
                   ? Number(unitPrice) * cp.quantity
                   : null;
@@ -195,11 +196,16 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
                       </Text>
                       {unitPrice != null ? (
                         <Text style={styles.itemUnit}>
-                          {t('common.perUnit', { price: Number(unitPrice).toFixed(3), qty: cp.quantity })}
+                          {t('common.perUnitTtc', { price: Number(unitPrice).toFixed(3), qty: cp.quantity })}
                         </Text>
                       ) : (
                         <Text style={styles.itemUnit}>×{cp.quantity}</Text>
                       )}
+                      {taxes.length > 0 ? (
+                        <Text style={styles.itemTaxes}>
+                          {taxes.map(tax => `${tax.name} ${Number(tax.rate).toFixed(2)}%`).join(' · ')}
+                        </Text>
+                      ) : null}
                     </View>
                     {lineTotal != null ? (
                       <Text style={styles.itemTotal}>{lineTotal.toFixed(3)} TND</Text>
@@ -225,7 +231,7 @@ export const CommandeDetailScreen = ({ route, navigation }: any) => {
 
         {/* Total */}
         <Card style={styles.totalCard} padding={16}>
-          <Text style={styles.totalLabel}>{t('common.total')}</Text>
+          <Text style={styles.totalLabel}>{t('common.totalTtc')}</Text>
           <Text style={styles.totalValue}>{total} TND</Text>
         </Card>
 
@@ -433,6 +439,7 @@ const styles = StyleSheet.create({
   },
   itemName: { fontSize: 14, fontWeight: '600', color: colors.slate800 },
   itemUnit: { fontSize: 11, color: colors.slate500, marginTop: 2 },
+  itemTaxes: { fontSize: 11, color: colors.primary, marginTop: 3 },
   itemTotal: { fontSize: 14, fontWeight: '700', color: colors.slate800, marginLeft: 8 },
   itemQty: { fontSize: 14, fontWeight: '700', color: colors.slate800 },
 

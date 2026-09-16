@@ -36,7 +36,7 @@ const getVentes = async (req, res, next) => {
         orderBy : { date: 'desc' },
         include : {
           user : { select: { id: true, name: true } },
-          venteProduits: { include: { produit: { select: { id: true, productName: true } } } },
+          venteProduits: { include: { produit: { include: { taxes: true } } } },
         },
       }),
       prisma.vente.count({ where }),
@@ -59,7 +59,7 @@ const getVenteById = async (req, res, next) => {
       where  : { id: parseInt(req.params.id) },
       include: {
         user : { select: { id: true, name: true } },
-        venteProduits: { include: { produit: true } },
+        venteProduits: { include: { produit: { include: { taxes: true } } } },
       },
     });
 

@@ -31,6 +31,7 @@ export interface Produit {
   unitPrice: number;
   unitPriceTtc?: number;
   taxRate?: number;
+  taxes?: { id: number; name: string; rate: number }[];
   description?: string;
   companyId: number;
 }
@@ -39,6 +40,8 @@ export interface CommandeProduit {
   id: number;
   produitId: number;
   quantity: number;
+  unitPrice?: number;
+  unitPriceTtc?: number;
   produit?: Produit;
 }
 
@@ -72,7 +75,12 @@ export interface VenteProduit {
   quantity: number;
   unitPrice: number;
   unitPriceTtc?: number;
-  produit?: { id: number; productName: string };
+  produit?: {
+    id: number;
+    productName: string;
+    taxes?: { id: number; name: string; rate: number }[];
+    unitPriceTtc?: number;
+  };
 }
 
 export interface Vente {

@@ -17,7 +17,7 @@ router.use(authenticate);
 router.get('/', authorize('SUPER_ADMIN'), getCompanies);
 router.get('/:id', getCompanyById);
 router.post('/', authorize('SUPER_ADMIN'), validate(companySchema), createCompany);
-router.put('/:id', authorize('SUPER_ADMIN'), validate(companySchema), updateCompany);
+router.put('/:id', authorize('SUPER_ADMIN'), updateCompany);
 router.delete('/:id', authorize('SUPER_ADMIN'), deleteCompany);
 
 module.exports = router;

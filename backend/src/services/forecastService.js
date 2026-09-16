@@ -119,7 +119,7 @@ Rules:
 - daysUntilStockout = stock / avgDailyDemand (rounded). If demand is negligible, return -1.
 - reorderQuantity: units to order to cover ~30 days of demand beyond current stock; 0 if stock is enough.
 - trend: compare recent weeks to older weeks.
-- reason: ONE short sentence in French (e.g. "Demand rising, stockout in ~5 days, reorder 200 units").
+- reason: ONE short sentence in English (e.g. "Demand rising, stockout in ~5 days, reorder 200 units").
 - Return one object per product, keeping the same produitId.`
   );
 }

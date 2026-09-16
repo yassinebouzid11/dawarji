@@ -25,10 +25,12 @@
     "retry": "Retry",
     "close": "Close",
     "total": "Total",
+    "totalTtc": "Total TTC",
     "client": "Client",
     "address": "Address",
     "delete": "Delete",
     "perUnit": "{{price}} TND/unit · ×{{qty}}",
+    "perUnitTtc": "{{price}} TND/unit TTC · ×{{qty}}",
     "productNum": "Product #{{id}}",
     "orderStatus": {
       "pending": "Pending",

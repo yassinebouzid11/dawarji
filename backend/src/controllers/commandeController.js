@@ -31,7 +31,7 @@ const getCommandes = async (req, res, next) => {
       include: {
         client      : true,
         transporteur: { select: { id: true, name: true, email: true } },
-        commandeProduits: { include: { produit: true } },
+        commandeProduits: { include: { produit: { include: { taxes: true } } } },
       },
     });
 
@@ -55,7 +55,7 @@ const getCommandeById = async (req, res, next) => {
       include: {
         client      : true,
         transporteur: { select: { id: true, name: true, email: true } },
-        commandeProduits: { include: { produit: true } },
+        commandeProduits: { include: { produit: { include: { taxes: true } } } },
       },
     });
 
@@ -213,12 +213,13 @@ const updateCommande = async (req, res, next) => {
     const oldLines  = existing.commandeProduits.map(l => ({ produitId: l.produitId, quantity: l.quantity }));
     let   newLines  = oldLines;
     let   priceMap  = null;
+    let   ttcPriceMap = null;
 
     if (produits?.length) {
       const produitIds = produits.map(p => p.produitId);
       const dbProduits = await prisma.produit.findMany({ where: { id: { in: produitIds } }, include: { taxes: true } });
       priceMap         = new Map(dbProduits.map(p => [p.id, p.unitPrice]));
-      const ttcPriceMap = new Map(dbProduits.map(p => [p.id, p.unitPrice * (1 + (p.taxes || []).reduce((sum, tax) => sum + tax.rate, 0) / 100)]));
+      ttcPriceMap     = new Map(dbProduits.map(p => [p.id, p.unitPrice * (1 + (p.taxes || []).reduce((sum, tax) => sum + tax.rate, 0) / 100)]));
       for (const item of produits) {
         if (!priceMap.has(item.produitId))
           return res.status(400).json({ message: `Produit ${item.produitId} not found` });
