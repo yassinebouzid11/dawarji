@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Dawarji Transporteur",
+    "slug": "dawarji-transporteur",
+    "version": "1.0.0",
+    "newArchEnabled": false,
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTabletMode": true,
+      "bundleIdentifier": "com.dawarji.transporteur",
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Dawarji uses Bluetooth to connect to a thermal printer for printing delivery tickets.",
+        "NSBluetoothPeripheralUsageDescription": "Dawarji uses Bluetooth to discover and connect to thermal printers."
+      }
+    },
+    "android": {
+      "package": "com.dawarji.transporteur",
+      "permissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {},
+    "plugins": [
+      "expo-asset",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Dawarji uses your location to auto-fill where your expenses are logged."
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "http://192.168.1.19:5000",
+      "eas": {
+        "projectId": "5d01c530-7a10-4120-9a81-d8d7021d1cfd"
+      }
+    }
+  }
+}

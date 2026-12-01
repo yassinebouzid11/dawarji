@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-slate-100 text-slate-900;
+}
+
+* {
+  box-sizing: border-box;
+}
+.leaflet-control-attribution {
+  font-size: 9px;
+  padding: 0 4px;
+  opacity: 0.6;
+}

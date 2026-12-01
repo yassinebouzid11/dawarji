@@ -1,0 +1,43 @@
+import { useSubscription } from '../contexts/SubscriptionContext';
+import { useTranslation } from '../i18n/LanguageProvider';
+
+const WARN_DAYS = 7;
+
+
+const SubscriptionBanner = () => {
+  const { subscription, superAdmin } = useSubscription();
+  const { t } = useTranslation();
+  if (superAdmin) return null;
+  if (!subscription) return null;
+
+  const { status, daysLeft } = subscription;
+
+  let cls = '';
+  let text = '';
+  if (status === 'trial') {
+    cls = 'bg-blue-50 border-blue-200 text-blue-700';
+    text = t('subBanner.trial', { days: Math.max(0, daysLeft) });
+  } else if (status === 'active' && daysLeft <= WARN_DAYS) {
+    cls = 'bg-amber-50 border-amber-200 text-amber-700';
+    text = t('subBanner.expiring', { days: Math.max(0, daysLeft) });
+  } else if (status === 'grace') {
+    cls = 'bg-amber-50 border-amber-200 text-amber-700';
+    text = t('subBanner.grace');
+  } else if (status === 'expired') {
+    cls = 'bg-red-50 border-red-200 text-red-700';
+    text = t('subBanner.expired');
+  } else if (status === 'cancelled') {
+    cls = 'bg-red-50 border-red-200 text-red-700';
+    text = t('subBanner.cancelled');
+  } else {
+    return null;
+  }
+
+  return (
+    <div className={`mx-4 sm:mx-6 lg:mx-8 mt-4 mb-1 px-4 py-2.5 rounded-xl border text-sm font-medium ${cls}`}>
+      {text}
+    </div>
+  );
+};
+
+export default SubscriptionBanner;

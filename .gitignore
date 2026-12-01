@@ -1,0 +1,27 @@
+# Node modules
+node_modules
+CHAT_SESSION_SUMMARY.md
+.claude
+
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment variables
+*.env
+*.env.local
+*.env.*.local
+
+# OS and IDE-specific files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+mobile-app-automation/allure-report/data/attachments
+mobile-app-automation/allure-report/data/test-cases
+mobile-app-automation/allure-results
