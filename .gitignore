@@ -22,4 +22,6 @@ Thumbs.db
 .vscode/
 .idea/
 qa-tests
-mobile-app-automation
+mobile-app-automation/allure-report/data/attachments
+mobile-app-automation/allure-report/data/test-cases
+mobile-app-automation/allure-results

@@ -2,7 +2,7 @@
 
 Dawarji is a multi-company platform for managing distribution operations: clients, delivery orders, inventory, direct sales, expenses, credit payments, and reporting. It includes a web dashboard for managers and dispatchers with a mobile app for transporters.
 
-## Screenshots
+## Some screenshots
 
 ### Web Dashboard
 
@@ -24,13 +24,27 @@ Dawarji is a multi-company platform for managing distribution operations: client
 |:--:|:--:|
 | <img src="mobile-app/public/readme_img/login_app.jpg" alt="Transporter app sign-in" width="220"> | <img src="mobile-app/public/readme_img/client_app.jpg" alt="Mobile client list with credit balances" width="220"> |
 
-| Delivery details | Client credit |
+| Order details | Client credit |
 |:--:|:--:|
 | <img src="mobile-app/public/readme_img/commandeDetail_app.jpg" alt="Mobile delivery order details" width="220"> | <img src="mobile-app/public/readme_img/creditDetail_app.jpg" alt="Client credit and payment history" width="220"> |
 
-| Optimized route | Direct sale details |
+| Orders list | Direct sale details |
 |:--:|:--:|
 | <img src="mobile-app/public/readme_img/optimizedRoute.jpg" alt="Optimized delivery route" width="220"> | <img src="mobile-app/public/readme_img/venteDetail_app.jpg" alt="Mobile direct sale details" width="220"> |
+
+
+
+| Sign in | Client list |
+|:--:|:--:|
+| <img src="mobile-app/public/readme_img/login_app.jpg" alt="Transporter app sign-in" width="220"> | <img src="mobile-app/public/readme_img/client_app.jpg" alt="Mobile client list with credit balances" width="220"> |
+
+| Client credit | Orders list |
+|:--:|:--:|
+| <img src="mobile-app/public/readme_img/creditDetail_app.jpg" alt="Client credit and payment history" width="220"> | <img src="mobile-app/public/readme_img/optimizedRoute.jpg" alt="Optimized delivery route" width="220"> |
+
+| Order details | Direct sale details |
+|:--:|:--:|
+| <img src="mobile-app/public/readme_img/commandeDetail_app.jpg" alt="Mobile delivery order details" width="220"> | <img src="mobile-app/public/readme_img/venteDetail_app.jpg" alt="Mobile direct sale details" width="220"> |
 
 ## Applications
 
